@@ -25,6 +25,8 @@ class SettingsStore(private val context: Context) {
         val abs = booleanPreferencesKey("source_abs")
         val deviceId = stringPreferencesKey("device_id")
         val speechSpeed = floatPreferencesKey("speech_speed")
+        val wallpaperColors = booleanPreferencesKey("wallpaper_colors")
+        val coverColors = booleanPreferencesKey("cover_colors")
     }
 
     val onboarded: Flow<Boolean> = context.settingsStore.data.map { it[K.onboarded] ?: false }
@@ -61,6 +63,14 @@ class SettingsStore(private val context: Context) {
     /** Velocidad para audiolibros y podcasts (la música siempre va a 1×). */
     val speechSpeed: Flow<Float> = context.settingsStore.data.map { it[K.speechSpeed] ?: 1f }
     suspend fun setSpeechSpeed(speed: Float) { context.settingsStore.edit { it[K.speechSpeed] = speed } }
+
+    /** Colores del fondo de pantalla (Material You) en vez de los de Skald. */
+    val wallpaperColors: Flow<Boolean> = context.settingsStore.data.map { it[K.wallpaperColors] ?: false }
+    suspend fun setWallpaperColors(on: Boolean) { context.settingsStore.edit { it[K.wallpaperColors] = on } }
+
+    /** El reproductor toma los colores de la portada. */
+    val coverColors: Flow<Boolean> = context.settingsStore.data.map { it[K.coverColors] ?: true }
+    suspend fun setCoverColors(on: Boolean) { context.settingsStore.edit { it[K.coverColors] = on } }
 
     /** Solo para pruebas: vuelve a mostrar la bienvenida. */
     suspend fun resetOnboarding() {

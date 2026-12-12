@@ -31,6 +31,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material3.FilterChip
+import dev.jotnar.skald.ui.player.SPEEDS
+import dev.jotnar.skald.ui.player.speedLabel
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +61,7 @@ import dev.jotnar.skald.ui.theme.LocalSkaldColors
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** Ajustes: fuentes y cuentas (con su estado en vivo). Reproducción y sincronización llegan en M3–M4. */
+/** Ajustes: fuentes y cuentas (con su estado en vivo), reproducción, aspecto y modo sin conexión. */
 @Composable
 fun SettingsScreen(
     graph: AppGraph,
@@ -99,7 +108,7 @@ fun SettingsScreen(
             )
             SourceRow(
                 Icons.Rounded.Smartphone, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
-                "Music on this phone", "Choose folders in M3",
+                "Music on this phone", "Songs saved on this device",
                 health = null,
                 checked = sources.local,
                 onToggle = { scope.launch { graph.settings.setSources(sources.copy(local = it)) } },
@@ -115,6 +124,55 @@ fun SettingsScreen(
                 onClick = onConnectAbs,
                 onSignOut = abs?.let { { confirmSignOut = "abs" } },
             )
+
+            Header("Playback")
+            val speed by graph.settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1f)
+            var pickSpeed by remember { mutableStateOf(false) }
+            ListItem(
+                modifier = Modifier.clickable { pickSpeed = true },
+                leadingContent = { Icon(Icons.Rounded.Speed, null) },
+                supportingContent = { Text("Audiobooks and podcasts · music always plays at 1×") },
+                trailingContent = { Text(speedLabel(speed), style = MaterialTheme.typography.labelLarge) },
+            ) { Text("Speech speed") }
+            ListItem(
+                leadingContent = { Icon(Icons.Rounded.Replay10, null) },
+                supportingContent = { Text("Back 10 s · forward 30 s, also in the notification") },
+            ) { Text("Skip buttons") }
+            if (pickSpeed) SpeedDialog(speed, onDismiss = { pickSpeed = false }) { v ->
+                pickSpeed = false
+                scope.launch { graph.settings.setSpeechSpeed(v) }
+            }
+
+            Header("Appearance")
+            val wallpaper by graph.settings.wallpaperColors.collectAsStateWithLifecycle(initialValue = false)
+            val cover by graph.settings.coverColors.collectAsStateWithLifecycle(initialValue = true)
+            ListItem(
+                modifier = Modifier.clickable { scope.launch { graph.settings.setWallpaperColors(!wallpaper) } },
+                leadingContent = { Icon(Icons.Rounded.Wallpaper, null) },
+                supportingContent = { Text("Use your wallpaper colours instead of Skald's") },
+                trailingContent = { Switch(checked = wallpaper, onCheckedChange = { scope.launch { graph.settings.setWallpaperColors(it) } }) },
+            ) { Text("Wallpaper colours") }
+            ListItem(
+                modifier = Modifier.clickable { scope.launch { graph.settings.setCoverColors(!cover) } },
+                leadingContent = { Icon(Icons.Rounded.Palette, null) },
+                supportingContent = { Text("The player, albums and artists take the colours of the cover") },
+                trailingContent = { Switch(checked = cover, onCheckedChange = { scope.launch { graph.settings.setCoverColors(it) } }) },
+            ) { Text("Colours from cover art") }
+
+            Header("Offline")
+            val offline by graph.cache.offline.collectAsStateWithLifecycle()
+            var waiting by remember { mutableStateOf(0) }
+            LaunchedEffect(offline) { waiting = graph.books.pending.all().size }
+            ListItem(
+                leadingContent = { Icon(if (offline.isEmpty()) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff, null) },
+                supportingContent = {
+                    Text(
+                        (if (offline.isEmpty()) "Your libraries are saved on this phone, so you can browse them without a connection."
+                        else "Showing the saved copy of: ${offline.joinToString { if (it == "music") "music" else "audiobooks and podcasts" }}.") +
+                            if (waiting > 0) " $waiting listening position${if (waiting == 1) "" else "s"} will sync when Audiobookshelf is back." else ""
+                    )
+                },
+            ) { Text(if (offline.isEmpty()) "Saved library" else "Offline") }
 
             Header("About")
             ListItem(supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} · github.com/JotnarDev/skald") }) { Text("Skald") }
@@ -137,6 +195,18 @@ fun SettingsScreen(
         )
     }
 }
+
+@Composable
+private fun SpeedDialog(current: Float, onDismiss: () -> Unit, onPick: (Float) -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Speech speed") },
+    text = {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            SPEEDS.forEach { v -> FilterChip(selected = v == current, onClick = { onPick(v) }, label = { Text(speedLabel(v)) }) }
+        }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+)
 
 private fun host(url: String) = url.toHttpUrlOrNull()?.let { if (it.port == 80 || it.port == 443) it.host else "${it.host}:${it.port}" } ?: url
 

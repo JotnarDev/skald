@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
+import dev.jotnar.skald.data.history.LastMusic
 import androidx.media3.session.DefaultMediaNotificationProvider
 import dev.jotnar.skald.R
 import androidx.media3.session.MediaSession
@@ -88,8 +89,12 @@ class PlaybackService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 startScrobble(player, graph)
                 updateButtons(mediaItem)
+                rememberQueue(player, graph)
             }
-            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying && scrobbleJob?.isActive != true) startScrobble(player, graph) }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying && scrobbleJob?.isActive != true) startScrobble(player, graph)
+                if (!isPlaying) rememberQueue(player, graph)
+            }
         })
     }
 
@@ -107,6 +112,14 @@ class PlaybackService : MediaSessionService() {
                     .setDisplayName("Forward 30 seconds").setSlots(CommandButton.SLOT_FORWARD).build(),
             )
         )
+    }
+
+    /** Guarda la cola de música y la posición para "Continue listening" en Inicio. */
+    private fun rememberQueue(player: Player, graph: dev.jotnar.skald.AppGraph) {
+        if (player.mediaItemCount == 0 || player.currentMediaItem?.toTrack() == null) return
+        val tracks = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).toTrack() }
+        val value = LastMusic(tracks, player.currentMediaItemIndex.coerceIn(0, tracks.lastIndex), player.currentPosition, System.currentTimeMillis())
+        graph.scope.launch { graph.history.save(value) }
     }
 
     /** "Sonando ahora" al empezar; la reproducción cuenta al pasar la mitad o 4 minutos (regla de Last.fm). */
@@ -140,6 +153,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        session?.player?.let { rememberQueue(it, (application as SkaldApplication).graph) }
         absTracker?.release()
         scope.cancel()
         session?.run { player.release(); release() }

@@ -18,6 +18,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+import java.io.File
+import dev.jotnar.skald.data.cache.DiskCache
+import dev.jotnar.skald.data.history.ListeningHistory
+import dev.jotnar.skald.data.books.PendingProgress
 
 /** Dependencias de la app, creadas una sola vez. */
 class AppGraph(context: Context) {
@@ -33,10 +37,17 @@ class AppGraph(context: Context) {
     val accounts = AccountStore(app, json, credentials)
     val subsonic = SubsonicClient(http, json)
     val abs = AbsClient(http, json)
-    val accountService = AccountService(accounts, subsonic, abs)
-    val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app), scope)
+    /** Copia de las bibliotecas para verlas sin conexión (se borra al cerrar sesión). */
+    val cache = DiskCache(File(app.filesDir, "library-cache"), json)
+    val history = ListeningHistory(File(app.filesDir, "last-music.json"), json)
+    val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app), scope, cache)
 
-    val books = BookRepository(accounts, abs, http, json, { settings.deviceId() }, scope)
+    val accountService = AccountService(accounts, subsonic, abs, onSignedOut = { which ->
+        cache.clear()
+        if (which == "music") history.clear() else books.pending.clear()
+    })
+
+    val books = BookRepository(accounts, abs, http, json, { settings.deviceId() }, scope, cache, PendingProgress(File(app.filesDir, "pending-progress.json"), json))
 
     /** Cliente para portadas y audio: firma las peticiones a los servidores conectados (y solo a ellos). */
     val mediaHttp: OkHttpClient = run {

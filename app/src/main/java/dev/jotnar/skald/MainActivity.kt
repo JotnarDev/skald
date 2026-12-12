@@ -27,7 +27,9 @@ class MainActivity : ComponentActivity() {
         // El splash del sistema se queda hasta saber si es el primer inicio (lectura de DataStore, milisegundos).
         splash.setKeepOnScreenCondition { !ready }
         setContent {
-            SkaldTheme {
+            val wallpaper by graph.settings.wallpaperColors.collectAsStateWithLifecycle(initialValue = false)
+            val coverColors by graph.settings.coverColors.collectAsStateWithLifecycle(initialValue = true)
+            SkaldTheme(wallpaper = wallpaper, coverColors = coverColors) {
                 val onboarded by graph.settings.onboarded.collectAsStateWithLifecycle(initialValue = null)
                 LaunchedEffect(onboarded) { if (onboarded != null) ready = true }
                 CompositionLocalProvider(LocalPlayer provides player) {

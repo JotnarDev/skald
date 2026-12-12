@@ -26,6 +26,8 @@ class AbsSessionTracker(
 ) : Player.Listener {
     private var sessionId: String? = null
     private var duration = 0.0
+    private var itemId: String? = null
+    private var episodeId: String? = null
     private var listenedMs = 0L
     private var lastTick = 0L
     private var loop: Job? = null
@@ -66,7 +68,10 @@ class AbsSessionTracker(
         if (now == sessionId) return
         if (sessionId != null) flush(close = true)
         sessionId = now
-        duration = player.currentMediaItem?.mediaMetadata?.extras?.getDouble(EXTRA_TOTAL_DURATION) ?: 0.0
+        val extras = player.currentMediaItem?.mediaMetadata?.extras
+        duration = extras?.getDouble(EXTRA_TOTAL_DURATION) ?: 0.0
+        itemId = extras?.getString(EXTRA_ABS_ITEM)
+        episodeId = extras?.getString(EXTRA_ABS_EPISODE)
         listenedMs = 0; lastTick = System.currentTimeMillis()
         lastPos = if (now != null) globalSec() else 0.0
         if (now != null && player.isPlaying) startLoop()
@@ -102,10 +107,15 @@ class AbsSessionTracker(
         val listened = listenedMs / 1000.0
         listenedMs = 0
         val dur = duration
+        val item = itemId; val ep = episodeId
         if (close) { sessionId = null; loop?.cancel() }
         appScope.launch(Dispatchers.IO) {
             val ok = runCatching { if (close) books.close(id, pos, listened, dur) else books.sync(id, pos, listened, dur) }.isSuccess
-            if (!ok && !close) withContext(Dispatchers.Main) { if (sessionId == id) listenedMs += (listened * 1000).toLong() }
+            if (!ok) {
+                // Sin conexión: la posición se guarda y se envía cuando el servidor vuelva a responder.
+                if (item != null) books.keepForLater(item, ep, pos, dur)
+                if (!close) withContext(Dispatchers.Main) { if (sessionId == id) listenedMs += (listened * 1000).toLong() }
+            }
         }
     }
 

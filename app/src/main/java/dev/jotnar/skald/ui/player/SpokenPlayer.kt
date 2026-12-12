@@ -61,7 +61,7 @@ import dev.jotnar.skald.ui.components.Cover
 import dev.jotnar.skald.ui.music.formatDuration
 import dev.jotnar.skald.ui.theme.SpokenTheme
 
-private val SPEEDS = listOf(0.8f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f, 2.5f, 3f)
+val SPEEDS = listOf(0.8f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 
 fun speedLabel(s: Float) = (if (s % 1f == 0f) "%.1f" else "%s").format(if (s % 1f == 0f) s else s.toString().trimEnd('0')) + "×"
 

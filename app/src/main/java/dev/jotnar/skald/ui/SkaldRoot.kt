@@ -29,6 +29,9 @@ import dev.jotnar.skald.ui.connect.ConnectScreen
 import dev.jotnar.skald.ui.connect.ConnectViewModel
 import dev.jotnar.skald.ui.connect.ServerKind
 import dev.jotnar.skald.ui.main.MainShell
+import dev.jotnar.skald.ui.home.HomeScreen
+import dev.jotnar.skald.ui.home.HomeSources
+import dev.jotnar.skald.ui.home.HomeViewModel
 import dev.jotnar.skald.ui.main.SettingsScreen
 import dev.jotnar.skald.ui.music.AlbumScreen
 import dev.jotnar.skald.ui.music.AlbumViewModel
@@ -124,9 +127,25 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
             entry<MainKey> {
                 val library = viewModel { LibraryViewModel(graph.music) }
                 val absConnected = absLibrary != null && sources.audiobookshelf
+                val offline by graph.cache.offline.collectAsStateWithLifecycle()
+                val homeVm = viewModel(key = "home") { HomeViewModel(graph.music, graph.books, graph.history, graph.settings) }
                 MainShell(
                     onOpenSettings = { backStack.add(SettingsKey) },
+                    offline = offline.isNotEmpty(),
                     miniPlayer = mini,
+                    home = { padding, selectTab ->
+                        HomeScreen(
+                            vm = homeVm,
+                            sources = HomeSources(server = server != null && sources.server, local = sources.local, abs = absConnected),
+                            onAlbum = { open(AlbumKey(it)) },
+                            onMusicTab = { selectTab(1) },
+                            onBook = { open(BookKey(it)) },
+                            onPodcast = { open(PodcastKey(it)) },
+                            onPodcastsTab = { selectTab(3) },
+                            onSettings = { backStack.add(SettingsKey) },
+                            contentPadding = padding,
+                        )
+                    },
                     music = { padding ->
                         MusicScreen(
                             vm = library,

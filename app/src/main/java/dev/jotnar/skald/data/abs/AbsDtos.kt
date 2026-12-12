@@ -50,7 +50,12 @@ import kotlinx.serialization.Serializable
     val season: String? = null,
     val episode: String? = null,
     val audioTrack: ATrack? = null,
+    val audioFile: AAudioFile? = null,
 )
+@Serializable data class AAudioFile(val duration: Double? = null)
+/** Estante de /personalized: "continue-listening", "newest-episodes", "recently-added"… */
+@Serializable data class AShelf(val id: String, val type: String = "", val entities: List<kotlinx.serialization.json.JsonElement> = emptyList())
+@Serializable data class AProgressPatch(val currentTime: Double, val duration: Double, val progress: Double, val isFinished: Boolean = false)
 @Serializable data class ATrack(
     val index: Int = 0,
     val startOffset: Double = 0.0,

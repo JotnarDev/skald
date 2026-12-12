@@ -30,3 +30,16 @@ fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
             .build()
     )
     .build()
+
+/** MediaItem de música → pista (para guardar la cola y retomarla). null si es audio hablado. */
+fun MediaItem.toTrack(): Track? {
+    val uri = (requestMetadata.mediaUri ?: localConfiguration?.uri)?.toString() ?: return null
+    if (mediaId.startsWith("abs:")) return null
+    val m = mediaMetadata
+    return Track(
+        id = mediaId, title = m.title?.toString() ?: "", artist = m.artist?.toString() ?: "",
+        artistId = m.extras?.getString(EXTRA_ARTIST_ID), album = m.albumTitle?.toString() ?: "",
+        albumId = m.extras?.getString(EXTRA_ALBUM_ID), durationMs = m.durationMs ?: 0L,
+        trackNo = m.trackNumber, disc = m.discNumber, cover = m.artworkUri?.toString(), uri = uri,
+    )
+}

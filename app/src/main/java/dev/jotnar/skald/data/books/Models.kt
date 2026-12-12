@@ -1,7 +1,9 @@
 package dev.jotnar.skald.data.books
 
+import kotlinx.serialization.Serializable
+
 /** Libro o podcast de Audiobookshelf, tal como lo enseñan las listas. */
-data class Book(
+@Serializable data class Book(
     val id: String,
     val libraryId: String,
     val title: String,
@@ -14,13 +16,13 @@ data class Book(
     val progress: Progress?,
 )
 
-data class Chapter(val index: Int, val startSec: Double, val endSec: Double, val title: String)
+@Serializable data class Chapter(val index: Int, val startSec: Double, val endSec: Double, val title: String)
 
-data class BookDetail(val book: Book, val description: String?, val chapters: List<Chapter>)
+@Serializable data class BookDetail(val book: Book, val description: String?, val chapters: List<Chapter>)
 
-data class Podcast(val id: String, val libraryId: String, val title: String, val author: String, val cover: String, val episodeCount: Int)
+@Serializable data class Podcast(val id: String, val libraryId: String, val title: String, val author: String, val cover: String, val episodeCount: Int)
 
-data class Episode(
+@Serializable data class Episode(
     val id: String,
     val podcastId: String,
     val title: String,
@@ -30,13 +32,13 @@ data class Episode(
     val progress: Progress?,
 )
 
-data class PodcastDetail(val podcast: Podcast, val description: String?, val episodes: List<Episode>)
+@Serializable data class PodcastDetail(val podcast: Podcast, val description: String?, val episodes: List<Episode>)
 
 /** Progreso guardado en el servidor. [fraction] 0..1. */
-data class Progress(val currentSec: Double, val fraction: Double, val finished: Boolean, val updatedAt: Long)
+@Serializable data class Progress(val currentSec: Double, val fraction: Double, val finished: Boolean, val updatedAt: Long)
 
 /** "Seguir escuchando": un libro o un episodio concreto. */
-data class InProgress(val book: Book?, val podcast: Podcast?, val episode: Episode?)
+@Serializable data class InProgress(val book: Book?, val podcast: Podcast?, val episode: Episode?)
 
 /** Sesión de reproducción abierta en el servidor; las pistas se reproducen como una sola línea de tiempo. */
 data class PlaybackSession(

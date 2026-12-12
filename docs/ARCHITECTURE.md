@@ -185,7 +185,7 @@ dev.jotnar.skald
 | M2 | Conexión | Login Navidrome + ABS, prueba de conexión, ajustes de cuentas |
 | M3 | Música | Servidor Subsonic + música local: explorar, reproducir, mini reproductor y reproductor |
 | M4 | Audiolibros y podcasts | Explorar, sesiones ABS, capítulos, sincronización de progreso |
-| M5 | Inicio y pulido | "Continue listening", color dinámico, animaciones, modo sin conexión de lectura |
+| M5 ✅ | Inicio y pulido | "Continue listening", color dinámico, animaciones, modo sin conexión de lectura |
 
 ## 11. Decisiones pendientes (tuyas)
 

@@ -8,16 +8,17 @@ Skald is an Android player built with Kotlin, Jetpack Compose and Material 3 Exp
 music from any Subsonic-compatible server (Navidrome, Gonic, Airsonic…) or from your phone, and
 audiobooks and podcasts from Audiobookshelf, with your progress synced back to the server.
 
-> 🚧 Early development. Milestones 1–4 are done: animated welcome, sign-in, a music library (server +
-> phone) with synced lyrics, and Audiobookshelf audiobooks and podcasts with chapters, speed and
-> progress synced to the server. See the [roadmap](#roadmap).
+> 🚧 Early development. Milestones 1–5 are done: animated welcome, sign-in, a music library (server +
+> phone) with synced lyrics, Audiobookshelf audiobooks and podcasts with chapters, speed and synced
+> progress, and a Home screen that picks up where you left off — even offline. See the [roadmap](#roadmap).
 
 ## Planned features
 
 - Music from a Subsonic/OpenSubsonic server and/or local files, in one library
 - Audiobooks and podcasts from Audiobookshelf, with chapters and synced progress
 - Media3 playback: background, notification, lock screen, Bluetooth, Android Auto
-- Synced lyrics, colours taken from the album art, expressive spring animations
+- Synced lyrics, colours taken from the album art (or your wallpaper), expressive spring animations
+- Browse your libraries offline; listening progress made offline syncs when the server is back
 - Credentials encrypted with the Android Keystore, never stored in plain text
 
 ## Roadmap
@@ -28,7 +29,7 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 | M2 | Sign in to music server and Audiobookshelf | ✅ |
 | M3 | Music: browse and play (server + local) | ✅ |
 | M4 | Audiobooks and podcasts: sessions, chapters, progress sync | ✅ |
-| M5 | Home "Continue listening", dynamic colour, polish | ⏳ |
+| M5 | Home "Continue listening", offline library, wallpaper colours, polish | ✅ |
 
 Later: downloads, queue editing, sleep timer, Android Auto, unified search, widget, equalizer.
 

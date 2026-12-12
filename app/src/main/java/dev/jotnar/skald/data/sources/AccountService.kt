@@ -21,6 +21,8 @@ class AccountService(
     private val store: AccountStore,
     private val subsonic: SubsonicClient,
     private val abs: AbsClient,
+    /** Borra lo guardado de esa cuenta (copia sin conexión, historial). "music" o "abs". */
+    private val onSignedOut: suspend (String) -> Unit = {},
 ) {
     suspend fun connectMusicServer(url: String, username: String, secret: String, useApiKey: Boolean): MusicServerAccount {
         val base = ServerUrl.normalize(url) ?: throw ConnectError.InvalidUrl()
@@ -71,10 +73,11 @@ class AccountService(
         AccountHealth.Online
     }.getOrElse { AccountHealth.Problem(it.message ?: "Unknown error") }
 
-    suspend fun signOutMusicServer() = store.removeMusicServer()
+    suspend fun signOutMusicServer() { store.removeMusicServer(); onSignedOut("music") }
 
     suspend fun signOutAudiobookshelf() {
         store.audiobookshelf.first()?.let { abs.logout(it.url.toHttpUrl(), store.tokenStore(it.id).load()?.refresh) }
         store.removeAudiobookshelf()
+        onSignedOut("abs")
     }
 }

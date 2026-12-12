@@ -62,8 +62,9 @@ class SubsonicMusicSource(
         return out
     }
 
-    suspend fun recentAlbums(size: Int = 20): List<Album> =
-        get("getAlbumList2", "albumList2", SAlbumList.serializer(), "type" to "newest", "size" to "$size")?.album.orEmpty().map { it.toAlbum() }
+    /** Listas del servidor: "newest" (añadidos), "recent" (escuchados), "frequent", "random"… */
+    suspend fun albumList(type: String, size: Int = 20): List<Album> =
+        get("getAlbumList2", "albumList2", SAlbumList.serializer(), "type" to type, "size" to "$size")?.album.orEmpty().map { it.toAlbum() }
 
     suspend fun album(id: String): AlbumDetail? = get("getAlbum", "album", SAlbum.serializer(), "id" to id)?.let { a ->
         AlbumDetail(a.toAlbum(), a.song.sortedWith(compareBy({ it.discNumber ?: 1 }, { it.track ?: 0 })).map { it.toTrack() })

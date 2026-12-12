@@ -1,0 +1,57 @@
+package dev.jotnar.skald.data.cache
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.security.MessageDigest
+
+/**
+ * Copia en disco de lo último que respondió cada servidor (listas y fichas, nunca credenciales ni
+ * audio). Si el servidor no responde se enseña esa copia y la fuente se marca como sin conexión.
+ */
+class DiskCache(private val dir: File, private val json: Json) {
+    private val _offline = MutableStateFlow<Set<String>>(emptySet())
+    /** Fuentes ("music", "books") que ahora mismo enseñan datos guardados. */
+    val offline: StateFlow<Set<String>> = _offline
+
+    private fun file(key: String): File {
+        val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }.take(32)
+        return File(dir, "$name.json")
+    }
+
+    suspend fun <T> get(key: String, s: KSerializer<T>): T? = withContext(Dispatchers.IO) {
+        runCatching { json.decodeFromString(s, file(key).readText()) }.getOrNull()
+    }
+
+    suspend fun <T> put(key: String, s: KSerializer<T>, value: T) = withContext(Dispatchers.IO) {
+        runCatching {
+            dir.mkdirs()
+            val tmp = File(dir, "${file(key).name}.tmp")
+            tmp.writeText(json.encodeToString(s, value))
+            tmp.renameTo(file(key))
+        }
+    }
+
+    /**
+     * Pide al servidor y guarda la respuesta; si falla, devuelve la copia guardada (y marca [source]
+     * como sin conexión). Sin copia, el error sigue su camino.
+     */
+    suspend fun <T> fetch(source: String, key: String, s: KSerializer<T>, load: suspend () -> T): T = try {
+        load().also { put(key, s, it); _offline.update { set -> set - source } }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val saved = get(key, s) ?: throw e
+        _offline.update { it + source }
+        saved
+    }
+
+    /** Al cerrar sesión: la copia tiene datos personales (títulos, progreso). */
+    suspend fun clear() = withContext(Dispatchers.IO) { dir.deleteRecursively(); _offline.value = emptySet() }
+}

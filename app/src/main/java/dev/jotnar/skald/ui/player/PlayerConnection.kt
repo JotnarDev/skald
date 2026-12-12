@@ -107,14 +107,14 @@ class PlayerConnection(private val context: Context) {
     }
 
     /** Reemplaza la cola por [tracks] y empieza en [start] (o aleatorio). */
-    fun play(tracks: List<Track>, start: Int = 0, shuffled: Boolean = false) {
+    fun play(tracks: List<Track>, start: Int = 0, shuffled: Boolean = false, startMs: Long = 0L) {
         if (tracks.isEmpty()) return
         // "Shuffle" baraja la cola aquí (así "siguiente" siempre tiene a dónde ir) y deja el modo aleatorio apagado.
         val queue = if (shuffled) tracks.shuffled() else tracks
         run {
             shuffleModeEnabled = false
             setPlaybackSpeed(1f)
-            setMediaItems(queue.map { it.toMediaItem() }, if (shuffled) 0 else start, 0L)
+            setMediaItems(queue.map { it.toMediaItem() }, if (shuffled) 0 else start, if (shuffled) 0L else startMs)
             prepare()
             play()
         }

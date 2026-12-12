@@ -1,11 +1,14 @@
 package dev.jotnar.skald.ui.main
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material3.Surface
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,24 +40,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.jotnar.skald.ui.components.SkaldLogo
 
-private data class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector, val milestone: String)
+private data class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 private val tabs = listOf(
-    Tab("Home", Icons.Outlined.Home, Icons.Rounded.Home, "Continue listening arrives in M5"),
-    Tab("Music", Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic, "Your music library arrives in M3"),
-    Tab("Books", Icons.Outlined.AutoStories, Icons.Rounded.AutoStories, "Audiobooks arrive in M4"),
-    Tab("Podcasts", Icons.Outlined.Podcasts, Icons.Rounded.Podcasts, "Podcasts arrive in M4"),
+    Tab("Home", Icons.Outlined.Home, Icons.Rounded.Home),
+    Tab("Music", Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic),
+    Tab("Books", Icons.Outlined.AutoStories, Icons.Rounded.AutoStories),
+    Tab("Podcasts", Icons.Outlined.Podcasts, Icons.Rounded.Podcasts),
 )
 
-/** Estructura principal con la barra de navegación inferior. Las pestañas se rellenan en M3–M5. */
+/** Estructura principal: cabecera (saludo, aviso sin conexión, ajustes), pestañas y barra inferior. */
 @Composable
 fun MainShell(
     onOpenSettings: () -> Unit,
+    offline: Boolean,
     miniPlayer: @Composable () -> Unit,
+    home: @Composable (PaddingValues, selectTab: (Int) -> Unit) -> Unit,
     music: @Composable (PaddingValues) -> Unit,
     books: @Composable (PaddingValues) -> Unit,
     podcasts: @Composable (PaddingValues) -> Unit,
@@ -91,36 +94,34 @@ fun MainShell(
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (i == 0) "Good evening" else tabs[i].label,
+                        if (i == 0) greeting() else tabs[i].label,
                         style = MaterialTheme.typography.headlineLarge,
                         modifier = Modifier.weight(1f),
                     )
+                    AnimatedVisibility(offline, enter = fadeIn() + scaleIn(), exit = fadeOut()) {
+                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape) {
+                            Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.CloudOff, null, Modifier.size(16.dp))
+                                Text("Offline", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+                            }
+                        }
+                    }
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 }
                 val inner = PaddingValues(bottom = padding.calculateBottomPadding())
-                if (i == 1) music(inner)
+                if (i == 0) home(inner) { selected = it }
+                else if (i == 1) music(inner)
                 else if (i == 2) books(inner)
                 else if (i == 3) podcasts(inner)
-                else Placeholder(tabs[i].milestone, Modifier.padding(bottom = padding.calculateBottomPadding()))
             }
         }
     }
 }
 
-@Composable
-private fun Placeholder(text: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        SkaldLogo(Modifier.size(96.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 20.dp),
-        )
-    }
+/** Saludo según la hora del teléfono. */
+private fun greeting(): String = when (java.time.LocalTime.now().hour) {
+    in 5..11 -> "Good morning"
+    in 12..17 -> "Good afternoon"
+    in 18..22 -> "Good evening"
+    else -> "Good night"
 }

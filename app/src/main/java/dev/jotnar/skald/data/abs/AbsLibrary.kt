@@ -14,6 +14,7 @@ import dev.jotnar.skald.data.sources.AbsAccount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -72,6 +73,24 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
 
     suspend fun item(id: String): AItem? = get(AItem.serializer(), "api/items/$id", "expanded" to "1")
 
+    /** Estantes de la portada de una biblioteca (los mismos que enseña la web de Audiobookshelf). */
+    suspend fun personalized(libraryId: String, limit: Int = 12): List<AShelf> =
+        get(ListSerializer(AShelf.serializer()), "api/libraries/$libraryId/personalized", "limit" to "$limit").orEmpty()
+
+    /** Episodios más nuevos de todas las bibliotecas de podcasts (estante "newest-episodes"). */
+    suspend fun newestEpisodes(libraries: List<ALibrary>): List<AItem> = libraries.filter { it.mediaType == "podcast" }.flatMap { lib ->
+        personalized(lib.id).firstOrNull { it.id == "newest-episodes" }?.entities.orEmpty()
+            .mapNotNull { runCatching { json.decodeFromJsonElement(AItem.serializer(), it) }.getOrNull() }
+    }
+
+    /** Guarda una posición sin sesión abierta (progreso escuchado sin conexión). */
+    suspend fun patchProgress(itemId: String, episodeId: String?, currentSec: Double, durationSec: Double) {
+        val body = out.encodeToString(AProgressPatch.serializer(),
+            AProgressPatch(currentSec, durationSec, if (durationSec > 0) (currentSec / durationSec).coerceIn(0.0, 1.0) else 0.0))
+        val path = if (episodeId != null) "api/me/progress/$itemId/$episodeId" else "api/me/progress/$itemId"
+        send<Unit>(null, Request.Builder().url(url(path)).patch(body.toRequestBody(JSON)).build())
+    }
+
     suspend fun inProgress(): List<AItem> = get(AInProgress.serializer(), "api/me/items-in-progress")?.libraryItems.orEmpty()
 
     suspend fun startSession(itemId: String, episodeId: String?): ASession? {
@@ -114,7 +133,7 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
 
     fun toEpisode(e: AEpisode, podcastId: String, progress: Map<String, Progress>) = Episode(
         e.id, podcastId, e.title, e.description?.stripHtml(), e.publishedAt,
-        e.duration ?: e.audioTrack?.duration ?: 0.0, progress[key(podcastId, e.id)],
+        e.duration ?: e.audioTrack?.duration ?: e.audioFile?.duration ?: 0.0, progress[key(podcastId, e.id)],
     )
 
     fun toPodcastDetail(i: AItem, progress: Map<String, Progress>) = PodcastDetail(

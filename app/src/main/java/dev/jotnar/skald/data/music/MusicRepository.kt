@@ -1,6 +1,9 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.data.cache.DiskCache
 import dev.jotnar.skald.data.sources.AccountStore
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
 import dev.jotnar.skald.data.subsonic.SubsonicAuth
 import dev.jotnar.skald.data.subsonic.SubsonicClient
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +20,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.text.Collator
 
+private const val SOURCE = "music"
+
 /**
  * Une la biblioteca del servidor y la del teléfono. Guarda en memoria las listas grandes
  * (álbumes, artistas) hasta que se pide refrescar; el detalle se pide siempre al origen.
@@ -27,6 +32,7 @@ class MusicRepository(
     private val json: Json,
     val local: LocalMusicSource,
     scope: CoroutineScope,
+    private val disk: DiskCache,
 ) {
     /** Fuente del servidor conectado (null si no hay cuenta). */
     val server: StateFlow<SubsonicMusicSource?> = accountsRef.musicServer.map { a ->
@@ -65,7 +71,12 @@ class MusicRepository(
         cache[origin]?.takeIf { !refresh }?.let { return it }
         val fresh = coroutineScope {
             when (origin) {
-                Origin.Server -> { val s = server()!!; val a = async { s.albums() }; val r = async { s.artists() }; a.await() to r.await() }
+                Origin.Server -> {
+                    val s = server()!!
+                    val a = async { disk.fetch(SOURCE, key(s, "albums"), ListSerializer(Album.serializer())) { s.albums() } }
+                    val r = async { disk.fetch(SOURCE, key(s, "artists"), ListSerializer(Artist.serializer())) { s.artists() } }
+                    a.await() to r.await()
+                }
                 Origin.Local -> { val a = async { local.albums() }; val r = async { local.artists() }; a.await() to r.await() }
             }
         }
@@ -74,14 +85,26 @@ class MusicRepository(
     }
 
     suspend fun album(id: String): AlbumDetail? = when (originOf(id)) {
-        Origin.Server -> server()?.album(rawId(id))
+        Origin.Server -> server()?.let { s -> disk.fetch(SOURCE, key(s, "album:$id"), AlbumDetail.serializer().nullable) { s.album(rawId(id)) } }
         Origin.Local -> rawId(id).toLongOrNull()?.let { local.album(it) }
     }
 
     suspend fun artist(id: String): ArtistDetail? = when (originOf(id)) {
-        Origin.Server -> server()?.artist(rawId(id))
+        Origin.Server -> server()?.let { s -> disk.fetch(SOURCE, key(s, "artist:$id"), ArtistDetail.serializer().nullable) { s.artist(rawId(id)) } }
         Origin.Local -> rawId(id).toLongOrNull()?.let { local.artist(it) }
     }
+
+    private fun key(s: SubsonicMusicSource, what: String) = "srv:${s.account.id}:${s.account.url}:$what"
+
+    /** Álbumes escuchados hace poco (según el servidor). Vacío sin servidor. */
+    suspend fun recentlyPlayed(size: Int = 20): List<Album> = server()?.let { s ->
+        disk.fetch(SOURCE, key(s, "recent"), ListSerializer(Album.serializer())) { s.albumList("recent", size) }
+    }.orEmpty()
+
+    /** Álbumes añadidos hace poco al servidor. */
+    suspend fun recentlyAdded(size: Int = 20): List<Album> = server()?.let { s ->
+        disk.fetch(SOURCE, key(s, "newest"), ListSerializer(Album.serializer())) { s.albumList("newest", size) }
+    }.orEmpty()
 
     /** Para "Shuffle all": aleatorias del servidor y/o del teléfono. */
     suspend fun shuffleAll(filter: SourceFilter, includeLocal: Boolean): List<Track> = coroutineScope {

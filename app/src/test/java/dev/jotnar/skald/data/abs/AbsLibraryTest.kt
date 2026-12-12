@@ -83,6 +83,28 @@ class AbsLibraryTest {
         assertTrue(p["p1/e1"]!!.finished)
     }
 
+    @Test fun newestEpisodesComeFromPersonalizedShelf() = runTest {
+        respond("""[{"id":"continue-listening","type":"episode","entities":[]},
+            {"id":"newest-episodes","type":"episode","entities":[{"id":"p1","libraryId":"lp","mediaType":"podcast",
+              "media":{"metadata":{"title":"Pod"},"numEpisodes":3},
+              "recentEpisode":{"id":"e9","libraryItemId":"p1","title":"Fresh","publishedAt":5,"audioFile":{"duration":61.5}}}]}]""")
+        val items = lib.newestEpisodes(listOf(ALibrary("lp", "Podcasts", "podcast"), ALibrary("lb", "Books", "book")))
+        assertEquals("/abs/api/libraries/lp/personalized", server.takeRequest().url.encodedPath)
+        assertEquals(1, server.requestCount)
+        val e = lib.toInProgress(items.single(), emptyMap()).episode!!
+        assertEquals("Fresh", e.title)
+        assertEquals(61.5, e.durationSec, 0.0)
+    }
+
+    @Test fun progressPatchForEpisode() = runTest {
+        respond("")
+        lib.patchProgress("p1", "e1", 30.0, 60.0)
+        val r = server.takeRequest()
+        assertEquals("PATCH", r.method)
+        assertEquals("/abs/api/me/progress/p1/e1", r.url.encodedPath)
+        assertTrue(r.body!!.utf8().contains("\"progress\":0.5"))
+    }
+
     @Test fun missingItemIsNull() = runTest {
         respond("Not found", 404)
         assertNull(lib.item("nope"))

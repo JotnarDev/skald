@@ -6,6 +6,12 @@ import dev.jotnar.skald.data.abs.ADeviceInfo
 import dev.jotnar.skald.data.abs.AbsAuth
 import dev.jotnar.skald.data.abs.AbsClient
 import dev.jotnar.skald.data.abs.AbsLibrary
+import dev.jotnar.skald.data.abs.AItem
+import dev.jotnar.skald.data.cache.DiskCache
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import dev.jotnar.skald.data.sources.AccountStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -21,6 +27,8 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
+private const val SOURCE = "books"
+
 /** Audiolibros y podcasts de Audiobookshelf, más las sesiones de reproducción abiertas. */
 class BookRepository(
     private val accounts: AccountStore,
@@ -29,6 +37,8 @@ class BookRepository(
     private val json: Json,
     private val deviceId: suspend () -> String,
     scope: CoroutineScope,
+    private val cache: DiskCache,
+    val pending: PendingProgress,
 ) {
     /** Autenticación de la cuenta conectada; también la usa el cliente de portadas y audio. */
     val auth: StateFlow<Pair<String, AbsAuth>?> = accounts.audiobookshelf.map { a ->
@@ -58,43 +68,84 @@ class BookRepository(
 
     suspend fun connected() = lib() != null
 
-    private suspend fun freshProgress(l: AbsLibrary) = runCatching { l.progress() }.getOrDefault(progressCache).also { progressCache = it }
+    private fun ck(l: AbsLibrary, what: String) = "abs:${l.account.id}:${l.account.url}:$what"
+    private val progressSer = MapSerializer(String.serializer(), Progress.serializer())
+
+    /**
+     * Progreso del servidor con lo pendiente encima: lo escuchado sin conexión se ve en la app aunque
+     * aún no haya llegado. Si hay conexión, antes se envía lo pendiente.
+     */
+    private suspend fun freshProgress(l: AbsLibrary): Map<String, Progress> {
+        val server = runCatching { cache.fetch(SOURCE, ck(l, "progress"), progressSer) { l.progress() } }.getOrDefault(progressCache)
+        val waiting = pending.all()
+        val merged = server.toMutableMap()
+        for (p in waiting) {
+            val key = AbsLibrary.key(p.itemId, p.episodeId)
+            val known = server[key]
+            if (known == null || known.updatedAt < p.at) {
+                val ok = SOURCE !in cache.offline.value && runCatching { l.patchProgress(p.itemId, p.episodeId, p.currentSec, p.durationSec) }.isSuccess
+                if (ok) pending.remove(p)
+                merged[key] = Progress(p.currentSec, if (p.durationSec > 0) p.currentSec / p.durationSec else 0.0, false, p.at)
+            } else pending.remove(p) // otro dispositivo guardó algo más nuevo
+        }
+        progressCache = merged
+        return merged
+    }
+
+    /** Envía lo pendiente (antes de abrir una sesión, para que el servidor devuelva la posición buena). */
+    suspend fun flushPending() { if (pending.all().isNotEmpty()) lib()?.let { freshProgress(it) } }
 
     suspend fun books(): List<Book> = coroutineScope {
         val l = lib() ?: return@coroutineScope emptyList()
         val progress = async { freshProgress(l) }
-        val libs = l.libraries().filter { it.mediaType == "book" }
-        val items = libs.map { async { l.items(it.id) } }.flatMap { it.await() }
+        val items = cache.fetch(SOURCE, ck(l, "books"), ListSerializer(AItem.serializer())) {
+            coroutineScope { l.libraries().filter { it.mediaType == "book" }.map { async { l.items(it.id) } }.flatMap { it.await() } }
+        }
         val p = progress.await()
         items.map { l.toBook(it, p) }
     }
 
     suspend fun podcasts(): List<Podcast> {
         val l = lib() ?: return emptyList()
-        return l.libraries().filter { it.mediaType == "podcast" }.flatMap { l.items(it.id) }.map { l.toPodcast(it) }
+        return cache.fetch(SOURCE, ck(l, "podcasts"), ListSerializer(AItem.serializer())) {
+            l.libraries().filter { it.mediaType == "podcast" }.flatMap { l.items(it.id) }
+        }.map { l.toPodcast(it) }
     }
 
     suspend fun continueListening(): List<InProgress> {
         val l = lib() ?: return emptyList()
         val p = freshProgress(l)
-        return l.inProgress().map { l.toInProgress(it, p) }
+        return cache.fetch(SOURCE, ck(l, "in-progress"), ListSerializer(AItem.serializer())) { l.inProgress() }
+            .map { l.toInProgress(it, p) }
+            .sortedByDescending { (it.episode?.progress ?: it.book?.progress)?.updatedAt ?: 0 }
+    }
+
+    /** Episodios recién publicados (de todos los podcasts), los más nuevos primero. */
+    suspend fun newEpisodes(): List<InProgress> {
+        val l = lib() ?: return emptyList()
+        val p = freshProgress(l)
+        return cache.fetch(SOURCE, ck(l, "new-episodes"), ListSerializer(AItem.serializer())) { l.newestEpisodes(l.libraries()) }
+            .map { l.toInProgress(it, p) }
+            .filter { it.episode != null }
+            .sortedByDescending { it.episode!!.publishedAt ?: 0 }
     }
 
     suspend fun book(id: String): BookDetail? {
         val l = lib() ?: return null
         val p = freshProgress(l)
-        return l.item(id)?.let { l.toBookDetail(it, p) }
+        return cache.fetch(SOURCE, ck(l, "item:$id"), AItem.serializer().nullable) { l.item(id) }?.let { l.toBookDetail(it, p) }
     }
 
     suspend fun podcast(id: String): PodcastDetail? {
         val l = lib() ?: return null
         val p = freshProgress(l)
-        return l.item(id)?.let { l.toPodcastDetail(it, p) }
+        return cache.fetch(SOURCE, ck(l, "item:$id"), AItem.serializer().nullable) { l.item(id) }?.let { l.toPodcastDetail(it, p) }
     }
 
     /** Abre una sesión en el servidor: devuelve pistas, capítulos y la posición guardada. */
     suspend fun startSession(itemId: String, episodeId: String?): PlaybackSession? {
         val l = lib() ?: return null
+        runCatching { flushPending() }
         val s = l.startSession(itemId, episodeId) ?: return null
         return l.toSession(s, l.coverUrl(itemId)).also { activeSession.value = it }
     }
@@ -102,6 +153,10 @@ class BookRepository(
     suspend fun sync(sessionId: String, currentSec: Double, listenedSec: Double, durationSec: Double) {
         lib()?.sync(sessionId, currentSec, listenedSec, durationSec)
     }
+
+    /** Lo que no se pudo sincronizar se guarda para enviarlo al volver la conexión. */
+    suspend fun keepForLater(itemId: String, episodeId: String?, currentSec: Double, durationSec: Double) =
+        pending.put(PendingPosition(itemId, episodeId, currentSec, durationSec, System.currentTimeMillis()))
 
     suspend fun close(sessionId: String, currentSec: Double, listenedSec: Double, durationSec: Double) {
         lib()?.close(sessionId, currentSec, listenedSec, durationSec)
