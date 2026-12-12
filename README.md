@@ -53,9 +53,13 @@ Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 Requires JDK 17+ and the Android SDK (platform 37.2).
 
 ```bash
-./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk (optimized; use this one on a phone)
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk (for development: much slower)
 ./gradlew testDebugUnitTest
 ```
+
+The release build is signed with your local debug key, so it installs over a debug build
+without losing accounts or downloads.
 
 ## Brand
 

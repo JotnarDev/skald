@@ -148,12 +148,18 @@ private fun SeekBar(modifier: Modifier) {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            LinearWavyProgressIndicator(
-                progress = { progress },
-                amplitude = { amplitude },
-                wavelength = 36.dp,
-                modifier = Modifier.fillMaxWidth().height(14.dp),
-            )
+            // La barra de Material solo vuelve a leer la amplitud cuando cambia el progreso: en pausa el
+            // progreso no cambia y la onda seguía moviéndose. Al pausar se crea de nuevo (ya plana y quieta).
+            val waving = player.isPlaying && dragging == null
+            androidx.compose.runtime.key(waving) {
+                LinearWavyProgressIndicator(
+                    progress = { progress },
+                    amplitude = { if (waving) amplitude else 0f },
+                    wavelength = 36.dp,
+                    waveSpeed = if (waving) 36.dp else 0.dp,
+                    modifier = Modifier.fillMaxWidth().height(14.dp),
+                )
+            }
         }
         Row(Modifier.fillMaxWidth()) {
             Text(formatDuration(((dragging?.times(duration))?.toLong()) ?: position), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -112,7 +112,12 @@ fun SpokenPlayer(chapters: List<Chapter>, onClose: () -> Unit, onChapters: () ->
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    LinearWavyProgressIndicator(progress = { fraction }, amplitude = { amplitude }, wavelength = 36.dp, modifier = Modifier.fillMaxWidth().height(14.dp))
+                    // Al pausar se crea de nuevo, plana y quieta (ver NowPlayingScreen).
+                    val waving = player.isPlaying
+                    androidx.compose.runtime.key(waving) {
+                        LinearWavyProgressIndicator(progress = { fraction }, amplitude = { if (waving) amplitude else 0f }, wavelength = 36.dp,
+                            waveSpeed = if (waving) 36.dp else 0.dp, modifier = Modifier.fillMaxWidth().height(14.dp))
+                    }
                 }
                 Row(Modifier.fillMaxWidth()) {
                     Text(formatDuration(((pos - segStart) * 1000).toLong().coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
