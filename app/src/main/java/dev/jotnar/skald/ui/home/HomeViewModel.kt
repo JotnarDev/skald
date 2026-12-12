@@ -24,7 +24,16 @@ sealed interface ContinueItem {
         override val at get() = (item.episode?.progress ?: item.book?.progress)?.updatedAt ?: 0
     }
     data class Music(val last: LastMusic) : ContinueItem { override val at get() = last.at }
+
+    val kind: ContinueKind get() = when {
+        this is Music -> ContinueKind.Music
+        this is Spoken && item.episode != null -> ContinueKind.Podcasts
+        else -> ContinueKind.Audiobooks
+    }
 }
+
+/** Filtros de "Continue listening" (píldoras). */
+enum class ContinueKind(val label: String) { Music("Music"), Audiobooks("Books"), Podcasts("Podcasts") }
 
 /** Qué fuentes están activas y conectadas (decide qué secciones se piden). */
 data class HomeSources(val server: Boolean, val local: Boolean, val abs: Boolean) {
@@ -38,6 +47,8 @@ class HomeViewModel(
     settings: SettingsStore,
 ) : StartsPlayback(books, settings) {
     var continueItems by mutableStateOf<List<ContinueItem>>(emptyList()); private set
+    /** null = todo. Se queda mientras la app esté abierta. */
+    var continueFilter by mutableStateOf<ContinueKind?>(null)
     var recentlyPlayed by mutableStateOf<List<Album>>(emptyList()); private set
     var recentlyAdded by mutableStateOf<List<Album>>(emptyList()); private set
     var newEpisodes by mutableStateOf<List<InProgress>>(emptyList()); private set

@@ -105,10 +105,15 @@ fun HomeScreen(
                     item(key = "continue") {
                         Section(n, "Continue listening") {
                             val row = rememberLazyListState()
-                            // Lo más reciente va primero: si cambia el orden, se vuelve al principio.
-                            LaunchedEffect(vm.continueItems.firstOrNull()?.key()) { row.animateScrollToItem(0) }
+                            // Píldoras solo si hay más de un tipo; si el filtrado desaparece, se vuelve a "All".
+                            val kinds = ContinueKind.entries.filter { k -> vm.continueItems.any { it.kind == k } }
+                            val filter = vm.continueFilter?.takeIf { it in kinds && kinds.size > 1 }
+                            val shown = if (filter == null) vm.continueItems else vm.continueItems.filter { it.kind == filter }
+                            if (kinds.size > 1) ContinueFilters(kinds, filter) { vm.continueFilter = it }
+                            // Lo más reciente va primero: si cambia el orden o el filtro, se vuelve al principio.
+                            LaunchedEffect(shown.firstOrNull()?.key(), filter) { row.animateScrollToItem(0) }
                             LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(vm.continueItems, key = { it.key() }) { c ->
+                                items(shown, key = { it.key() }) { c ->
                                     ContinueCard(c, vm, Modifier.animateItem(), onAlbum, onBook, onPodcast)
                                 }
                             }
@@ -167,6 +172,37 @@ private fun Section(index: Int, title: String, onMore: (() -> Unit)? = null, con
             if (onMore != null) TextButton(onClick = onMore) { Text("See all"); Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.padding(start = 4.dp).size(18.dp)) }
         }
         content()
+    }
+}
+
+/** Píldoras "All · Music · Books · Podcasts" (solo los tipos que hay en la fila). */
+@Composable
+private fun ContinueFilters(kinds: List<ContinueKind>, selected: ContinueKind?, onSelect: (ContinueKind?) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(bottom = 10.dp),
+    ) {
+        item(key = "all") {
+            androidx.compose.material3.FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("All") })
+        }
+        items(kinds, key = { it.name }) { k ->
+            androidx.compose.material3.FilterChip(
+                selected = selected == k,
+                onClick = { onSelect(if (selected == k) null else k) },
+                label = { Text(k.label) },
+                leadingIcon = {
+                    Icon(
+                        when (k) {
+                            ContinueKind.Music -> Icons.Rounded.Album
+                            ContinueKind.Audiobooks -> Icons.Rounded.AutoStories
+                            ContinueKind.Podcasts -> Icons.Rounded.Podcasts
+                        },
+                        contentDescription = null, modifier = Modifier.size(18.dp),
+                    )
+                },
+            )
+        }
     }
 }
 
