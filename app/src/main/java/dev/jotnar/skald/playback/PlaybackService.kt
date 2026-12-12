@@ -51,7 +51,8 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val graph = (application as SkaldApplication).graph
         val http = OkHttpDataSource.Factory(graph.mediaHttp)
-        val dataSource = DefaultDataSource.Factory(this, http)
+        // Primero lo descargado; si no está, la red (o el archivo del teléfono).
+        val dataSource = graph.downloads.playbackFactory(DefaultDataSource.Factory(this, http))
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
             .setAudioAttributes(

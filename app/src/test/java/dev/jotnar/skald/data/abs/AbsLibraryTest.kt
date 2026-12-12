@@ -115,6 +115,30 @@ class AbsLibraryTest {
         assertEquals("salt", r.url.queryParameter("q"))
     }
 
+    @Test fun localSessionMatchesServerUrls() = runTest {
+        // La descarga se arma desde la ficha; sus URLs deben ser las mismas que da el servidor al reproducir.
+        respond("""{"id":"b1","mediaType":"book","media":{"metadata":{"title":"Book","authorName":"Ann"},"duration":60,
+            "chapters":[{"id":0,"start":0,"end":60,"title":"All"}],
+            "tracks":[{"index":2,"startOffset":30,"duration":30,"contentUrl":"/api/items/b1/file/22"},{"index":1,"startOffset":0,"duration":30,"contentUrl":"/api/items/b1/file/11"}]}}""")
+        respond("""{"id":"s1","libraryItemId":"b1","mediaType":"book","duration":60,"currentTime":0,
+            "audioTracks":[{"index":1,"startOffset":0,"duration":30,"contentUrl":"/api/items/b1/file/11"},{"index":2,"startOffset":30,"duration":30,"contentUrl":"/api/items/b1/file/22"}]}""")
+        val local = lib.toLocalSession(lib.item("b1")!!, null, startSec = 12.0)!!
+        val remote = lib.toSession(lib.startSession("b1", null)!!, lib.coverUrl("b1"))
+        assertEquals(remote.tracks.map { it.url }, local.tracks.map { it.url })
+        assertEquals("local:b1:-", local.id)
+        assertEquals(12.0, local.startSec, 0.0)
+        assertEquals(1, local.chapters.size)
+    }
+
+    @Test fun localEpisodeSession() = runTest {
+        respond("""{"id":"p1","mediaType":"podcast","media":{"metadata":{"title":"Pod"},
+            "episodes":[{"id":"e1","title":"One","duration":90,"audioTrack":{"index":1,"duration":90,"contentUrl":"/api/items/p1/file/7"}}]}}""")
+        val s = lib.toLocalSession(lib.item("p1")!!, "e1")!!
+        assertTrue(s.isPodcast)
+        assertTrue(s.tracks.single().url.endsWith("/abs/api/items/p1/file/7"))
+        assertEquals("Pod", s.author)
+    }
+
     @Test fun missingItemIsNull() = runTest {
         respond("Not found", 404)
         assertNull(lib.item("nope"))

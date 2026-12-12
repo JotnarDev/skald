@@ -14,6 +14,8 @@ class SkaldApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         graph = AppGraph(this)
+        // Las descargas se preparan justo después del arranque (hilo principal, sin retrasar la primera pantalla).
+        android.os.Handler(android.os.Looper.getMainLooper()).post { graph.downloads }
     }
 
     /** Coil usa el cliente que firma las portadas del servidor. */

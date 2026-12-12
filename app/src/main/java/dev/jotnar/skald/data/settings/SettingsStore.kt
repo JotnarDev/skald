@@ -27,6 +27,7 @@ class SettingsStore(private val context: Context) {
         val speechSpeed = floatPreferencesKey("speech_speed")
         val wallpaperColors = booleanPreferencesKey("wallpaper_colors")
         val coverColors = booleanPreferencesKey("cover_colors")
+        val wifiOnly = booleanPreferencesKey("download_wifi_only")
     }
 
     val onboarded: Flow<Boolean> = context.settingsStore.data.map { it[K.onboarded] ?: false }
@@ -71,6 +72,10 @@ class SettingsStore(private val context: Context) {
     /** El reproductor toma los colores de la portada. */
     val coverColors: Flow<Boolean> = context.settingsStore.data.map { it[K.coverColors] ?: true }
     suspend fun setCoverColors(on: Boolean) { context.settingsStore.edit { it[K.coverColors] = on } }
+
+    /** Descargar solo con Wi-Fi (por defecto sí). */
+    val downloadWifiOnly: Flow<Boolean> = context.settingsStore.data.map { it[K.wifiOnly] ?: true }
+    suspend fun setDownloadWifiOnly(on: Boolean) { context.settingsStore.edit { it[K.wifiOnly] = on } }
 
     /** Solo para pruebas: vuelve a mostrar la bienvenida. */
     suspend fun resetOnboarding() {

@@ -26,6 +26,8 @@ import kotlinx.serialization.Serializable
     val numEpisodes: Int = 0,
     val chapters: List<AChapter> = emptyList(),
     val episodes: List<AEpisode> = emptyList(),
+    /** Solo en la ficha expandida de un libro: sus archivos de audio, como en una sesión. */
+    val tracks: List<ATrack> = emptyList(),
 )
 @Serializable data class AMetadata(
     val title: String? = null,

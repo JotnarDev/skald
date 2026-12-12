@@ -152,7 +152,13 @@ class BookRepository(
     suspend fun book(id: String): BookDetail? {
         val l = lib() ?: return null
         val p = freshProgress(l)
-        return cache.fetch(SOURCE, ck(l, "item:$id"), AItem.serializer().nullable) { l.item(id) }?.let { l.toBookDetail(it, p) }
+        return try {
+            cache.fetch(SOURCE, ck(l, "item:$id"), AItem.serializer().nullable) { l.item(id) }?.let { l.toBookDetail(it, p) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            // Descargado pero sin ficha guardada: se arma con la sesión de la descarga.
+            val s = offlineSession(id, null) ?: throw e
+            BookDetail(Book(id, "", s.title, s.author, null, null, null, s.cover, s.durationSec, p[id]), null, s.chapters)
+        }
     }
 
     suspend fun podcast(id: String): PodcastDetail? {
@@ -162,11 +168,41 @@ class BookRepository(
     }
 
     /** Abre una sesión en el servidor: devuelve pistas, capítulos y la posición guardada. */
+    /** Libros y episodios descargados (los rellena el grafo). */
+    var offlineSession: (itemId: String, episodeId: String?) -> PlaybackSession? = { _, _ -> null }
+
+    /**
+     * Con conexión abre la sesión en el servidor. Sin conexión, si está descargado, usa la sesión
+     * guardada desde la última posición conocida; el progreso se envía al volver la red.
+     */
     suspend fun startSession(itemId: String, episodeId: String?): PlaybackSession? {
         val l = lib() ?: return null
         runCatching { flushPending() }
-        val s = l.startSession(itemId, episodeId) ?: return null
+        val s = try {
+            l.startSession(itemId, episodeId)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            val saved = offlineSession(itemId, episodeId) ?: throw e
+            return saved.copy(startSec = lastKnownPosition(l, itemId, episodeId)).also { activeSession.value = it }
+        } ?: return null
         return l.toSession(s, l.coverUrl(itemId)).also { activeSession.value = it }
+    }
+
+    /** Sesión local para descargar (sin abrir una sesión de escucha en el servidor). */
+    suspend fun sessionForDownload(itemId: String, episodeId: String?): PlaybackSession? {
+        val l = lib() ?: return null
+        val item = cache.fetch(SOURCE, ck(l, "item:$itemId"), AItem.serializer().nullable) { l.item(itemId) } ?: return null
+        return l.toLocalSession(item, episodeId)
+    }
+
+    private suspend fun lastKnownPosition(l: AbsLibrary, itemId: String, episodeId: String?): Double {
+        val key = AbsLibrary.key(itemId, episodeId)
+        val p = pending.all().firstOrNull { it.itemId == itemId && it.episodeId == episodeId }
+        val cached = progressCache[key] ?: cache.get(ck(l, "progress"), progressSer)?.get(key)
+        return when {
+            p != null && (cached == null || p.at >= cached.updatedAt) -> p.currentSec
+            cached?.finished == true -> 0.0
+            else -> cached?.currentSec ?: 0.0
+        }
     }
 
     suspend fun sync(sessionId: String, currentSec: Double, listenedSec: Double, durationSec: Double) {

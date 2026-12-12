@@ -106,15 +106,21 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+                val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
+                androidx.compose.foundation.layout.Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     onClick = { if (playingThis) player.toggle() else vm.start(b.id, null) { s, speed -> player.playSession(s, speed) } },
-                    modifier = Modifier.padding(vertical = 20.dp).fillMaxWidth().height(56.dp).rise(rest.value, px),
+                    modifier = Modifier.weight(1f).height(56.dp),
                 ) {
                     if (vm.starting != null) LoadingIndicator(Modifier.size(32.dp), color = MaterialTheme.colorScheme.onPrimary)
                     else {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp))
                         Text(when { playingThis && player.isPlaying -> "Playing"; playingThis -> "Continue"; started -> "Resume"; else -> "Play" })
                     }
+                }
+                dev.jotnar.skald.ui.components.DownloadButton(
+                    dev.jotnar.skald.data.downloads.Downloads.bookGroup(b.id), "this audiobook", Modifier.padding(start = 12.dp),
+                ) { vm.download(b.id, null, downloads) }
                 }
                 d.description?.takeIf { it.isNotBlank() }?.let { text ->
                     Text(

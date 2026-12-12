@@ -94,7 +94,8 @@ private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding
             }
         }
         items(d.episodes, key = { it.id }) { e ->
-            EpisodeRow(e, starting = vm.starting == e.id) { session ->
+            val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
+            EpisodeRow(e, starting = vm.starting == e.id, onDownload = { vm.download(d.podcast.id, e.id, downloads) }) { session ->
                 vm.start(d.podcast.id, e.id, session)
             }
             HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -103,7 +104,7 @@ private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding
 }
 
 @Composable
-private fun EpisodeRow(e: Episode, starting: Boolean, start: ((dev.jotnar.skald.data.books.PlaybackSession, Float) -> Unit) -> Unit) {
+private fun EpisodeRow(e: Episode, starting: Boolean, onDownload: () -> Unit, start: ((dev.jotnar.skald.data.books.PlaybackSession, Float) -> Unit) -> Unit) {
     val player = LocalPlayer.current
     val thisOne = player.current?.absEpisodeId == e.id
     Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -117,6 +118,7 @@ private fun EpisodeRow(e: Episode, starting: Boolean, start: ((dev.jotnar.skald.
             }
             if (e.progress?.finished != true) Box(Modifier.padding(top = 6.dp, end = 32.dp)) { ProgressLine(e.progress) }
         }
+        dev.jotnar.skald.ui.components.DownloadButton(dev.jotnar.skald.data.downloads.Downloads.episodeGroup(e.podcastId, e.id), "this episode", onDownload = onDownload)
         FilledTonalIconButton(onClick = {
             if (thisOne) player.toggle() else start { s, speed -> player.playSession(s, speed) }
         }) {

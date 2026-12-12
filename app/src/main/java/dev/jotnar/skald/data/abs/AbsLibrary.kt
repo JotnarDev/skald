@@ -163,6 +163,30 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
         isPodcast = s.mediaType == "podcast",
     )
 
+    /**
+     * Sesión construida desde la ficha (sin abrirla en el servidor): para descargar y para escuchar
+     * sin conexión. Las URLs de audio son las mismas que da el servidor al abrir una sesión.
+     */
+    fun toLocalSession(i: AItem, episodeId: String?, startSec: Double = 0.0): PlaybackSession? {
+        val m = i.media
+        if (episodeId != null) {
+            val e = m.episodes.firstOrNull { it.id == episodeId } ?: return null
+            val t = e.audioTrack ?: return null
+            val dur = e.duration ?: t.duration
+            return PlaybackSession(
+                "local:${i.id}:$episodeId", i.id, episodeId, e.title, m.metadata.title ?: "", coverUrl(i.id), dur, startSec,
+                emptyList(), listOf(SessionTrack(1, 0.0, t.duration.takeIf { it > 0 } ?: dur, base.withContentPath(t.contentUrl).toString(), t.title)), true,
+            )
+        }
+        if (m.tracks.isEmpty()) return null
+        return PlaybackSession(
+            "local:${i.id}:-", i.id, null, m.metadata.title ?: "", m.metadata.authorName ?: m.metadata.author ?: "", coverUrl(i.id),
+            m.duration.takeIf { it > 0 } ?: m.tracks.sumOf { it.duration }, startSec, m.chapters.map { it.toChapter() },
+            m.tracks.sortedBy { it.index }.map { SessionTrack(it.index, it.startOffset, it.duration, base.withContentPath(it.contentUrl).toString(), it.title) },
+            false,
+        )
+    }
+
     private fun AChapter.toChapter() = Chapter(id, start, end, title)
 
     companion object {

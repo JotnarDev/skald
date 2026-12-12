@@ -32,6 +32,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Replay10
@@ -68,6 +70,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onConnectMusic: () -> Unit,
     onConnectAbs: () -> Unit,
+    onDownloads: () -> Unit,
     onReplayWelcome: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -158,6 +161,25 @@ fun SettingsScreen(
                 supportingContent = { Text("The player, albums and artists take the colours of the cover") },
                 trailingContent = { Switch(checked = cover, onCheckedChange = { scope.launch { graph.settings.setCoverColors(it) } }) },
             ) { Text("Colours from cover art") }
+
+            Header("Downloads")
+            val groups by graph.downloads.groups.collectAsStateWithLifecycle()
+            val context = androidx.compose.ui.platform.LocalContext.current
+            ListItem(
+                modifier = Modifier.clickable(onClick = onDownloads),
+                leadingContent = { Icon(Icons.Rounded.DownloadForOffline, null) },
+                supportingContent = {
+                    Text(if (groups.isEmpty()) "Nothing downloaded yet"
+                    else "${groups.size} item${if (groups.size == 1) "" else "s"} · ${android.text.format.Formatter.formatShortFileSize(context, groups.sumOf { it.bytes })}")
+                },
+            ) { Text("Downloads") }
+            val wifiOnly by graph.settings.downloadWifiOnly.collectAsStateWithLifecycle(initialValue = true)
+            ListItem(
+                modifier = Modifier.clickable { scope.launch { graph.settings.setDownloadWifiOnly(!wifiOnly) } },
+                leadingContent = { Icon(Icons.Rounded.Wifi, null) },
+                supportingContent = { Text("Wait for Wi-Fi before downloading") },
+                trailingContent = { Switch(checked = wifiOnly, onCheckedChange = { scope.launch { graph.settings.setDownloadWifiOnly(it) } }) },
+            ) { Text("Download on Wi-Fi only") }
 
             Header("Offline")
             val offline by graph.cache.offline.collectAsStateWithLifecycle()

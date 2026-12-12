@@ -11,6 +11,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jotnar.skald.ui.SkaldRoot
 import dev.jotnar.skald.ui.player.LocalPlayer
+import dev.jotnar.skald.ui.components.LocalDownloads
 import dev.jotnar.skald.ui.player.PlayerConnection
 import dev.jotnar.skald.ui.theme.SkaldTheme
 
@@ -32,7 +33,7 @@ class MainActivity : ComponentActivity() {
             SkaldTheme(wallpaper = wallpaper, coverColors = coverColors) {
                 val onboarded by graph.settings.onboarded.collectAsStateWithLifecycle(initialValue = null)
                 LaunchedEffect(onboarded) { if (onboarded != null) ready = true }
-                CompositionLocalProvider(LocalPlayer provides player) {
+                CompositionLocalProvider(LocalPlayer provides player, LocalDownloads provides graph.downloads) {
                     onboarded?.let { SkaldRoot(graph, onboarded = it) }
                 }
             }

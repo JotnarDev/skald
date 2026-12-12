@@ -11,7 +11,8 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 > 🚧 Early development. Milestones 1–6 are done: animated welcome, sign-in, a music library (server +
 > phone) with synced lyrics, Audiobookshelf audiobooks and podcasts with chapters, speed and synced
 > progress, a Home screen that picks up where you left off (even offline), a sleep timer, an
-> editable queue and one search for everything. See the [roadmap](#roadmap).
+> editable queue, one search for everything, and downloads to listen without a connection.
+> See the [roadmap](#roadmap).
 
 ## Planned features
 
@@ -20,6 +21,7 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 - Media3 playback: background, notification, lock screen, Bluetooth, Android Auto
 - Synced lyrics, colours taken from the album art (or your wallpaper), expressive spring animations
 - Sleep timer (minutes, end of song, end of chapter), editable queue, one search across all sources
+- Download albums, audiobooks and episodes; play them with no connection
 - Browse your libraries offline; listening progress made offline syncs when the server is back
 - Credentials encrypted with the Android Keystore, never stored in plain text
 
@@ -33,8 +35,9 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 | M4 | Audiobooks and podcasts: sessions, chapters, progress sync | ✅ |
 | M5 | Home "Continue listening", offline library, wallpaper colours, polish | ✅ |
 | M6 | Sleep timer, editable queue, unified search | ✅ |
+| M7 | Downloads: albums, audiobooks and episodes for offline listening | ✅ |
 
-Later: downloads, Android Auto, playlists, widget, equalizer.
+Later: Android Auto, playlists, widget, equalizer.
 
 Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 

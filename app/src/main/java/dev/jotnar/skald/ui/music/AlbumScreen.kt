@@ -92,13 +92,18 @@ private fun AlbumContent(d: AlbumDetail, padding: PaddingValues, onArtist: (Stri
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp).rise(rest.value, px),
                 )
-                Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { player.play(d.tracks) }, modifier = Modifier.height(52.dp).width(150.dp)) {
+                val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
+                val fromServer = d.album.id.startsWith(dev.jotnar.skald.data.music.SRV)
+                Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { player.play(d.tracks) }, modifier = Modifier.height(52.dp).width(if (fromServer) 132.dp else 150.dp)) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Play")
                     }
-                    FilledTonalButton(onClick = { player.play(d.tracks, shuffled = true) }, modifier = Modifier.height(52.dp).width(150.dp)) {
+                    FilledTonalButton(onClick = { player.play(d.tracks, shuffled = true) }, modifier = Modifier.height(52.dp).width(if (fromServer) 132.dp else 150.dp)) {
                         Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Shuffle")
                     }
+                    if (fromServer) dev.jotnar.skald.ui.components.DownloadButton(
+                        dev.jotnar.skald.data.downloads.Downloads.albumGroup(d.album.id), "this album",
+                    ) { downloads?.downloadAlbum(d) }
                 }
             }
         }

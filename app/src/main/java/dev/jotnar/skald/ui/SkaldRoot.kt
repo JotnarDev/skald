@@ -53,6 +53,8 @@ import dev.jotnar.skald.ui.player.LocalPlayer
 import dev.jotnar.skald.ui.player.LyricsScreen
 import dev.jotnar.skald.ui.player.QueueScreen
 import dev.jotnar.skald.ui.search.SearchScreen
+import dev.jotnar.skald.ui.downloads.DownloadsScreen
+import dev.jotnar.skald.ui.downloads.DownloadsViewModel
 import dev.jotnar.skald.ui.search.SearchViewModel
 import dev.jotnar.skald.ui.player.SpokenPlayer
 import androidx.compose.runtime.produceState
@@ -76,6 +78,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object ChaptersKey : NavKey
 @Serializable data object QueueKey : NavKey
 @Serializable data object SearchKey : NavKey
+@Serializable data object DownloadsKey : NavKey
 
 /** Navegación de nivel superior (Navigation 3). */
 @Composable
@@ -149,6 +152,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
                             onPodcast = { open(PodcastKey(it)) },
                             onPodcastsTab = { selectTab(3) },
                             onSettings = { backStack.add(SettingsKey) },
+                            onDownloads = { backStack.add(DownloadsKey) },
                             contentPadding = padding,
                         )
                     },
@@ -215,6 +219,20 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
                     bottomBar = mini,
                 )
             }
+            entry<DownloadsKey> {
+                val vm = viewModel(key = "downloads") { DownloadsViewModel(graph.books, graph.settings) }
+                DownloadsScreen(
+                    vm, graph.downloads, onBack = back,
+                    onOpen = { g ->
+                        when (g.kind) {
+                            "album" -> g.openId?.let { open(AlbumKey(it)) }
+                            "book" -> g.openId?.let { open(BookKey(it)) }
+                            else -> g.openId?.let { open(PodcastKey(it)) }
+                        }
+                    },
+                    bottomBar = mini,
+                )
+            }
             entry<QueueKey>(metadata = slideUp) { QueueScreen(onClose = back) }
             entry<LyricsKey>(metadata = slideUp) { LyricsScreen(graph.music, onClose = back) }
             entry<SettingsKey> {
@@ -223,6 +241,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
                     onBack = back,
                     onConnectMusic = { backStack.add(ConnectKey(ServerKind.Music, setup = false)) },
                     onConnectAbs = { backStack.add(ConnectKey(ServerKind.Audiobookshelf, setup = false)) },
+                    onDownloads = { backStack.add(DownloadsKey) },
                     onReplayWelcome = {
                         scope.launch { graph.settings.resetOnboarding() }
                         backStack.resetTo(WelcomeKey)

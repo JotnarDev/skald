@@ -85,7 +85,11 @@ class MusicRepository(
     }
 
     suspend fun album(id: String): AlbumDetail? = when (originOf(id)) {
-        Origin.Server -> server()?.let { s -> disk.fetch(SOURCE, key(s, "album:$id"), AlbumDetail.serializer().nullable) { s.album(rawId(id)) } }
+        Origin.Server -> server()?.let { s ->
+            try { disk.fetch(SOURCE, key(s, "album:$id"), AlbumDetail.serializer().nullable) { s.album(rawId(id)) } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { downloadedAlbum(id) ?: throw e }
+        }
         Origin.Local -> rawId(id).toLongOrNull()?.let { local.album(it) }
     }
 
@@ -93,6 +97,9 @@ class MusicRepository(
         Origin.Server -> server()?.let { s -> disk.fetch(SOURCE, key(s, "artist:$id"), ArtistDetail.serializer().nullable) { s.artist(rawId(id)) } }
         Origin.Local -> rawId(id).toLongOrNull()?.let { local.artist(it) }
     }
+
+    /** Álbumes descargados (los rellena el grafo): ficha sin conexión aunque nunca se abriera. */
+    var downloadedAlbum: (String) -> AlbumDetail? = { null }
 
     private fun key(s: SubsonicMusicSource, what: String) = "srv:${s.account.id}:${s.account.url}:$what"
 

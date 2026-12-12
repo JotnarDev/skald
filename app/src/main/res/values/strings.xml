@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Skald</string>
+    <string name="downloads_channel">Downloads</string>
+    <string name="downloads_channel_description">Progress of albums, audiobooks and episodes being saved for offline listening</string>
+    <string name="downloads_waiting_wifi">Waiting for Wi-Fi</string>
 </resources>

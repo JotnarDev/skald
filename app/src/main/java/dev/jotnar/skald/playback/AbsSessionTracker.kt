@@ -110,7 +110,8 @@ class AbsSessionTracker(
         val item = itemId; val ep = episodeId
         if (close) { sessionId = null; loop?.cancel() }
         appScope.launch(Dispatchers.IO) {
-            val ok = runCatching { if (close) books.close(id, pos, listened, dur) else books.sync(id, pos, listened, dur) }.isSuccess
+            // Sesión local (escuchando una descarga sin conexión): directo a pendientes.
+            val ok = !id.startsWith("local:") && runCatching { if (close) books.close(id, pos, listened, dur) else books.sync(id, pos, listened, dur) }.isSuccess
             if (!ok) {
                 // Sin conexión: la posición se guarda y se envía cuando el servidor vuelva a responder.
                 if (item != null) books.keepForLater(item, ep, pos, dur)

@@ -18,10 +18,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private fun Throwable.friendly() = message ?: javaClass.simpleName
+internal fun Throwable.friendly() = message ?: javaClass.simpleName
 
 /** Abrir sesión en el servidor y entregarla al reproductor, con estado "abriendo…" y errores. */
-open class StartsPlayback(private val repo: BookRepository, private val settings: SettingsStore) : ViewModel() {
+open class StartsPlayback(val absRepo: BookRepository, private val settings: SettingsStore) : ViewModel() {
     /** Clave del elemento que se está abriendo (para el indicador del botón). */
     var starting by mutableStateOf<String?>(null); private set
     var playError by mutableStateOf<String?>(null)
@@ -30,11 +30,21 @@ open class StartsPlayback(private val repo: BookRepository, private val settings
         if (starting != null) return
         starting = episodeId ?: itemId
         viewModelScope.launch {
-            runCatching { repo.startSession(itemId, episodeId) }
+            runCatching { absRepo.startSession(itemId, episodeId) }
                 .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = "This item has no playable audio." else play(s, settings.speechSpeed.first()) }
                 .onFailure { playError = "Couldn't start playback: ${it.friendly()}" }
             starting = null
         }
+    }
+}
+
+/** Descarga un libro o episodio: pide la ficha y encola sus archivos. */
+fun StartsPlayback.download(itemId: String, episodeId: String?, downloads: dev.jotnar.skald.data.downloads.Downloads?) {
+    downloads ?: return
+    viewModelScope.launch {
+        runCatching { absRepo.sessionForDownload(itemId, episodeId) }
+            .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = "This item has no audio to download." else downloads.downloadSession(s, s.author) }
+            .onFailure { playError = "Couldn't start the download: ${it.friendly()}" }
     }
 }
 

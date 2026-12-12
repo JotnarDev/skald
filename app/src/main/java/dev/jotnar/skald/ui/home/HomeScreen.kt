@@ -38,6 +38,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -77,13 +79,17 @@ fun HomeScreen(
     onPodcast: (String) -> Unit,
     onPodcastsTab: () -> Unit,
     onSettings: () -> Unit,
+    onDownloads: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     LaunchedEffect(sources) { vm.show(sources) }
     if (!sources.any) { NothingConnected(onSettings); return }
     val player = LocalPlayer.current
+    val downloadsRepo = dev.jotnar.skald.ui.components.LocalDownloads.current
+    val allDownloads by (downloadsRepo?.groups ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())).collectAsStateWithLifecycle()
+    val downloaded = allDownloads.filter { it.complete }
     PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
-        val empty = vm.continueItems.isEmpty() && vm.recentlyPlayed.isEmpty() && vm.recentlyAdded.isEmpty() && vm.newEpisodes.isEmpty()
+        val empty = vm.continueItems.isEmpty() && vm.recentlyPlayed.isEmpty() && vm.recentlyAdded.isEmpty() && vm.newEpisodes.isEmpty() && downloaded.isEmpty()
         when {
             vm.loading && empty -> CenteredLoading()
             empty -> NothingYet()
@@ -119,6 +125,16 @@ fun HomeScreen(
                                 Column { vm.newEpisodes.forEach { e -> NewEpisodeRow(e, vm.starting == e.episode?.id, onOpen = { onPodcast(e.podcast!!.id) }) {
                                     vm.start(e.podcast!!.id, e.episode!!.id) { s, speed -> player.playSession(s, speed) }
                                 } } }
+                            }
+                        }
+                    }
+                }
+                if (downloaded.isNotEmpty()) {
+                    val n = section++
+                    item(key = "downloads") {
+                        Section(n, "Downloaded", onMore = onDownloads) {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(downloaded, key = { it.group }) { g -> DownloadedTile(g, onAlbum, onBook, onPodcast) }
                             }
                         }
                     }
@@ -247,6 +263,19 @@ private fun NewEpisodeRow(e: InProgress, starting: Boolean, onOpen: () -> Unit, 
                 else -> Icon(Icons.Rounded.PlayArrow, contentDescription = "Play")
             }
         }
+    }
+}
+
+@Composable
+private fun DownloadedTile(g: dev.jotnar.skald.data.downloads.DownloadGroup, onAlbum: (String) -> Unit, onBook: (String) -> Unit, onPodcast: (String) -> Unit) {
+    val icon = when (g.kind) { "book" -> Icons.Rounded.AutoStories; "episode" -> Icons.Rounded.Podcasts; else -> Icons.Rounded.Album }
+    Column(Modifier.width(132.dp).clickable {
+        val id = g.openId ?: return@clickable
+        when (g.kind) { "album" -> onAlbum(id); "book" -> onBook(id); else -> onPodcast(id) }
+    }) {
+        Cover(g.cover, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(20.dp), icon)
+        Text(g.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(g.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

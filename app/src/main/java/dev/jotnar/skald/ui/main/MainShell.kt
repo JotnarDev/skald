@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private data class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
@@ -98,6 +99,9 @@ fun MainShell(
                     Text(
                         if (i == 0) greeting() else tabs[i].label,
                         style = MaterialTheme.typography.headlineLarge,
+                        maxLines = 1,
+                        // Con el aviso "Offline" y los botones, el saludo se encoge en vez de partirse en dos líneas.
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize),
                         modifier = Modifier.weight(1f),
                     )
                     AnimatedVisibility(offline, enter = fadeIn() + scaleIn(), exit = fadeOut()) {

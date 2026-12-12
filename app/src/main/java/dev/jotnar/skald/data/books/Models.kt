@@ -41,7 +41,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class InProgress(val book: Book?, val podcast: Podcast?, val episode: Episode?)
 
 /** Sesión de reproducción abierta en el servidor; las pistas se reproducen como una sola línea de tiempo. */
-data class PlaybackSession(
+@Serializable data class PlaybackSession(
     val id: String,
     val itemId: String,
     val episodeId: String?,
@@ -54,4 +54,4 @@ data class PlaybackSession(
     val tracks: List<SessionTrack>,
     val isPodcast: Boolean,
 )
-data class SessionTrack(val index: Int, val startOffsetSec: Double, val durationSec: Double, val url: String, val title: String?)
+@Serializable data class SessionTrack(val index: Int, val startOffsetSec: Double, val durationSec: Double, val url: String, val title: String?)

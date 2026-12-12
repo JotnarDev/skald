@@ -19,11 +19,18 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 import java.io.File
+import dev.jotnar.skald.data.downloads.Downloads
+import dev.jotnar.skald.data.music.Album
+import dev.jotnar.skald.data.music.AlbumDetail
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import dev.jotnar.skald.data.cache.DiskCache
 import dev.jotnar.skald.data.history.ListeningHistory
 import dev.jotnar.skald.data.books.PendingProgress
 
 /** Dependencias de la app, creadas una sola vez. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class AppGraph(context: Context) {
     private val app = context.applicationContext
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -45,6 +52,10 @@ class AppGraph(context: Context) {
     val accountService = AccountService(accounts, subsonic, abs, onSignedOut = { which ->
         cache.clear()
         if (which == "music") history.clear() else books.pending.clear()
+        // Las descargas de esa cuenta también se borran (son suyas y sus URLs dejan de valer).
+        withContext(Dispatchers.Main) {
+            downloads.groups.value.filter { if (which == "music") it.kind == "album" else it.kind != "album" }.forEach { downloads.remove(it.group) }
+        }
     })
 
     val books = BookRepository(accounts, abs, http, json, { settings.deviceId() }, scope, cache, PendingProgress(File(app.filesDir, "pending-progress.json"), json))
@@ -57,5 +68,18 @@ class AppGraph(context: Context) {
             .addInterceptor(absAuth)
             .authenticator(absAuth)
             .build()
+    }
+
+    /** Descargas para escuchar sin conexión. Se crea en el hilo principal (los avisos de Media3 llegan ahí). */
+    val downloads: Downloads by lazy {
+        Downloads(app, OkHttpDataSource.Factory(mediaHttp), json, CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { d ->
+            scope.launch { settings.downloadWifiOnly.collect { d.setWifiOnly(it) } }
+            books.offlineSession = d::offlineSession
+            music.downloadedAlbum = { id ->
+                d.group(Downloads.albumGroup(id))?.takeIf { it.complete }?.let { g ->
+                    AlbumDetail(Album(id, g.title, g.subtitle, g.tracks.firstOrNull()?.artistId, null, g.cover, g.tracks.size, (g.tracks.sumOf { it.durationMs } / 1000).toInt()), g.tracks)
+                }
+            }
+        }
     }
 }
