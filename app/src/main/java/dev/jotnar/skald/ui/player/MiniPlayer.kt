@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
@@ -49,6 +50,7 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
         if (now == null) return@AnimatedVisibility
         CoverTheme(now.cover) {
             val position by player.rememberPosition(500)
+            val global by player.rememberGlobalSec(1000)
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 shape = RoundedCornerShape(20.dp),
@@ -66,10 +68,14 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
                         FilledIconButton(onClick = player::toggle) {
                             Icon(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (player.isPlaying) "Pause" else "Play")
                         }
-                        IconButton(onClick = player::next, enabled = player.hasNext) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next") }
+                        if (now.isSpoken) IconButton(onClick = { player.skip(30) }) { Icon(Icons.Rounded.Forward30, contentDescription = "Forward 30 seconds") }
+                        else IconButton(onClick = player::next, enabled = player.hasNext) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next") }
                     }
                     LinearProgressIndicator(
-                        progress = { if (player.durationMs > 0) (position.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f },
+                        progress = {
+                            if (now.isSpoken && now.totalSec > 0) (global / now.totalSec).toFloat().coerceIn(0f, 1f)
+                            else if (player.durationMs > 0) (position.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f
+                        },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp).height(3.dp),
                         drawStopIndicator = {},
                         gapSize = 0.dp,

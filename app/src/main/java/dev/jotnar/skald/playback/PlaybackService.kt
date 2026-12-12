@@ -12,6 +12,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CacheBitmapLoader
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import dev.jotnar.skald.R
 import androidx.media3.session.MediaSession
@@ -38,6 +39,7 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var scrobbleJob: Job? = null
+    private var absTracker: AbsSessionTracker? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -52,7 +54,10 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true) // pausa al desconectar auriculares
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setSeekBackIncrementMs(10_000)
+            .setSeekForwardIncrementMs(30_000)
             .build()
+        absTracker = AbsSessionTracker(player, graph.books, scope, graph.scope)
 
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -80,15 +85,34 @@ class PlaybackService : MediaSessionService() {
         )
 
         player.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = startScrobble(player, graph)
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                startScrobble(player, graph)
+                updateButtons(mediaItem)
+            }
             override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying && scrobbleJob?.isActive != true) startScrobble(player, graph) }
         })
+    }
+
+    /** Libros y podcasts: -10 s / +30 s en la notificación y el Bluetooth; música: anterior/siguiente. */
+    private var spokenButtons: Boolean? = null
+    private fun updateButtons(item: MediaItem?) {
+        val spoken = item?.mediaMetadata?.extras?.getString(EXTRA_ABS_SESSION) != null
+        if (spoken == spokenButtons) return
+        spokenButtons = spoken
+        session?.setMediaButtonPreferences(
+            if (!spoken) emptyList() else listOf(
+                CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10).setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                    .setDisplayName("Back 10 seconds").setSlots(CommandButton.SLOT_BACK).build(),
+                CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                    .setDisplayName("Forward 30 seconds").setSlots(CommandButton.SLOT_FORWARD).build(),
+            )
+        )
     }
 
     /** "Sonando ahora" al empezar; la reproducción cuenta al pasar la mitad o 4 minutos (regla de Last.fm). */
     private fun startScrobble(player: Player, graph: dev.jotnar.skald.AppGraph) {
         scrobbleJob?.cancel()
-        val id = player.currentMediaItem?.mediaId ?: return
+        val id = player.currentMediaItem?.mediaId?.takeIf { it.startsWith("srv:") } ?: return
         scrobbleJob = scope.launch {
             var announced = false
             var listenedMs = 0L
@@ -116,6 +140,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        absTracker?.release()
         scope.cancel()
         session?.run { player.release(); release() }
         session = null

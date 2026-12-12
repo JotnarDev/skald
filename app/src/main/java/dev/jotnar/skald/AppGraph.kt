@@ -1,7 +1,9 @@
 package dev.jotnar.skald
 
 import android.content.Context
+import dev.jotnar.skald.core.net.AbsMediaAuth
 import dev.jotnar.skald.core.net.SubsonicMediaAuth
+import dev.jotnar.skald.data.books.BookRepository
 import dev.jotnar.skald.core.secure.CredentialStore
 import dev.jotnar.skald.data.abs.AbsClient
 import dev.jotnar.skald.data.music.LocalMusicSource
@@ -34,8 +36,15 @@ class AppGraph(context: Context) {
     val accountService = AccountService(accounts, subsonic, abs)
     val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app), scope)
 
-    /** Cliente para portadas y audio: firma las peticiones al servidor de música conectado. */
-    val mediaHttp: OkHttpClient = http.newBuilder()
-        .addInterceptor(SubsonicMediaAuth { music.server.value })
-        .build()
+    val books = BookRepository(accounts, abs, http, json, { settings.deviceId() }, scope)
+
+    /** Cliente para portadas y audio: firma las peticiones a los servidores conectados (y solo a ellos). */
+    val mediaHttp: OkHttpClient = run {
+        val absAuth = AbsMediaAuth { books.auth.value }
+        http.newBuilder()
+            .addInterceptor(SubsonicMediaAuth { music.server.value })
+            .addInterceptor(absAuth)
+            .authenticator(absAuth)
+            .build()
+    }
 }

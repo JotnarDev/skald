@@ -36,7 +36,20 @@ import dev.jotnar.skald.ui.music.ArtistScreen
 import dev.jotnar.skald.ui.music.ArtistViewModel
 import dev.jotnar.skald.ui.music.LibraryViewModel
 import dev.jotnar.skald.ui.music.MusicScreen
+import dev.jotnar.skald.data.books.Chapter
+import dev.jotnar.skald.ui.books.BookDetailScreen
+import dev.jotnar.skald.ui.books.BookDetailViewModel
+import dev.jotnar.skald.ui.books.BooksScreen
+import dev.jotnar.skald.ui.books.BooksViewModel
+import dev.jotnar.skald.ui.books.PodcastDetailScreen
+import dev.jotnar.skald.ui.books.PodcastDetailViewModel
+import dev.jotnar.skald.ui.books.PodcastsScreen
+import dev.jotnar.skald.ui.books.PodcastsViewModel
+import dev.jotnar.skald.ui.player.ChaptersScreen
+import dev.jotnar.skald.ui.player.LocalPlayer
 import dev.jotnar.skald.ui.player.LyricsScreen
+import dev.jotnar.skald.ui.player.SpokenPlayer
+import androidx.compose.runtime.produceState
 import dev.jotnar.skald.ui.player.MiniPlayer
 import dev.jotnar.skald.ui.player.NowPlayingScreen
 import dev.jotnar.skald.ui.welcome.WelcomeScreen
@@ -52,6 +65,9 @@ import kotlinx.serialization.Serializable
 @Serializable data class ArtistKey(val id: String) : NavKey
 @Serializable data object NowPlayingKey : NavKey
 @Serializable data object LyricsKey : NavKey
+@Serializable data class BookKey(val id: String) : NavKey
+@Serializable data class PodcastKey(val id: String) : NavKey
+@Serializable data object ChaptersKey : NavKey
 
 /** Navegación de nivel superior (Navigation 3). */
 @Composable
@@ -60,6 +76,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
     val scope = rememberCoroutineScope()
     val sources by graph.settings.sources.collectAsStateWithLifecycle(initialValue = Sources())
     val server by graph.music.server.collectAsStateWithLifecycle()
+    val absLibrary by graph.books.library.collectAsStateWithLifecycle()
+    val player = LocalPlayer.current
     val m = MaterialTheme.motionScheme
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
@@ -74,7 +92,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
 
     fun open(key: NavKey) {
         // Desde el reproductor, ir a un álbum/artista cierra antes el reproductor.
-        while (backStack.lastOrNull() is NowPlayingKey || backStack.lastOrNull() is LyricsKey) backStack.removeAt(backStack.lastIndex)
+        while (backStack.lastOrNull().let { it is NowPlayingKey || it is LyricsKey || it is ChaptersKey }) backStack.removeAt(backStack.lastIndex)
         backStack.add(key)
     }
     val mini: @Composable () -> Unit = { MiniPlayer(onOpen = { backStack.add(NowPlayingKey) }) }
@@ -105,6 +123,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
             }
             entry<MainKey> {
                 val library = viewModel { LibraryViewModel(graph.music) }
+                val absConnected = absLibrary != null && sources.audiobookshelf
                 MainShell(
                     onOpenSettings = { backStack.add(SettingsKey) },
                     miniPlayer = mini,
@@ -118,8 +137,25 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
                             contentPadding = padding,
                         )
                     },
+                    books = { padding ->
+                        val vm = viewModel(key = "books" + (absLibrary?.account?.id ?: "")) { BooksViewModel(graph.books, graph.settings) }
+                        BooksScreen(vm, absConnected, onBook = { open(BookKey(it)) }, contentPadding = padding)
+                    },
+                    podcasts = { padding ->
+                        val vm = viewModel(key = "podcasts" + (absLibrary?.account?.id ?: "")) { PodcastsViewModel(graph.books, graph.settings) }
+                        PodcastsScreen(vm, absConnected, onPodcast = { open(PodcastKey(it)) }, contentPadding = padding)
+                    },
                 )
             }
+            entry<BookKey> { key ->
+                val vm = viewModel(key = key.id) { BookDetailViewModel(graph.books, graph.settings, key.id) }
+                BookDetailScreen(vm, onBack = back, bottomBar = mini)
+            }
+            entry<PodcastKey> { key ->
+                val vm = viewModel(key = key.id) { PodcastDetailViewModel(graph.books, graph.settings, key.id) }
+                PodcastDetailScreen(vm, onBack = back, bottomBar = mini)
+            }
+            entry<ChaptersKey>(metadata = slideUp) { ChaptersScreen(rememberChapters(graph), onClose = back) }
             entry<AlbumKey> { key ->
                 val vm = viewModel(key = key.id) { AlbumViewModel(graph.music, key.id) }
                 AlbumScreen(vm, onBack = back, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
@@ -129,7 +165,12 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
                 ArtistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }
             entry<NowPlayingKey>(metadata = slideUp) {
-                NowPlayingScreen(
+                if (LocalPlayer.current.current?.isSpoken == true) SpokenPlayer(
+                    chapters = rememberChapters(graph),
+                    onClose = back,
+                    onChapters = { backStack.add(ChaptersKey) },
+                    onSpeed = { speed -> player.changeSpeed(speed); scope.launch { graph.settings.setSpeechSpeed(speed) } },
+                ) else NowPlayingScreen(
                     onClose = back,
                     onLyrics = { backStack.add(LyricsKey) },
                     onArtist = { open(ArtistKey(it)) },
@@ -159,6 +200,18 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
             }
         },
     )
+}
+
+/** Capítulos de lo que suena: los de la sesión abierta o, si la app se reinició, los del libro. */
+@Composable
+private fun rememberChapters(graph: AppGraph): List<Chapter> {
+    val now = LocalPlayer.current.current
+    val session by graph.books.activeSession.collectAsStateWithLifecycle()
+    val fallback by produceState(emptyList<Chapter>(), now?.absItemId, session) {
+        val id = now?.absItemId
+        value = if (id != null && now.absEpisodeId == null && session?.itemId != id) runCatching { graph.books.book(id)?.chapters }.getOrNull().orEmpty() else emptyList()
+    }
+    return session?.takeIf { it.itemId == now?.absItemId && it.episodeId == now.absEpisodeId }?.chapters ?: fallback
 }
 
 private fun NavBackStack<NavKey>.resetTo(key: NavKey) { clear(); add(key) }

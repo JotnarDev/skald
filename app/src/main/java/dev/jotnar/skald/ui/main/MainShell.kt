@@ -56,6 +56,8 @@ fun MainShell(
     onOpenSettings: () -> Unit,
     miniPlayer: @Composable () -> Unit,
     music: @Composable (PaddingValues) -> Unit,
+    books: @Composable (PaddingValues) -> Unit,
+    podcasts: @Composable (PaddingValues) -> Unit,
 ) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
@@ -95,7 +97,10 @@ fun MainShell(
                     )
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 }
-                if (i == 1) music(PaddingValues(bottom = padding.calculateBottomPadding()))
+                val inner = PaddingValues(bottom = padding.calculateBottomPadding())
+                if (i == 1) music(inner)
+                else if (i == 2) books(inner)
+                else if (i == 3) podcasts(inner)
                 else Placeholder(tabs[i].milestone, Modifier.padding(bottom = padding.calculateBottomPadding()))
             }
         }

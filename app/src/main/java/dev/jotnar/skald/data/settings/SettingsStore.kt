@@ -2,9 +2,12 @@ package dev.jotnar.skald.data.settings
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
@@ -20,6 +23,8 @@ class SettingsStore(private val context: Context) {
         val server = booleanPreferencesKey("source_server")
         val local = booleanPreferencesKey("source_local")
         val abs = booleanPreferencesKey("source_abs")
+        val deviceId = stringPreferencesKey("device_id")
+        val speechSpeed = floatPreferencesKey("speech_speed")
     }
 
     val onboarded: Flow<Boolean> = context.settingsStore.data.map { it[K.onboarded] ?: false }
@@ -44,6 +49,18 @@ class SettingsStore(private val context: Context) {
             it[K.abs] = sources.audiobookshelf
         }
     }
+
+    /** Identificador aleatorio de esta instalación, para que Audiobookshelf distinga el dispositivo. */
+    suspend fun deviceId(): String {
+        context.settingsStore.data.first()[K.deviceId]?.let { return it }
+        val id = java.util.UUID.randomUUID().toString()
+        context.settingsStore.edit { it[K.deviceId] = id }
+        return id
+    }
+
+    /** Velocidad para audiolibros y podcasts (la música siempre va a 1×). */
+    val speechSpeed: Flow<Float> = context.settingsStore.data.map { it[K.speechSpeed] ?: 1f }
+    suspend fun setSpeechSpeed(speed: Float) { context.settingsStore.edit { it[K.speechSpeed] = speed } }
 
     /** Solo para pruebas: vuelve a mostrar la bienvenida. */
     suspend fun resetOnboarding() {

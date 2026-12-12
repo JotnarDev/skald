@@ -1,0 +1,99 @@
+package dev.jotnar.skald.data.abs
+
+import dev.jotnar.skald.data.sources.AbsAccount
+import dev.jotnar.skald.playback.locate
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class AbsLibraryTest {
+    private val server = MockWebServer()
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
+    private lateinit var lib: AbsLibrary
+
+    @Before fun start() {
+        server.start()
+        lib = AbsLibrary(AbsAccount("abs-1", server.url("/abs/").toString(), "joe", "u1", "2.38.0"), OkHttpClient(), json, ADeviceInfo("device-1", clientVersion = "test", manufacturer = "Test", model = "Phone", sdkVersion = 36))
+    }
+    @After fun stop() = server.close()
+
+    private fun respond(body: String, code: Int = 200) = server.enqueue(MockResponse.Builder().code(code).body(body).build())
+
+    @Test fun itemsArePagedUntilTotal() = runTest {
+        val page0 = (0 until 200).joinToString(",") { """{"id":"b$it","media":{"metadata":{"title":"T$it"}}}""" }
+        respond("""{"results":[$page0],"total":201}""")
+        respond("""{"results":[{"id":"b200","media":{"metadata":{"title":"Last","authorName":"A"},"duration":3600.5}}],"total":201}""")
+        val items = lib.items("lib1")
+        assertEquals(201, items.size)
+        assertEquals("/abs/api/libraries/lib1/items", server.takeRequest().url.encodedPath)
+        assertEquals("1", server.takeRequest().url.queryParameter("page"))
+    }
+
+    @Test fun sessionMapsTracksToAbsoluteUrls() = runTest {
+        respond("""{"id":"s1","libraryItemId":"b1","mediaType":"book","displayTitle":"Book","displayAuthor":"Ann","duration":60.0,"currentTime":25.0,
+            "chapters":[{"id":0,"start":0,"end":30,"title":"One"},{"id":1,"start":30,"end":60,"title":"Two"}],
+            "audioTracks":[{"index":2,"startOffset":20.0,"duration":40.0,"contentUrl":"/api/items/b1/file/22"},{"index":1,"startOffset":0.0,"duration":20.0,"contentUrl":"/api/items/b1/file/11"}]}""")
+        val s = lib.toSession(lib.startSession("b1", null)!!, lib.coverUrl("b1"))
+        val req = server.takeRequest()
+        assertEquals("/abs/api/items/b1/play", req.url.encodedPath)
+        val body = req.body!!.utf8()
+        assertTrue(body.contains("\"deviceId\":\"device-1\"") && body.contains("\"forceDirectPlay\":true"))
+        assertEquals(listOf(1, 2), s.tracks.map { it.index })
+        assertTrue(s.tracks[1].url, s.tracks[1].url.endsWith("/abs/api/items/b1/file/22"))
+        // 25 s del libro = 5 s dentro del segundo archivo
+        assertEquals(1 to 5_000L, s.locate(25.0))
+        assertEquals(0 to 0L, s.locate(0.0))
+        assertEquals(2, s.chapters.size)
+    }
+
+    @Test fun contentPathKeepsOrAddsSubdirectory() {
+        val base = server.url("/abs/")
+        assertTrue(base.withContentPath("/api/items/b1/file/1").encodedPath == "/abs/api/items/b1/file/1")
+        assertTrue(base.withContentPath("/abs/api/items/b1/file/1").encodedPath == "/abs/api/items/b1/file/1")
+        assertEquals("/api/items/b1/file/1", server.url("/").withContentPath("/api/items/b1/file/1?token=x").encodedPath)
+    }
+
+    @Test fun episodeSessionUsesEpisodePath() = runTest {
+        respond("""{"id":"s2","libraryItemId":"p1","episodeId":"e1","mediaType":"podcast","duration":10,"audioTracks":[]}""")
+        lib.startSession("p1", "e1")
+        assertEquals("/abs/api/items/p1/play/e1", server.takeRequest().url.encodedPath)
+    }
+
+    @Test fun syncSendsPositionAndListenedTime() = runTest {
+        respond("")
+        lib.sync("s1", 125.5, 15.0, 3600.0)
+        val r = server.takeRequest()
+        assertEquals("/abs/api/session/s1/sync", r.url.encodedPath)
+        val b = r.body!!.utf8()
+        assertTrue(b.contains("\"currentTime\":125.5") && b.contains("\"timeListened\":15.0") && b.contains("\"duration\":3600.0"))
+    }
+
+    @Test fun progressIsKeyedByItemAndEpisode() = runTest {
+        respond("""{"mediaProgress":[{"libraryItemId":"b1","progress":0.5,"currentTime":30},{"libraryItemId":"p1","episodeId":"e1","isFinished":true,"progress":1}]}""")
+        val p = lib.progress()
+        assertEquals(0.5, p["b1"]!!.fraction, 0.0)
+        assertTrue(p["p1/e1"]!!.finished)
+    }
+
+    @Test fun missingItemIsNull() = runTest {
+        respond("Not found", 404)
+        assertNull(lib.item("nope"))
+    }
+
+    @Test fun podcastEpisodesNewestFirstAndHtmlStripped() = runTest {
+        respond("""{"id":"p1","mediaType":"podcast","media":{"metadata":{"title":"Pod","author":"Host","description":"<p>Hello &amp; welcome</p>"},
+            "episodes":[{"id":"e1","title":"Old","publishedAt":1000,"duration":60},{"id":"e2","title":"New","publishedAt":2000,"audioTrack":{"duration":90}}]}}""")
+        val d = lib.toPodcastDetail(lib.item("p1")!!, emptyMap())
+        assertEquals(listOf("e2", "e1"), d.episodes.map { it.id })
+        assertEquals(90.0, d.episodes[0].durationSec, 0.0)
+        assertEquals("Hello & welcome", d.description)
+    }
+}

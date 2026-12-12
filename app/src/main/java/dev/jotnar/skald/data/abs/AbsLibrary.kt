@@ -1,0 +1,159 @@
+package dev.jotnar.skald.data.abs
+
+import dev.jotnar.skald.data.books.Book
+import dev.jotnar.skald.data.books.BookDetail
+import dev.jotnar.skald.data.books.Chapter
+import dev.jotnar.skald.data.books.Episode
+import dev.jotnar.skald.data.books.InProgress
+import dev.jotnar.skald.data.books.PlaybackSession
+import dev.jotnar.skald.data.books.Podcast
+import dev.jotnar.skald.data.books.PodcastDetail
+import dev.jotnar.skald.data.books.Progress
+import dev.jotnar.skald.data.books.SessionTrack
+import dev.jotnar.skald.data.sources.AbsAccount
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+
+/**
+ * API de biblioteca y reproducción de Audiobookshelf para una cuenta. [http] ya lleva [AbsAuth]
+ * (Bearer + renovación automática del token).
+ */
+class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, private val json: Json, private val device: ADeviceInfo) {
+    val base: HttpUrl = account.url.toHttpUrl()
+
+    /** Para los cuerpos JSON: los valores por defecto (forceDirectPlay, clientName…) también deben enviarse. */
+    private val out = Json(json) { encodeDefaults = true }
+
+    private fun url(path: String, vararg q: Pair<String, String>): HttpUrl =
+        base.newBuilder().apply { path.split('/').filter { it.isNotEmpty() }.forEach { addPathSegment(it) }; q.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
+
+    private suspend fun <T> get(s: KSerializer<T>, path: String, vararg q: Pair<String, String>): T? = send(s, Request.Builder().url(url(path, *q)).build())
+
+    private suspend fun <T> post(s: KSerializer<T>?, path: String, body: String): T? =
+        send(s, Request.Builder().url(url(path)).post(body.toRequestBody(JSON)).build())
+
+    private suspend fun <T> send(s: KSerializer<T>?, request: Request): T? = withContext(Dispatchers.IO) {
+        http.newCall(request).execute().use { r ->
+            if (r.code == 404) return@use null
+            if (!r.isSuccessful) throw IOException("Audiobookshelf: HTTP ${r.code}")
+            s?.let { json.decodeFromString(it, r.body.string()) }
+        }
+    }
+
+    fun coverUrl(itemId: String, width: Int = 600) = url("api/items/$itemId/cover", "width" to "$width").toString()
+
+    suspend fun libraries(): List<ALibrary> = get(ALibraries.serializer(), "api/libraries")?.libraries.orEmpty().sortedBy { it.displayOrder }
+
+    suspend fun progress(): Map<String, Progress> = get(AMe.serializer(), "api/me")?.mediaProgress.orEmpty()
+        .associate { key(it.libraryItemId, it.episodeId) to Progress(it.currentTime, it.progress, it.isFinished, it.lastUpdate) }
+
+    /** Todos los elementos de una biblioteca, por título, en páginas de 200. */
+    suspend fun items(libraryId: String): List<AItem> {
+        val out = mutableListOf<AItem>()
+        var page = 0
+        while (true) {
+            val p = get(AItemsPage.serializer(), "api/libraries/$libraryId/items",
+                "sort" to "media.metadata.title", "minified" to "1", "limit" to "200", "page" to "$page") ?: break
+            out += p.results
+            if (p.results.size < 200 || out.size >= p.total) break
+            page++
+        }
+        return out
+    }
+
+    suspend fun item(id: String): AItem? = get(AItem.serializer(), "api/items/$id", "expanded" to "1")
+
+    suspend fun inProgress(): List<AItem> = get(AInProgress.serializer(), "api/me/items-in-progress")?.libraryItems.orEmpty()
+
+    suspend fun startSession(itemId: String, episodeId: String?): ASession? {
+        val req = APlayRequest(
+            device,
+            supportedMimeTypes = listOf("audio/flac", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/aac", "audio/webm", "audio/x-m4b", "audio/opus"),
+        )
+        val path = if (episodeId != null) "api/items/$itemId/play/$episodeId" else "api/items/$itemId/play"
+        return post(ASession.serializer(), path, out.encodeToString(APlayRequest.serializer(), req))
+    }
+
+    suspend fun sync(sessionId: String, currentSec: Double, listenedSec: Double, durationSec: Double) {
+        post<Unit>(null, "api/session/$sessionId/sync", out.encodeToString(ASyncRequest.serializer(), ASyncRequest(currentSec, listenedSec, durationSec)))
+    }
+
+    suspend fun close(sessionId: String, currentSec: Double, listenedSec: Double, durationSec: Double) {
+        post<Unit>(null, "api/session/$sessionId/close", out.encodeToString(ASyncRequest.serializer(), ASyncRequest(currentSec, listenedSec, durationSec)))
+    }
+
+    // --- Conversión al modelo de la app ---
+
+    fun toBook(i: AItem, progress: Map<String, Progress>) = Book(
+        id = i.id, libraryId = i.libraryId,
+        title = i.media.metadata.title ?: "Untitled",
+        author = i.media.metadata.authorName ?: i.media.metadata.author ?: "Unknown author",
+        narrator = i.media.metadata.narratorName?.takeIf { it.isNotBlank() },
+        series = i.media.metadata.seriesName?.takeIf { it.isNotBlank() },
+        year = i.media.metadata.publishedYear,
+        cover = coverUrl(i.id), durationSec = i.media.duration,
+        progress = progress[key(i.id, null)],
+    )
+
+    fun toBookDetail(i: AItem, progress: Map<String, Progress>) =
+        BookDetail(toBook(i, progress), i.media.metadata.descriptionPlain ?: i.media.metadata.description?.stripHtml(), i.media.chapters.map { it.toChapter() })
+
+    fun toPodcast(i: AItem) = Podcast(
+        i.id, i.libraryId, i.media.metadata.title ?: "Untitled", i.media.metadata.author ?: "", coverUrl(i.id),
+        i.media.numEpisodes.takeIf { it > 0 } ?: i.media.episodes.size,
+    )
+
+    fun toEpisode(e: AEpisode, podcastId: String, progress: Map<String, Progress>) = Episode(
+        e.id, podcastId, e.title, e.description?.stripHtml(), e.publishedAt,
+        e.duration ?: e.audioTrack?.duration ?: 0.0, progress[key(podcastId, e.id)],
+    )
+
+    fun toPodcastDetail(i: AItem, progress: Map<String, Progress>) = PodcastDetail(
+        toPodcast(i), i.media.metadata.description?.stripHtml(),
+        i.media.episodes.map { toEpisode(it, i.id, progress) }.sortedByDescending { it.publishedAt ?: 0 },
+    )
+
+    fun toInProgress(i: AItem, progress: Map<String, Progress>) = if (i.mediaType == "podcast") {
+        InProgress(null, toPodcast(i), i.recentEpisode?.let { toEpisode(it, i.id, progress) })
+    } else InProgress(toBook(i, progress), null, null)
+
+    fun toSession(s: ASession, cover: String) = PlaybackSession(
+        id = s.id, itemId = s.libraryItemId, episodeId = s.episodeId,
+        title = s.displayTitle ?: "", author = s.displayAuthor ?: "", cover = cover,
+        durationSec = s.duration, startSec = s.currentTime,
+        chapters = s.chapters.map { it.toChapter() },
+        tracks = s.audioTracks.sortedBy { it.index }.map { SessionTrack(it.index, it.startOffset, it.duration, base.withContentPath(it.contentUrl).toString(), it.title) },
+        isPodcast = s.mediaType == "podcast",
+    )
+
+    private fun AChapter.toChapter() = Chapter(id, start, end, title)
+
+    companion object {
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+        fun key(itemId: String, episodeId: String?) = if (episodeId == null) itemId else "$itemId/$episodeId"
+        private fun String.stripHtml() = replace(Regex("<br\\s*/?>|</p>", RegexOption.IGNORE_CASE), "\n")
+            .replace(Regex("<[^>]+>"), "").replace("&amp;", "&").replace("&nbsp;", " ").replace("&quot;", "\"").replace("&#39;", "'")
+            .replace(Regex("\n{3,}"), "\n\n").trim()
+    }
+}
+
+/**
+ * Ruta de audio del servidor → URL completa. Si Audiobookshelf está en un subdirectorio
+ * (https://host/abs/), la ruta puede venir con o sin él: se añade solo si falta.
+ */
+internal fun HttpUrl.withContentPath(path: String): HttpUrl {
+    if (path.startsWith("http")) return path.toHttpUrl()
+    val clean = path.substringBefore('?')
+    val basePath = encodedPath.trimEnd('/')
+    val full = if (basePath.isNotEmpty() && (clean == basePath || clean.startsWith("$basePath/"))) clean else basePath + "/" + clean.trimStart('/')
+    return newBuilder().encodedPath("/").apply { full.split('/').filter { it.isNotEmpty() }.forEach { addEncodedPathSegment(it) } }.build()
+}
