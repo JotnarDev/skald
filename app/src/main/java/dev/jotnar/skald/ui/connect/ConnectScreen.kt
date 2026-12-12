@@ -74,6 +74,7 @@ import dev.jotnar.skald.ui.components.SkaldLogo
 import dev.jotnar.skald.ui.components.entrance
 import dev.jotnar.skald.ui.components.rise
 import dev.jotnar.skald.ui.theme.LocalSkaldColors
+import dev.jotnar.skald.ui.theme.SkaldShapes
 
 /**
  * Conectar un servidor de música (Subsonic) o Audiobookshelf. Los campos entran escalonados; un error
@@ -141,6 +142,7 @@ fun ConnectScreen(vm: ConnectViewModel, onBack: (() -> Unit)?, onSkip: (() -> Un
 
             OutlinedTextField(
                 value = vm.url,
+                shape = SkaldShapes.field,
                 onValueChange = { vm.url = it; vm.edited() },
                 label = { Text("Server address") },
                 placeholder = { Text(if (music) "http://192.168.1.10:4533" else "http://192.168.1.10:13378") },
@@ -156,6 +158,7 @@ fun ConnectScreen(vm: ConnectViewModel, onBack: (() -> Unit)?, onSkip: (() -> Un
             ) {
                 OutlinedTextField(
                     value = vm.username,
+                    shape = SkaldShapes.field,
                     onValueChange = { vm.username = it; vm.edited() },
                     label = { Text("Username") },
                     singleLine = true,
@@ -168,6 +171,7 @@ fun ConnectScreen(vm: ConnectViewModel, onBack: (() -> Unit)?, onSkip: (() -> Un
             LaunchedEffect(vm) { snapshotFlow { vm.secret.text.toString() }.drop(1).collect { vm.edited() } }
             OutlinedSecureTextField(
                 state = vm.secret,
+                shape = SkaldShapes.field,
                 label = { Text(if (vm.useApiKey) "API key" else "Password") },
                 enabled = !working,
                 textObfuscationMode = if (showSecret) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,

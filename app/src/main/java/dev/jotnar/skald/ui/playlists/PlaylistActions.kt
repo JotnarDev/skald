@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.playlists
 
+import dev.jotnar.skald.ui.theme.SkaldShapes
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -125,7 +126,7 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(text, { text = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(focus))
+            OutlinedTextField(text, { text = it }, label = { Text("Name") }, singleLine = true, shape = SkaldShapes.field, modifier = Modifier.fillMaxWidth().focusRequester(focus))
         },
         confirmButton = { TextButton(onClick = { onConfirm(text.trim()) }, enabled = text.isNotBlank()) { Text(confirm) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
