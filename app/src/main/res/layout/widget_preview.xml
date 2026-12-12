@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vista previa en el selector de widgets (el widget real lo dibuja Glance). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_preview_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="10dp">
+
+    <ImageView
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_preview_cover"
+        android:padding="12dp"
+        android:src="@drawable/ic_stat_player"
+        android:tint="@android:color/system_accent2_100"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="Now playing"
+            android:textColor="@android:color/system_neutral1_50"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:text="Skald"
+            android:textColor="@android:color/system_neutral2_200"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:padding="9dp"
+        android:src="@drawable/ic_w_prev"
+        android:tint="@android:color/system_neutral1_50"
+        android:importantForAccessibility="no" />
+
+    <ImageView
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/widget_preview_button"
+        android:padding="11dp"
+        android:src="@drawable/ic_w_play"
+        android:tint="@android:color/system_accent1_800"
+        android:importantForAccessibility="no" />
+
+    <ImageView
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:padding="9dp"
+        android:src="@drawable/ic_w_next"
+        android:tint="@android:color/system_neutral1_50"
+        android:importantForAccessibility="no" />
+</LinearLayout>

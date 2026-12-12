@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.IntOffset
@@ -83,7 +84,7 @@ import kotlinx.serialization.Serializable
 
 /** Navegación de nivel superior (Navigation 3). */
 @Composable
-fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
+fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     val backStack = rememberNavBackStack(if (onboarded) MainKey else WelcomeKey)
     val scope = rememberCoroutineScope()
     val sources by graph.settings.sources.collectAsStateWithLifecycle(initialValue = Sources())
@@ -108,6 +109,10 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
         backStack.add(key)
     }
     val mini: @Composable () -> Unit = { MiniPlayer(onOpen = { backStack.add(NowPlayingKey) }) }
+    // Tocar el widget abre el reproductor (si hay algo cargado y ya se pasó la bienvenida).
+    LaunchedEffect(openPlayer) {
+        if (openPlayer > 0 && backStack.lastOrNull() !is NowPlayingKey && backStack.firstOrNull() is MainKey) backStack.add(NowPlayingKey)
+    }
     val slideUp = NavDisplay.transitionSpec {
         slideInVertically(m.defaultSpatialSpec<IntOffset>()) { it } togetherWith ExitTransition.KeepUntilTransitionsFinished
     } + NavDisplay.popTransitionSpec {

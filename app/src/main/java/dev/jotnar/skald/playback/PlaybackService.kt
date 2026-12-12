@@ -11,6 +11,7 @@ import androidx.media3.session.SessionResult
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultDataSource
@@ -30,6 +31,9 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.guava.await
+import dev.jotnar.skald.widget.NowPlaying
+import dev.jotnar.skald.widget.WidgetState
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.jotnar.skald.MainActivity
@@ -142,9 +146,13 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
 
-                // "Reanudar" desde el sistema o el coche: la última música.
+                // "Reanudar" desde el widget, el sistema o el coche: lo último que sonó (música, libro o episodio).
                 override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
-                    val r = tree.resolve(MediaItem.Builder().setMediaId("lastmusic").build()) ?: throw IllegalStateException("Nothing to resume")
+                    val last = WidgetState.load(this@PlaybackService).resume
+                    val r = runCatching { tree.resolve(MediaItem.Builder().setMediaId(last).build()) }.getOrNull()
+                        ?: tree.resolve(MediaItem.Builder().setMediaId("lastmusic").build())
+                        ?: throw IllegalStateException("Nothing to resume")
+                    player.setPlaybackSpeed(r.speed)
                     MediaSession.MediaItemsWithStartPosition(r.items, r.index, r.positionMs)
                 }
 
@@ -182,15 +190,52 @@ class PlaybackService : MediaLibraryService() {
 
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                publishWidget(player)
                 startScrobble(player, graph)
                 updateButtons(mediaItem)
                 rememberQueue(player, graph)
             }
+            override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { publishWidget(player) }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                publishWidget(player)
                 if (isPlaying && scrobbleJob?.isActive != true) startScrobble(player, graph)
                 if (!isPlaying) rememberQueue(player, graph)
             }
         })
+    }
+
+    // --- Widget ---
+    private var widgetJob: Job? = null
+    private var widgetCover: android.net.Uri? = null
+
+    /** Manda al widget lo que suena (agrupa cambios seguidos; la portada solo si cambió). */
+    private fun publishWidget(player: Player) {
+        widgetJob?.cancel()
+        widgetJob = scope.launch {
+            delay(150)
+            val item = player.currentMediaItem
+            if (item == null) {
+                WidgetState.publish(this@PlaybackService, WidgetState.load(this@PlaybackService).copy(playing = false))
+                return@launch
+            }
+            val md = player.mediaMetadata
+            val extras = item.mediaMetadata.extras
+            val itemId = extras?.getString(EXTRA_ABS_ITEM)
+            val ep = extras?.getString(EXTRA_ABS_EPISODE)
+            val state = NowPlaying(
+                title = md.title?.toString().orEmpty(),
+                subtitle = md.artist?.toString().orEmpty(),
+                playing = player.isPlaying,
+                spoken = itemId != null,
+                resume = when { itemId == null -> "lastmusic"; ep != null -> "ep:$itemId/$ep"; else -> "book:$itemId" },
+            )
+            val uri = md.artworkUri
+            val cover = if (uri != null && uri != widgetCover) {
+                runCatching { session?.bitmapLoader?.loadBitmapFromMetadata(md)?.await() }.getOrNull()
+            } else null
+            if (cover != null) widgetCover = uri
+            WidgetState.publish(this@PlaybackService, state, cover, clearCover = uri == null)
+        }
     }
 
     /** Libros y podcasts: -10 s / +30 s en la notificación y el Bluetooth; música: anterior/siguiente. */
@@ -248,6 +293,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        val app = applicationContext
+        (application as SkaldApplication).graph.scope.launch { WidgetState.publish(app, WidgetState.load(app).copy(playing = false)) }
         sleep?.release()
         session?.player?.let { rememberQueue(it, (application as SkaldApplication).graph) }
         absTracker?.release()

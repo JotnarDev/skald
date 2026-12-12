@@ -1,6 +1,7 @@
 package dev.jotnar.skald
 
 import android.app.Application
+import kotlinx.coroutines.launch
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -16,6 +17,13 @@ class SkaldApplication : Application(), SingletonImageLoader.Factory {
         graph = AppGraph(this)
         // Las descargas se preparan justo después del arranque (hilo principal, sin retrasar la primera pantalla).
         android.os.Handler(android.os.Looper.getMainLooper()).post { graph.downloads }
+        // Proceso recién arrancado: nada puede estar sonando. Si Android cerró la app mientras sonaba,
+        // el widget se quedó en "pausa" y su botón mandaría pausar en vez de reproducir.
+        val ctx = this
+        graph.scope.launch {
+            val last = dev.jotnar.skald.widget.WidgetState.load(ctx)
+            if (last.playing) dev.jotnar.skald.widget.WidgetState.publish(ctx, last.copy(playing = false))
+        }
     }
 
     /** Coil usa el cliente que firma las portadas del servidor. */

@@ -187,6 +187,7 @@ dev.jotnar.skald
 | M4 | Audiolibros y podcasts | Explorar, sesiones ABS, capítulos, sincronización de progreso |
 | M5 ✅ | Inicio y pulido | "Continue listening", color dinámico, animaciones, modo sin conexión de lectura |
 | M6 ✅ | Herramientas de escucha | Temporizador para dormir (en el servicio), cola editable, búsqueda unificada |
+| M10 ✅ | Widget | Glance (widget/), estado publicado por PlaybackService (archivo + estado de cada widget); botones = ACTION_MEDIA_BUTTON al servicio; onPlaybackResumption reanuda lo último (música, libro o episodio) |
 | M9 ✅ | Listas | getPlaylists/getPlaylist; editar con createPlaylist(playlistId)=reemplazar, updatePlaylist, deletePlaylist; solo por acción del usuario |
 | M8 ✅ | Android Auto | MediaLibraryService + LibraryTree (catálogo y búsqueda); portadas vía ArtworkProvider; tests instrumentados con MediaBrowser |
 | M7 ✅ | Descargas | Media3 DownloadManager + caché propia; el reproductor lee primero lo descargado; sesión local sin conexión |

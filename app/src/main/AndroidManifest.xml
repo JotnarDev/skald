@@ -49,6 +49,19 @@
             </intent-filter>
         </service>
 
+        <!-- Widget "Now playing" -->
+        <receiver
+            android:name=".widget.NowPlayingWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/now_playing_widget" />
+        </receiver>
+
         <!-- Android Auto: la app aparece como fuente de medios. -->
         <meta-data
             android:name="com.google.android.gms.car.application"
