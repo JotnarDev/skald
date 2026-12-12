@@ -88,7 +88,7 @@ fun MusicScreen(
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     val includeLocal = localEnabled && granted
-    LaunchedEffect(includeLocal, serverConnected) { vm.start(includeLocal) }
+    LaunchedEffect(includeLocal, serverConnected) { vm.start(includeLocal, serverConnected) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val player = LocalPlayer.current
     val scope = rememberCoroutineScope()

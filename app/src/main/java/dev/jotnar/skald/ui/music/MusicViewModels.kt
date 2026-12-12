@@ -38,10 +38,15 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
         playlists = runCatching { Loadable.Ready(repo.playlists()) }.getOrElse { Loadable.Failed(it.friendly()) }
     }
 
-    fun start(includeLocal: Boolean) {
-        if (started && includeLocal == this.includeLocal) return
+    private var serverConnected = false
+
+    /** Se vuelve a cargar si cambian las fuentes: si se abría Música antes de conectar el servidor,
+     *  la lista se quedaba vacía hasta refrescar a mano. */
+    fun start(includeLocal: Boolean, serverConnected: Boolean) {
+        if (started && includeLocal == this.includeLocal && serverConnected == this.serverConnected) return
         started = true
         this.includeLocal = includeLocal
+        this.serverConnected = serverConnected
         load(refresh = false)
     }
 
