@@ -1,6 +1,9 @@
 package dev.jotnar.skald
 
+import android.app.SearchManager
+import android.content.Intent
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,6 +27,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val graph = (application as SkaldApplication).graph
         player = PlayerConnection(this)
+        handleVoice(intent)
         var ready = false
         // El splash del sistema se queda hasta saber si es el primer inicio (lectura de DataStore, milisegundos).
         splash.setKeepOnScreenCondition { !ready }
@@ -37,6 +41,15 @@ class MainActivity : ComponentActivity() {
                     onboarded?.let { SkaldRoot(graph, onboarded = it) }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleVoice(intent) }
+
+    private fun handleVoice(intent: Intent?) {
+        if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            player.playFromSearch(intent.getStringExtra(SearchManager.QUERY).orEmpty())
+            intent.action = null
         }
     }
 

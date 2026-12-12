@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package dev.jotnar.skald.ui.downloads
 
 import android.text.format.Formatter

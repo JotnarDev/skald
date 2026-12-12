@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package dev.jotnar.skald.playback
 
 import android.app.PendingIntent
@@ -21,7 +23,13 @@ import dev.jotnar.skald.data.history.LastMusic
 import androidx.media3.session.DefaultMediaNotificationProvider
 import dev.jotnar.skald.R
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaConstants
+import com.google.common.collect.ImmutableList
+import kotlinx.coroutines.guava.future
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.jotnar.skald.MainActivity
@@ -36,12 +44,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Servicio de reproducción: ExoPlayer + MediaSession (notificación, pantalla de bloqueo, Bluetooth).
+ * Servicio de reproducción: ExoPlayer + MediaLibrarySession (notificación, pantalla de bloqueo, Bluetooth
+ * y Android Auto, que navega el catálogo de [LibraryTree]).
  * Audio y portadas pasan por el cliente HTTP que firma las peticiones al servidor; content:// (música
  * del teléfono) lo abre DefaultDataSource. También informa a Navidrome de lo que suena (scrobble).
  */
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
+    private lateinit var tree: LibraryTree
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var scrobbleJob: Job? = null
     private var absTracker: AbsSessionTracker? = null
@@ -70,17 +80,72 @@ class PlaybackService : MediaSessionService() {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player)
-            .setSessionActivity(open)
-            .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(dataSource).build()))
-            .setCallback(object : MediaSession.Callback {
+        tree = LibraryTree(graph, packageName)
+        session = MediaLibrarySession.Builder(this, player, object : MediaLibrarySession.Callback {
                 override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-                    // Solo la propia app (y el sistema) recibe las órdenes del temporizador.
-                    val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                    val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                    // Solo la propia app (y su notificación) recibe además las órdenes del temporizador.
                     if (session.isMediaNotificationController(controller) || controller.packageName == packageName) {
-                        commands.add(Sleep.setCommand).add(Sleep.cancelCommand)
+                        result.setAvailableSessionCommands(
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(Sleep.setCommand).add(Sleep.cancelCommand).build()
+                        )
                     }
-                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller).setAvailableSessionCommands(commands.build()).build()
+                    return result.build()
+                }
+
+                // --- Catálogo (Android Auto) ---
+                override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
+                    Futures.immediateFuture(LibraryResult.ofItem(tree.root(), LibraryParams.Builder().setExtras(Bundle().apply {
+                        putBoolean("android.media.browse.SEARCH_SUPPORTED", true)
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+                    }).build()))
+
+                override fun onGetChildren(
+                    session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?,
+                ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+                    runCatching { LibraryResult.ofItemList(tree.children(parentId, page, pageSize), params) }
+                        .getOrElse { LibraryResult.ofError(SessionError.ERROR_IO) }
+                }
+
+                override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
+                    Futures.immediateFuture(if (mediaId == LibraryTree.ROOT) LibraryResult.ofItem(tree.root(), null) else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+
+                private var lastResults: List<MediaItem> = emptyList()
+
+                override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> = scope.future {
+                    lastResults = runCatching { tree.search(query) }.getOrDefault(emptyList())
+                    session.notifySearchResultChanged(browser, query, lastResults.size, params)
+                    LibraryResult.ofVoid()
+                }
+
+                override fun onGetSearchResult(
+                    session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?,
+                ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+                    if (lastResults.isEmpty()) lastResults = runCatching { tree.search(query) }.getOrDefault(emptyList())
+                    LibraryResult.ofItemList(lastResults.drop(page * pageSize).take(pageSize), params)
+                }
+
+                // Lo que se toca en Auto (o se pide por voz) llega como un id del catálogo: se convierte en cola.
+                override fun onSetMediaItems(
+                    mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long,
+                ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+                    val first = mediaItems.getOrNull(if (startIndex >= 0) startIndex else 0)
+                    val fromTree = first != null && (LibraryTree.isTreeId(first.mediaId) || (first.mediaId.isEmpty() && first.requestMetadata.searchQuery != null))
+                    if (!fromTree) return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+                    return scope.future {
+                        val r = tree.resolve(first!!) ?: throw IllegalStateException("Nothing to play")
+                        player.shuffleModeEnabled = false
+                        if (r.items.firstOrNull()?.mediaId?.startsWith("abs:") == true) player.repeatMode = Player.REPEAT_MODE_OFF
+                        player.setPlaybackSpeed(r.speed)
+                        MediaSession.MediaItemsWithStartPosition(r.items, r.index, r.positionMs)
+                    }
+                }
+
+                // "Reanudar" desde el sistema o el coche: la última música.
+                override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
+                    val r = tree.resolve(MediaItem.Builder().setMediaId("lastmusic").build()) ?: throw IllegalStateException("Nothing to resume")
+                    MediaSession.MediaItemsWithStartPosition(r.items, r.index, r.positionMs)
                 }
 
                 override fun onCustomCommand(
@@ -105,6 +170,8 @@ class PlaybackService : MediaSessionService() {
                     }.toMutableList()
                 )
             })
+            .setSessionActivity(open)
+            .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(dataSource).build()))
             .build()
 
         sleep = SleepTimer(player, scope) { extras -> session?.setSessionExtras(extras) }

@@ -1,0 +1,238 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package dev.jotnar.skald.playback
+
+import android.os.Bundle
+import androidx.core.net.toUri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.session.MediaConstants
+import dev.jotnar.skald.AppGraph
+import dev.jotnar.skald.R
+import dev.jotnar.skald.data.books.Book
+import dev.jotnar.skald.data.books.Episode
+import dev.jotnar.skald.data.books.InProgress
+import dev.jotnar.skald.data.books.Podcast
+import dev.jotnar.skald.data.books.Progress
+import dev.jotnar.skald.data.music.Album
+import dev.jotnar.skald.data.music.Artist
+import dev.jotnar.skald.data.music.SourceFilter
+import dev.jotnar.skald.data.music.Track
+import kotlinx.coroutines.flow.first
+
+/**
+ * Catálogo para Android Auto (y cualquier navegador de medios): cuatro pestañas — Listen now,
+ * Music, Books, Podcasts — y la forma de convertir lo que se toca en una cola reproducible.
+ *
+ * Ids: "album:<id>", "artist:<id>", "podcast:<id>" (carpetas); "track:<albumId>|<trackId>",
+ * "book:<id>", "ep:<itemId>/<episodeId>", "lastmusic", "dl:<grupo>", "shuffle" (reproducibles).
+ */
+class LibraryTree(private val graph: AppGraph, private val packageName: String) {
+    companion object {
+        const val ROOT = "root"
+        private const val LISTEN = "listen"
+        private const val MUSIC = "music"
+        private const val BOOKS = "books"
+        private const val PODCASTS = "podcasts"
+        private const val RECENT = "music:recent"
+        private const val ADDED = "music:added"
+        private const val ALBUMS = "music:albums"
+        private const val ARTISTS = "music:artists"
+
+        /** ¿Es un id de este catálogo (y no una pista ya resuelta de la propia app)? */
+        fun isTreeId(id: String) = listOf("track:", "book:", "ep:", "dl:", "album:").any { id.startsWith(it) } || id == "lastmusic" || id == "shuffle"
+    }
+
+    private fun icon(res: Int) = "android.resource://$packageName/$res".toUri()
+
+    fun root(): MediaItem = folder(ROOT, "Skald", type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+
+    /** Hijos de una carpeta, ya paginados. */
+    suspend fun children(id: String, page: Int, pageSize: Int): List<MediaItem> {
+        val all = when {
+            id == ROOT -> listOf(
+                folder(LISTEN, "Listen now", icon = icon(R.drawable.ic_tab_home), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
+                folder(MUSIC, "Music", icon = icon(R.drawable.ic_tab_music)),
+                folder(BOOKS, "Books", icon = icon(R.drawable.ic_tab_book), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
+                folder(PODCASTS, "Podcasts", icon = icon(R.drawable.ic_tab_podcast), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
+            )
+            id == LISTEN -> listenNow()
+            id == MUSIC -> buildList {
+                val s = graph.settings.sources.first()
+                if (graph.music.server.value != null || s.local) add(playable("shuffle", "Shuffle all", "Random songs from your library", null, MediaMetadata.MEDIA_TYPE_PLAYLIST))
+                if (graph.music.server.value != null) {
+                    add(folder(RECENT, "Recently played", childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                    add(folder(ADDED, "Recently added", childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                }
+                add(folder(ALBUMS, "Albums", childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                add(folder(ARTISTS, "Artists"))
+            }
+            id == RECENT -> graph.music.recentlyPlayed(40).map(::albumItem)
+            id == ADDED -> graph.music.recentlyAdded(40).map(::albumItem)
+            id == ALBUMS -> graph.music.albums(SourceFilter.All, graph.settings.sources.first().local).map(::albumItem)
+            id == ARTISTS -> graph.music.artists(SourceFilter.All, graph.settings.sources.first().local).map(::artistItem)
+            id.startsWith("artist:") -> graph.music.artist(id.removePrefix("artist:"))?.albums.orEmpty().map(::albumItem)
+            id.startsWith("album:") -> graph.music.album(id.removePrefix("album:"))?.let { d ->
+                d.tracks.map { t -> trackItem(d.album.id, t) }
+            }.orEmpty()
+            id == BOOKS -> books()
+            id == PODCASTS -> graph.books.podcasts().map(::podcastItem)
+            id.startsWith("podcast:") -> graph.books.podcast(id.removePrefix("podcast:"))?.let { d ->
+                d.episodes.map { episodeItem(it, d.podcast) }
+            }.orEmpty()
+            else -> emptyList()
+        }
+        return all.drop(page * pageSize).take(pageSize)
+    }
+
+    private suspend fun listenNow(): List<MediaItem> = buildList {
+        val cont = runCatching { graph.books.continueListening() }.getOrDefault(emptyList())
+        val last = graph.history.load()
+        val continueItems = cont.mapNotNull { spokenItem(it, "Continue listening") }.toMutableList()
+        last?.current?.let { t ->
+            continueItems.add(0, playable("lastmusic", t.title, t.artist, t.cover, MediaMetadata.MEDIA_TYPE_MUSIC, group = "Continue listening"))
+        }
+        addAll(continueItems.take(10))
+        graph.downloads.groups.value.filter { it.complete }.take(10).forEach { g ->
+            add(playable("dl:${g.group}", g.title, g.subtitle, g.cover,
+                if (g.kind == "album") MediaMetadata.MEDIA_TYPE_ALBUM else if (g.kind == "book") MediaMetadata.MEDIA_TYPE_AUDIO_BOOK else MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE,
+                group = "Downloaded"))
+        }
+        runCatching { graph.books.newEpisodes().take(8) }.getOrDefault(emptyList()).forEach { n ->
+            spokenItem(n, "New episodes")?.let(::add)
+        }
+    }
+
+    private suspend fun books(): List<MediaItem> {
+        val all = runCatching { graph.books.books() }.getOrDefault(emptyList())
+        val started = all.filter { (it.progress?.currentSec ?: 0.0) > 0 && it.progress?.finished != true }.sortedByDescending { it.progress?.updatedAt ?: 0 }
+        return started.map { bookItem(it, "Continue listening") } + all.map { bookItem(it, "All audiobooks") }.distinctBy { it.mediaId }
+            .filterNot { item -> started.any { "book:${it.id}" == item.mediaId } }
+    }
+
+    // --- Elementos ---
+
+    private fun folder(id: String, title: String, subtitle: String? = null, art: String? = null, icon: android.net.Uri? = null,
+                       type: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, childStyle: Int? = null): MediaItem =
+        MediaItem.Builder().setMediaId(id).setMediaMetadata(
+            MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setArtist(subtitle)
+                .setArtworkUri(icon ?: ArtworkProvider.uriFor(art))
+                .setIsBrowsable(true).setIsPlayable(false).setMediaType(type)
+                .setExtras(Bundle().apply {
+                    childStyle?.let {
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, it)
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, it)
+                    }
+                }).build()
+        ).build()
+
+    private fun playable(id: String, title: String, subtitle: String?, art: String?, type: Int, group: String? = null, progress: Progress? = null): MediaItem =
+        MediaItem.Builder().setMediaId(id).setMediaMetadata(
+            MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setArtist(subtitle)
+                .setArtworkUri(if (art?.startsWith("http") == true) ArtworkProvider.uriFor(art) else art?.toUri())
+                .setIsBrowsable(false).setIsPlayable(true).setMediaType(type)
+                .setExtras(Bundle().apply {
+                    group?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) }
+                    progress?.let { p ->
+                        putInt(MediaConstants.EXTRAS_KEY_COMPLETION_STATUS, when {
+                            p.finished -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_FULLY_PLAYED
+                            p.currentSec > 0 -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED
+                            else -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_NOT_PLAYED
+                        })
+                        putDouble(MediaConstants.EXTRAS_KEY_COMPLETION_PERCENTAGE, p.fraction.coerceIn(0.0, 1.0))
+                    }
+                }).build()
+        ).build()
+
+    private fun albumItem(a: Album) = MediaItem.Builder().setMediaId("album:${a.id}").setMediaMetadata(
+        MediaMetadata.Builder().setTitle(a.title).setSubtitle(a.artist).setArtist(a.artist).setAlbumTitle(a.title)
+            .setArtworkUri(if (a.cover?.startsWith("http") == true) ArtworkProvider.uriFor(a.cover) else a.cover?.toUri())
+            .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_ALBUM).build()
+    ).build()
+
+    private fun artistItem(a: Artist) = folder("artist:${a.id}", a.name, if (a.albumCount == 1) "1 album" else "${a.albumCount} albums", a.cover,
+        type = MediaMetadata.MEDIA_TYPE_ARTIST, childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+
+    private fun trackItem(albumId: String, t: Track) = playable("track:$albumId|${t.id}", t.title, t.artist, t.cover, MediaMetadata.MEDIA_TYPE_MUSIC)
+
+    private fun bookItem(b: Book, group: String) = playable("book:${b.id}", b.title, b.author, b.cover, MediaMetadata.MEDIA_TYPE_AUDIO_BOOK, group, b.progress)
+
+    private fun podcastItem(p: Podcast) = folder("podcast:${p.id}", p.title, p.author, p.cover, type = MediaMetadata.MEDIA_TYPE_PODCAST,
+        childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+
+    private fun episodeItem(e: Episode, p: Podcast, group: String? = null) =
+        playable("ep:${p.id}/${e.id}", e.title, p.title, p.cover, MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE, group, e.progress)
+
+    private fun spokenItem(i: InProgress, group: String): MediaItem? = when {
+        i.episode != null && i.podcast != null -> episodeItem(i.episode, i.podcast, group)
+        i.book != null -> bookItem(i.book, group)
+        else -> null
+    }
+
+    // --- Búsqueda (pantalla de Auto y "Ok Google, pon … en Skald") ---
+
+    suspend fun search(q: String): List<MediaItem> {
+        val s = graph.settings.sources.first()
+        val music = runCatching { graph.music.search(q, graph.music.server.value != null && s.server, s.local) }.getOrNull()
+        val spoken = runCatching { graph.books.search(q) }.getOrNull()
+        return buildList {
+            music?.tracks?.take(10)?.forEach { t -> t.albumId?.let { add(trackItem(it, t)) } }
+            music?.albums?.take(8)?.forEach { add(albumItem(it)) }
+            spoken?.first?.take(8)?.forEach { add(bookItem(it, "Audiobooks")) }
+            spoken?.second?.take(5)?.forEach { add(podcastItem(it)) }
+        }
+    }
+
+    // --- De lo tocado a una cola ---
+
+    /** Cola resuelta: elementos con su URI, posición inicial y velocidad. */
+    data class Resolved(val items: List<MediaItem>, val index: Int, val positionMs: Long, val speed: Float)
+
+    suspend fun resolve(item: MediaItem): Resolved? {
+        val id = item.mediaId
+        val query = item.requestMetadata.searchQuery
+        return when {
+            id.isEmpty() && query != null -> resolveSearch(query)
+            id.startsWith("track:") -> {
+                val (albumId, trackId) = id.removePrefix("track:").split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                val tracks = graph.music.album(albumId)?.tracks ?: return null
+                Resolved(tracks.map { it.toMediaItem() }, tracks.indexOfFirst { it.id == trackId }.coerceAtLeast(0), 0, 1f)
+            }
+            id.startsWith("album:") -> graph.music.album(id.removePrefix("album:"))?.tracks?.takeIf { it.isNotEmpty() }?.let { Resolved(it.map { t -> t.toMediaItem() }, 0, 0, 1f) }
+            id == "lastmusic" -> graph.history.load()?.let { Resolved(it.tracks.map { t -> t.toMediaItem() }, it.index, it.positionMs, 1f) }
+            id == "shuffle" -> {
+                val s = graph.settings.sources.first()
+                graph.music.shuffleAll(SourceFilter.All, s.local).takeIf { it.isNotEmpty() }?.let { Resolved(it.map { t -> t.toMediaItem() }, 0, 0, 1f) }
+            }
+            id.startsWith("book:") -> spoken(id.removePrefix("book:"), null)
+            id.startsWith("ep:") -> id.removePrefix("ep:").split('/', limit = 2).let { spoken(it[0], it.getOrNull(1)) }
+            id.startsWith("dl:") -> {
+                val g = graph.downloads.group(id.removePrefix("dl:")) ?: return null
+                if (g.kind == "album") Resolved(g.tracks.map { it.toMediaItem() }, 0, 0, 1f)
+                else g.session?.let { spoken(it.itemId, it.episodeId) }
+            }
+            else -> null
+        }
+    }
+
+    private suspend fun spoken(itemId: String, episodeId: String?): Resolved? {
+        val s = graph.books.startSession(itemId, episodeId) ?: return null
+        if (s.tracks.isEmpty()) return null
+        val (index, pos) = s.locate(s.startSec)
+        return Resolved(s.toMediaItems(), index, pos, graph.settings.speechSpeed.first())
+    }
+
+    /** Búsqueda por voz: canciones primero, luego álbumes, luego libros y podcasts. */
+    private suspend fun resolveSearch(q: String): Resolved? {
+        if (q.isBlank()) return resolve(MediaItem.Builder().setMediaId("shuffle").build())
+        val s = graph.settings.sources.first()
+        val music = runCatching { graph.music.search(q, graph.music.server.value != null && s.server, s.local) }.getOrNull()
+        music?.tracks?.takeIf { it.isNotEmpty() }?.let { return Resolved(it.map { t -> t.toMediaItem() }, 0, 0, 1f) }
+        music?.albums?.firstOrNull()?.let { a -> resolve(MediaItem.Builder().setMediaId("album:${a.id}").build())?.let { return it } }
+        val spoken = runCatching { graph.books.search(q) }.getOrNull()
+        spoken?.first?.firstOrNull()?.let { return spoken(it.id, null) }
+        spoken?.second?.firstOrNull()?.let { p -> graph.books.podcast(p.id)?.episodes?.firstOrNull()?.let { return spoken(p.id, it.id) } }
+        return null
+    }
+
+}

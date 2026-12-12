@@ -98,8 +98,20 @@ class PlayerConnection(private val context: Context) {
             sync(c)
             syncQueue(c)
             sleep = SleepState.from(c.sessionExtras)
+            pendingSearch?.let { q -> pendingSearch = null; playFromSearch(q) }
             pending?.invoke(c); pending = null
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    private var pendingSearch: String? = null
+
+    /** "Ok Google, pon … en Skald": el servicio resuelve la búsqueda (mismo camino que Android Auto). */
+    fun playFromSearch(query: String) {
+        val c = controller
+        if (c == null) { pendingSearch = query; return }
+        c.setMediaItem(MediaItem.Builder().setRequestMetadata(MediaItem.RequestMetadata.Builder().setSearchQuery(query).build()).build())
+        c.prepare()
+        c.play()
     }
 
     fun release() {

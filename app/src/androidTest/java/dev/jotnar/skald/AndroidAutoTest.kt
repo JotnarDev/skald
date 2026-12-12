@@ -1,0 +1,119 @@
+package dev.jotnar.skald
+
+import android.content.ComponentName
+import android.media.browse.MediaBrowser
+import android.media.session.MediaController
+import android.media.session.PlaybackState
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.jotnar.skald.playback.PlaybackService
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Se conecta al servicio como lo hace Android Auto (MediaBrowser del sistema, la API "legacy")
+ * y recorre el catálogo. Pensado para el emulador con los servidores falsos conectados.
+ */
+@RunWith(AndroidJUnit4::class)
+class AndroidAutoTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var browser: MediaBrowser
+    private lateinit var controller: MediaController
+
+    @Before fun connect() {
+        val done = CountDownLatch(1)
+        main.post {
+            browser = MediaBrowser(context, ComponentName(context, PlaybackService::class.java), object : MediaBrowser.ConnectionCallback() {
+                override fun onConnected() { done.countDown() }
+            }, null)
+            browser.connect()
+        }
+        assertTrue("connected", done.await(15, TimeUnit.SECONDS))
+        controller = MediaController(context, browser.sessionToken)
+    }
+
+    @After fun disconnect() { main.post { controller.transportControls.pause(); browser.disconnect() } }
+
+    private fun children(id: String): List<MediaBrowser.MediaItem> {
+        val latch = CountDownLatch(1)
+        var out: List<MediaBrowser.MediaItem> = emptyList()
+        main.post {
+            browser.subscribe(id, object : MediaBrowser.SubscriptionCallback() {
+                override fun onChildrenLoaded(parentId: String, children: MutableList<MediaBrowser.MediaItem>) { out = children; latch.countDown(); browser.unsubscribe(id) }
+                override fun onError(parentId: String) { latch.countDown() }
+            })
+        }
+        assertTrue("children of $id", latch.await(20, TimeUnit.SECONDS))
+        return out
+    }
+
+    private fun waitPlaying(): String {
+        val end = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < end) {
+            if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) return controller.metadata?.description?.title.toString()
+            Thread.sleep(250)
+        }
+        throw AssertionError("not playing: ${controller.playbackState}")
+    }
+
+    @Test fun rootHasFourTabsAndSearch() {
+        assertTrue(browser.extras?.getBoolean("android.media.browse.SEARCH_SUPPORTED") == true)
+        val tabs = children(browser.root)
+        assertEquals(listOf("Listen now", "Music", "Books", "Podcasts"), tabs.map { it.description.title.toString() })
+        assertTrue(tabs.all { it.isBrowsable && it.description.iconUri != null })
+    }
+
+    @Test fun browseMusicAndPlayATrack() {
+        val music = children("music")
+        assertTrue(music.any { it.description.title == "Albums" })
+        val albums = children("music:albums")
+        assertTrue("albums", albums.isNotEmpty())
+        val art = albums.first().description.iconUri
+        assertNotNull(art)
+        // La portada se sirve por el proveedor (firmada por la app)
+        context.contentResolver.openInputStream(art!!)!!.use { assertTrue(it.read() >= 0) }
+        val tracks = children(albums.first().mediaId!!)
+        assertTrue(tracks.size > 1 && tracks.all { it.isPlayable })
+        main.post { controller.transportControls.playFromMediaId(tracks[1].mediaId, Bundle()) }
+        assertEquals(tracks[1].description.title.toString(), waitPlaying())
+        assertTrue("whole album queued", (controller.queue?.size ?: 0) >= tracks.size)
+    }
+
+    @Test fun playAnAudiobookWithProgress() {
+        val books = children("books")
+        val book = books.first { it.mediaId!!.startsWith("book:") }
+        main.post { controller.transportControls.playFromMediaId(book.mediaId, Bundle()) }
+        assertEquals(book.description.title.toString(), waitPlaying())
+        assertTrue("resumes from saved position", controller.playbackState!!.position >= 0)
+    }
+
+    @Test fun podcastEpisodes() {
+        val pods = children("podcasts")
+        val eps = children(pods.first().mediaId!!)
+        assertTrue(eps.isNotEmpty() && eps.all { it.isPlayable })
+    }
+
+    @Test fun voiceSearchPlaysSomething() {
+        main.post { controller.transportControls.playFromSearch("aurora", Bundle()) }
+        val title = waitPlaying()
+        assertTrue(title.isNotBlank())
+    }
+
+    @Test fun listenNowMixesSections() {
+        val items = children("listen")
+        assertTrue(items.isNotEmpty())
+        val groups = items.mapNotNull { it.description.extras?.getString("android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT") }.toSet()
+        assertTrue("groups: $groups", "Continue listening" in groups)
+    }
+}

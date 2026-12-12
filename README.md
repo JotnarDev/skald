@@ -11,7 +11,8 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 > 🚧 Early development. Milestones 1–6 are done: animated welcome, sign-in, a music library (server +
 > phone) with synced lyrics, Audiobookshelf audiobooks and podcasts with chapters, speed and synced
 > progress, a Home screen that picks up where you left off (even offline), a sleep timer, an
-> editable queue, one search for everything, and downloads to listen without a connection.
+> editable queue, one search for everything, downloads to listen without a connection, and
+> Android Auto.
 > See the [roadmap](#roadmap).
 
 ## Planned features
@@ -22,6 +23,7 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 - Synced lyrics, colours taken from the album art (or your wallpaper), expressive spring animations
 - Sleep timer (minutes, end of song, end of chapter), editable queue, one search across all sources
 - Download albums, audiobooks and episodes; play them with no connection
+- Android Auto: your music, audiobooks and podcasts on the car screen, and "Hey Google, play … on Skald"
 - Browse your libraries offline; listening progress made offline syncs when the server is back
 - Credentials encrypted with the Android Keystore, never stored in plain text
 
@@ -36,8 +38,9 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 | M5 | Home "Continue listening", offline library, wallpaper colours, polish | ✅ |
 | M6 | Sleep timer, editable queue, unified search | ✅ |
 | M7 | Downloads: albums, audiobooks and episodes for offline listening | ✅ |
+| M8 | Android Auto: browse Listen now, Music, Books and Podcasts in the car; voice search | ✅ |
 
-Later: Android Auto, playlists, widget, equalizer.
+Later: playlists, widget, equalizer.
 
 Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
