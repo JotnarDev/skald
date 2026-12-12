@@ -126,13 +126,15 @@ fun ConnectScreen(vm: ConnectViewModel, onBack: (() -> Unit)?, onSkip: (() -> Un
 
             if (music) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 16.dp).rise(parts[2].value, px)) {
-                    listOf("Username & password", "API key").forEachIndexed { i, label ->
+                    // Etiquetas cortas y de una línea: con "Username & password" el botón saltaba a dos
+                    // líneas, crecía más que el otro y se le cortaban las esquinas.
+                    listOf("Password", "API key").forEachIndexed { i, label ->
                         SegmentedButton(
                             selected = vm.useApiKey == (i == 1),
                             onClick = { vm.useApiKey = i == 1; vm.edited() },
                             shape = SegmentedButtonDefaults.itemShape(i, 2),
                             enabled = !working,
-                        ) { Text(label) }
+                        ) { Text(label, maxLines = 1, softWrap = false) }
                     }
                 }
             }

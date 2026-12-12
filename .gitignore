@@ -6,3 +6,9 @@ build/
 local.properties
 *.keystore
 *.jks
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.kotlin/
+captures/
