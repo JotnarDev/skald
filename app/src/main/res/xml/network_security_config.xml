@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cada usuario escribe la dirección de su propio servidor, así que HTTP no se puede limitar a una IP.
+  Se permite cleartext; la app avisa y pide confirmación al conectar por http:// a una dirección que
+  no sea de red local o Tailscale (ver docs/ARCHITECTURE.md §5). Solo se confía en CAs del sistema.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

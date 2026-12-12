@@ -1,0 +1,52 @@
+<p align="center"><img src="brand/lockup-horizontal-color-dark.svg" width="360" alt="Skald"></p>
+
+# Skald
+
+**One app for your music, audiobooks and podcasts — streamed from your own server.**
+
+Skald is an Android player built with Kotlin, Jetpack Compose and Material 3 Expressive. It plays
+music from any Subsonic-compatible server (Navidrome, Gonic, Airsonic…) or from your phone, and
+audiobooks and podcasts from Audiobookshelf, with your progress synced back to the server.
+
+> 🚧 Early development. Milestone 1 (skeleton: theme, animated welcome, encrypted credential
+> store) is done. See the [roadmap](#roadmap).
+
+## Planned features
+
+- Music from a Subsonic/OpenSubsonic server and/or local files, in one library
+- Audiobooks and podcasts from Audiobookshelf, with chapters and synced progress
+- Media3 playback: background, notification, lock screen, Bluetooth, Android Auto
+- Synced lyrics, colours taken from the album art, expressive spring animations
+- Credentials encrypted with the Android Keystore, never stored in plain text
+
+## Roadmap
+
+| Milestone | Scope | Status |
+|---|---|---|
+| M1 | Project skeleton, theme, animated welcome, credential store | ✅ |
+| M2 | Sign in to music server and Audiobookshelf | ⏳ |
+| M3 | Music: browse and play (server + local) | |
+| M4 | Audiobooks and podcasts: sessions, chapters, progress sync | |
+| M5 | Home "Continue listening", dynamic colour, polish | |
+
+Later: downloads, lyrics screen, queue, sleep timer, speed, Android Auto, unified search, widget, equalizer.
+
+Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Build
+
+Requires JDK 17+ and the Android SDK (platform 37.2).
+
+```bash
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest
+```
+
+## Brand
+
+The logo ("page & play": a page peeling off a play button) and its kit live in [`brand/`](brand/).
+Typeface: Google Sans Flex (SIL Open Font License 1.1, see `brand/GoogleSansFlex-OFL.txt`).
+
+## License
+
+[MIT](LICENSE) © JotnarDev

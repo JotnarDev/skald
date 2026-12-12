@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Skald · "Página y play": página = audiolibros, play = música -->
+    <group android:translateX="23.280" android:translateY="23.280" android:scaleX="0.24" android:scaleY="0.24">
+        <path android:fillColor="#FFFFFF" android:pathData="M84.33,52.53 A170,170 0 0 1 84.33,203.47 L67.62,213.05 Q52.00,222.00 52.00,204.00 L52.00,52.00 Q52.00,34.00 67.62,42.95 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M107.24,65.66 L191.71,114.08 Q216.00,128.00 191.71,141.92 L107.24,190.34 A186,186 0 0 0 107.24,65.66 Z" />
+    </group>
+</vector>
