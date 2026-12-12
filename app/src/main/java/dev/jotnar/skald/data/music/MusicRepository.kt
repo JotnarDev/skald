@@ -1,0 +1,99 @@
+package dev.jotnar.skald.data.music
+
+import dev.jotnar.skald.data.sources.AccountStore
+import dev.jotnar.skald.data.subsonic.SubsonicAuth
+import dev.jotnar.skald.data.subsonic.SubsonicClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
+import java.text.Collator
+
+/**
+ * Une la biblioteca del servidor y la del teléfono. Guarda en memoria las listas grandes
+ * (álbumes, artistas) hasta que se pide refrescar; el detalle se pide siempre al origen.
+ */
+class MusicRepository(
+    private val accountsRef: AccountStore,
+    private val client: SubsonicClient,
+    private val json: Json,
+    val local: LocalMusicSource,
+    scope: CoroutineScope,
+) {
+    /** Fuente del servidor conectado (null si no hay cuenta). */
+    val server: StateFlow<SubsonicMusicSource?> = accountsRef.musicServer.map { a ->
+        a ?: return@map null
+        val secret = accountsRef.musicSecret(a) ?: return@map null
+        val auth = if (a.useApiKey) SubsonicAuth.ApiKey(secret) else SubsonicAuth.Password(a.username, secret, a.legacyAuth)
+        SubsonicMusicSource(client, json, a, auth)
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private val mutex = Mutex()
+    private var cache: Map<Origin, Pair<List<Album>, List<Artist>>> = emptyMap()
+    private val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
+
+    /** Al arrancar la cuenta tarda unos milisegundos en cargarse (secreto cifrado): se espera si existe. */
+    private suspend fun server(): SubsonicMusicSource? {
+        server.value?.let { return it }
+        if (accountsRef.musicServer.first() == null) return null
+        return withTimeoutOrNull(3_000) { server.first { it != null } }
+    }
+
+    suspend fun albums(filter: SourceFilter, includeLocal: Boolean, refresh: Boolean = false): List<Album> =
+        load(filter, includeLocal, refresh) { it.first }.sortedWith(compareBy(collator) { it.title })
+
+    suspend fun artists(filter: SourceFilter, includeLocal: Boolean, refresh: Boolean = false): List<Artist> =
+        load(filter, includeLocal, refresh) { it.second }.sortedWith(compareBy(collator) { it.name })
+
+    private suspend fun <T> load(filter: SourceFilter, includeLocal: Boolean, refresh: Boolean, pick: (Pair<List<Album>, List<Artist>>) -> List<T>): List<T> = coroutineScope {
+        val origins = buildList {
+            if (filter != SourceFilter.Local && server() != null) add(Origin.Server)
+            if (filter != SourceFilter.Server && includeLocal) add(Origin.Local)
+        }
+        origins.map { o -> async { pick(cached(o, refresh)) } }.flatMap { it.await() }
+    }
+
+    private suspend fun cached(origin: Origin, refresh: Boolean): Pair<List<Album>, List<Artist>> = mutex.withLock {
+        cache[origin]?.takeIf { !refresh }?.let { return it }
+        val fresh = coroutineScope {
+            when (origin) {
+                Origin.Server -> { val s = server()!!; val a = async { s.albums() }; val r = async { s.artists() }; a.await() to r.await() }
+                Origin.Local -> { val a = async { local.albums() }; val r = async { local.artists() }; a.await() to r.await() }
+            }
+        }
+        cache = cache + (origin to fresh)
+        fresh
+    }
+
+    suspend fun album(id: String): AlbumDetail? = when (originOf(id)) {
+        Origin.Server -> server()?.album(rawId(id))
+        Origin.Local -> rawId(id).toLongOrNull()?.let { local.album(it) }
+    }
+
+    suspend fun artist(id: String): ArtistDetail? = when (originOf(id)) {
+        Origin.Server -> server()?.artist(rawId(id))
+        Origin.Local -> rawId(id).toLongOrNull()?.let { local.artist(it) }
+    }
+
+    /** Para "Shuffle all": aleatorias del servidor y/o del teléfono. */
+    suspend fun shuffleAll(filter: SourceFilter, includeLocal: Boolean): List<Track> = coroutineScope {
+        val s = if (filter != SourceFilter.Local) async { runCatching { server()?.randomTracks(150) }.getOrNull().orEmpty() } else null
+        val l = if (filter != SourceFilter.Server && includeLocal) async { local.tracks().shuffled().take(150) } else null
+        (s?.await().orEmpty() + l?.await().orEmpty()).shuffled()
+    }
+
+    suspend fun lyrics(trackId: String): Lyrics? =
+        if (originOf(trackId) == Origin.Server) runCatching { server()?.lyrics(rawId(trackId)) }.getOrNull() else null
+
+    suspend fun scrobble(trackId: String, submission: Boolean) {
+        if (originOf(trackId) == Origin.Server) runCatching { server()?.scrobble(rawId(trackId), submission) }
+    }
+}

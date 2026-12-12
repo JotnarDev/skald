@@ -1,0 +1,72 @@
+package dev.jotnar.skald.data.music
+
+import dev.jotnar.skald.data.sources.MusicServerAccount
+import dev.jotnar.skald.data.subsonic.SubsonicAuth
+import dev.jotnar.skald.data.subsonic.SubsonicClient
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class SubsonicMusicSourceTest {
+    private val server = MockWebServer()
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+    private lateinit var source: SubsonicMusicSource
+
+    @Before fun start() {
+        server.start()
+        val account = MusicServerAccount("srv-1", server.url("/").toString(), "joe", false, false, "navidrome", "0.65.0", setOf("formPost", "songLyrics"))
+        source = SubsonicMusicSource(SubsonicClient(OkHttpClient(), json), json, account, SubsonicAuth.Password("joe", "sesame"))
+    }
+    @After fun stop() = server.close()
+
+    private fun respond(body: String) = server.enqueue(MockResponse.Builder().body("""{"subsonic-response":{"status":"ok",$body}}""").build())
+
+    @Test fun albumTracksAreSortedAndPrefixed() = runTest {
+        respond(""""album":{"id":"a1","name":"Glasshouse","artist":"Aurora","artistId":"r1","coverArt":"al-a1","songCount":2,"duration":400,"year":2018,
+            "song":[{"id":"s2","title":"Two","track":2,"discNumber":1,"duration":200,"albumId":"a1","artistId":"r1","coverArt":"al-a1"},
+                    {"id":"s1","title":"One","track":1,"discNumber":1,"duration":200,"albumId":"a1","artistId":"r1","coverArt":"al-a1","year":null}]}""")
+        val d = source.album("a1")!!
+        assertEquals(listOf("srv:s1", "srv:s2"), d.tracks.map { it.id })
+        assertEquals("srv:r1", d.album.artistId)
+        assertEquals(200_000L, d.tracks[0].durationMs)
+        val stream = d.tracks[0].uri.toHttpUrl()
+        assertEquals("/rest/stream", stream.encodedPath)
+        assertNull("no credentials stored in the URI", stream.queryParameter("t"))
+        assertEquals("al-a1", d.album.cover!!.toHttpUrl().queryParameter("id"))
+    }
+
+    @Test fun authorizeSignsOnlyThisServer() {
+        val signed = source.authorize(source.streamUrl("s1").toHttpUrl())!!
+        assertEquals("joe", signed.queryParameter("u"))
+        assertNotNull(signed.queryParameter("t")); assertNotNull(signed.queryParameter("s"))
+        assertNull(source.authorize("https://lastfm.example/img.jpg".toHttpUrl()))
+        assertNull("already signed", source.authorize(signed))
+    }
+
+    @Test fun syncedLyricsArePreferred() = runTest {
+        respond(""""lyricsList":{"structuredLyrics":[{"synced":false,"line":[{"value":"plain"}]},{"synced":true,"line":[{"start":0,"value":"a"},{"start":2500,"value":"b"}]}]}""")
+        val l = source.lyrics("s1")!!
+        assertTrue(l.synced); assertEquals(2500L, l.lines[1].startMs)
+    }
+
+    @Test fun artistFallsBackToAlbumCoverWhenNoImage() = runTest {
+        respond(""""artist":{"id":"r1","name":"Kestrel","albumCount":1,"album":[{"id":"a1","name":"Low Tide","coverArt":"al-a1","year":2020}]}""")
+        respond(""""artistInfo2":{"largeImageUrl":"","similarArtist":[]}""")
+        respond(""""topSongs":{}""")
+        val d = source.artist("r1")!!
+        assertEquals("al-a1", d.image!!.toHttpUrl().queryParameter("id"))
+        assertFalse(d.albums.isEmpty())
+        assertTrue(d.topTracks.isEmpty())
+    }
+}

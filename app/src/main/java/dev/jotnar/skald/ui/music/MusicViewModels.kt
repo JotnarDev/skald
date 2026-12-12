@@ -1,0 +1,74 @@
+package dev.jotnar.skald.ui.music
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dev.jotnar.skald.data.music.Album
+import dev.jotnar.skald.data.music.AlbumDetail
+import dev.jotnar.skald.data.music.Artist
+import dev.jotnar.skald.data.music.ArtistDetail
+import dev.jotnar.skald.data.music.MusicRepository
+import dev.jotnar.skald.data.music.SourceFilter
+import dev.jotnar.skald.data.music.Track
+import kotlinx.coroutines.launch
+
+sealed interface Loadable<out T> {
+    data object Loading : Loadable<Nothing>
+    data class Ready<T>(val value: T) : Loadable<T>
+    data class Failed(val message: String) : Loadable<Nothing>
+}
+
+private fun Throwable.friendly() = message ?: javaClass.simpleName
+
+class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
+    var filter by mutableStateOf(SourceFilter.All); private set
+    var includeLocal by mutableStateOf(false); private set
+    var albums by mutableStateOf<Loadable<List<Album>>>(Loadable.Loading); private set
+    var artists by mutableStateOf<Loadable<List<Artist>>>(Loadable.Loading); private set
+    var refreshing by mutableStateOf(false); private set
+    private var started = false
+
+    fun start(includeLocal: Boolean) {
+        if (started && includeLocal == this.includeLocal) return
+        started = true
+        this.includeLocal = includeLocal
+        load(refresh = false)
+    }
+
+    fun changeFilter(f: SourceFilter) { if (f != filter) { filter = f; load(false) } }
+
+    fun refresh() { refreshing = true; load(true) }
+
+    private fun load(refresh: Boolean) = viewModelScope.launch {
+        if (!refresh) { albums = Loadable.Loading; artists = Loadable.Loading }
+        albums = runCatching { Loadable.Ready(repo.albums(filter, includeLocal, refresh)) }.getOrElse { Loadable.Failed(it.friendly()) }
+        artists = runCatching { Loadable.Ready(repo.artists(filter, includeLocal)) }.getOrElse { Loadable.Failed(it.friendly()) }
+        refreshing = false
+    }
+
+    suspend fun shuffleAll(): List<Track> = runCatching { repo.shuffleAll(filter, includeLocal) }.getOrDefault(emptyList())
+}
+
+class AlbumViewModel(private val repo: MusicRepository, private val id: String) : ViewModel() {
+    var state by mutableStateOf<Loadable<AlbumDetail>>(Loadable.Loading); private set
+    init { load() }
+    fun load() = viewModelScope.launch {
+        state = Loadable.Loading
+        state = runCatching { repo.album(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Album not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+    }
+}
+
+class ArtistViewModel(private val repo: MusicRepository, private val id: String) : ViewModel() {
+    var state by mutableStateOf<Loadable<ArtistDetail>>(Loadable.Loading); private set
+    init { load() }
+    fun load() = viewModelScope.launch {
+        state = Loadable.Loading
+        state = runCatching { repo.artist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Artist not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+    }
+
+    /** Todas las canciones del artista (álbum por álbum) para "Shuffle". */
+    suspend fun allTracks(detail: ArtistDetail): List<Track> =
+        detail.albums.flatMap { a -> runCatching { repo.album(a.id)?.tracks }.getOrNull().orEmpty() }.ifEmpty { detail.topTracks }
+}

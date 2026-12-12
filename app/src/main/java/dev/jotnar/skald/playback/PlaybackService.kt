@@ -1,0 +1,124 @@
+package dev.jotnar.skald.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.datasource.DataSourceBitmapLoader
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CacheBitmapLoader
+import androidx.media3.session.DefaultMediaNotificationProvider
+import dev.jotnar.skald.R
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import dev.jotnar.skald.MainActivity
+import dev.jotnar.skald.SkaldApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Servicio de reproducción: ExoPlayer + MediaSession (notificación, pantalla de bloqueo, Bluetooth).
+ * Audio y portadas pasan por el cliente HTTP que firma las peticiones al servidor; content:// (música
+ * del teléfono) lo abre DefaultDataSource. También informa a Navidrome de lo que suena (scrobble).
+ */
+class PlaybackService : MediaSessionService() {
+    private var session: MediaSession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var scrobbleJob: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val graph = (application as SkaldApplication).graph
+        val http = OkHttpDataSource.Factory(graph.mediaHttp)
+        val dataSource = DefaultDataSource.Factory(this, http)
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true) // pausa al desconectar auriculares
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaSession.Builder(this, player)
+            .setSessionActivity(open)
+            .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(dataSource).build()))
+            .setCallback(object : MediaSession.Callback {
+                override fun onAddMediaItems(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    mediaItems: MutableList<MediaItem>,
+                ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(
+                    mediaItems.map { item ->
+                        val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
+                        if (uri == null) item else item.buildUpon().setUri(uri).build()
+                    }.toMutableList()
+                )
+            })
+            .build()
+
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_player) }
+        )
+
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = startScrobble(player, graph)
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying && scrobbleJob?.isActive != true) startScrobble(player, graph) }
+        })
+    }
+
+    /** "Sonando ahora" al empezar; la reproducción cuenta al pasar la mitad o 4 minutos (regla de Last.fm). */
+    private fun startScrobble(player: Player, graph: dev.jotnar.skald.AppGraph) {
+        scrobbleJob?.cancel()
+        val id = player.currentMediaItem?.mediaId ?: return
+        scrobbleJob = scope.launch {
+            var announced = false
+            var listenedMs = 0L
+            while (isActive) {
+                if (player.isPlaying) {
+                    if (!announced) { announced = true; launch(Dispatchers.IO) { graph.music.scrobble(id, submission = false) } }
+                    listenedMs += 1000
+                    val duration = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+                    if (listenedMs >= minOf(duration / 2, 240_000L)) {
+                        launch(Dispatchers.IO) { graph.music.scrobble(id, submission = true) }
+                        break
+                    }
+                }
+                delay(1000)
+            }
+        }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+
+    /** Si se cierra la app sin nada sonando, se para el servicio. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val p = session?.player
+        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        session?.run { player.release(); release() }
+        session = null
+        super.onDestroy()
+    }
+}

@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -51,10 +52,16 @@ private val tabs = listOf(
 
 /** Estructura principal con la barra de navegación inferior. Las pestañas se rellenan en M3–M5. */
 @Composable
-fun MainShell(onOpenSettings: () -> Unit) {
+fun MainShell(
+    onOpenSettings: () -> Unit,
+    miniPlayer: @Composable () -> Unit,
+    music: @Composable (PaddingValues) -> Unit,
+) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
         bottomBar = {
+          Column {
+            miniPlayer()
             NavigationBar {
                 tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
@@ -65,6 +72,7 @@ fun MainShell(onOpenSettings: () -> Unit) {
                     )
                 }
             }
+          }
         },
     ) { padding ->
         val motion = MaterialTheme.motionScheme
@@ -75,7 +83,7 @@ fun MainShell(onOpenSettings: () -> Unit) {
                     scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f)) togetherWith
                     fadeOut(motion.fastEffectsSpec())
             },
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.padding(top = padding.calculateTopPadding()),
             label = "tabs",
         ) { i ->
             Column(Modifier.fillMaxSize()) {
@@ -87,16 +95,17 @@ fun MainShell(onOpenSettings: () -> Unit) {
                     )
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 }
-                Placeholder(tabs[i].milestone)
+                if (i == 1) music(PaddingValues(bottom = padding.calculateBottomPadding()))
+                else Placeholder(tabs[i].milestone, Modifier.padding(bottom = padding.calculateBottomPadding()))
             }
         }
     }
 }
 
 @Composable
-private fun Placeholder(text: String) {
+private fun Placeholder(text: String, modifier: Modifier = Modifier) {
     Column(
-        Modifier.fillMaxSize().padding(32.dp),
+        modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
