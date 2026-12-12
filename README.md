@@ -8,26 +8,64 @@ Skald is an Android player built with Kotlin, Jetpack Compose and Material 3 Exp
 music from any Subsonic-compatible server (Navidrome, Gonic, Airsonic…) or from your phone, and
 audiobooks and podcasts from Audiobookshelf, with your progress synced back to the server.
 
-> 🚧 Early development. Milestones 1–6 are done: animated welcome, sign-in, a music library (server +
-> phone) with synced lyrics, Audiobookshelf audiobooks and podcasts with chapters, speed and synced
-> progress, a Home screen that picks up where you left off (even offline), a sleep timer, an
-> editable queue, one search for everything, downloads to listen without a connection, and
-> Android Auto.
-> See the [roadmap](#roadmap).
+> **Status:** all ten planned milestones are done and the app is in daily use. Current work is
+> polish and improvements. See the [roadmap](#roadmap).
 
-## Planned features
+## Features
 
-- Music from a Subsonic/OpenSubsonic server and/or local files, in one library
-- Audiobooks and podcasts from Audiobookshelf, with chapters and synced progress
-- Media3 playback: background, notification, lock screen, Bluetooth, Android Auto
-- Synced lyrics, colours taken from the album art (or your wallpaper), expressive spring animations
-- Sleep timer (minutes, end of song, end of chapter), editable queue, one search across all sources
-- Download albums, audiobooks and episodes; play them with no connection
-- Playlists from your music server: play, create, add songs, reorder, rename, delete; save the queue as a playlist
-- Home screen widget in three sizes; ▶ resumes your last song, audiobook or episode even after the app was closed
-- Android Auto: your music, audiobooks and podcasts on the car screen, and "Hey Google, play … on Skald"
-- Browse your libraries offline; listening progress made offline syncs when the server is back
-- Credentials encrypted with the Android Keystore, never stored in plain text
+**Sources and sign-in**
+- Music from a Subsonic/OpenSubsonic server and/or the music on your phone, in one library
+- Audiobooks and podcasts from Audiobookshelf
+- Sign in with username and password, or with an API key where the server supports it
+- Credentials encrypted with the Android Keystore; never stored in plain text, in saved queues or in downloads
+
+**Music**
+- Albums, artists (with images and similar artists) and playlists; shuffle everything
+- Synced lyrics (OpenSubsonic), plays reported to the server ("now playing" and scrobbles)
+- Playlists from your server: play, create, add songs, reorder, rename, delete; save the queue as a playlist.
+  Other users' public playlists can be played but not edited
+
+**Audiobooks and podcasts**
+- Chapters, playback speed, −10 s / +30 s buttons (also in the notification and on Bluetooth)
+- Listening sessions and progress synced with Audiobookshelf; progress made offline is sent when the server is back
+
+**Listening**
+- Media3 playback: background, notification, lock screen, Bluetooth headsets
+- Home screen that picks up where you left off: Continue listening (filter by Music, Books or Podcasts),
+  recently played and added albums, new episodes, downloads
+- Sleep timer: minutes (with fade-out), end of song or end of chapter
+- Editable queue: drag to reorder, swipe to remove, play next, add to queue
+- One search for everything (servers and phone, accent-insensitive)
+
+**Offline**
+- Download albums, audiobooks and episodes and play them with no connection (Wi-Fi only by default)
+- Libraries stay browsable offline from the last copy the servers sent
+
+**Everywhere**
+- Android Auto: Listen now, Music, Books and Podcasts on the car screen, with search
+- Voice: "Hey Google, play … on Skald" (songs, albums, audiobooks, podcasts)
+- Home screen widget in three sizes; ▶ resumes your last song, audiobook or episode even when Skald is closed
+
+**Look and feel**
+- Colours taken from the cover art, or from your wallpaper (Material You)
+- Smooth screen transitions: pages slide in like iOS, the player rises as a sheet, Android's
+  back gesture follows your finger; Material shapes and colours throughout
+
+## Getting started
+
+1. Install the app (see [Build](#build)) and open it: the welcome screen asks which sources you use.
+2. Connect your music server and/or Audiobookshelf with your own account, and allow access to the
+   music on your phone if you want it in the library.
+
+**Android Auto** only lists apps from the Play Store. To see Skald in the car, enable it once in the
+Android Auto settings on your phone: tap *Version* about 10 times to unlock developer mode, then in
+⋮ › *Developer settings* turn on *Unknown sources*.
+
+**Widget:** long-press the home screen › *Widgets* › *Skald* › *Now playing*. Resize it to switch
+between the small, bar and card layouts.
+
+Skald only uses the servers' public APIs. The only changes it makes on your servers are the ones you
+ask for: listening progress and plays, and playlist edits.
 
 ## Roadmap
 
@@ -44,22 +82,35 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 | M9 | Playlists: browse, play and edit your server playlists (also in the car) | ✅ |
 | M10 | Home screen widget: cover, title and controls; resumes what you were listening to | ✅ |
 
-Later: equalizer.
+**Improvements since M10**
+- Continue listening can be filtered by type (All · Music · Books · Podcasts)
+- New screen transitions: iOS-style motion with no-bounce springs, sheets for the player, queue,
+  lyrics and chapters, predictive back gesture
+- Optimized release build (R8) as the build to install: noticeably smoother than the debug build
+- The player's wavy progress bar now goes flat when playback is paused from outside the app
+
+**Next ideas:** equalizer.
 
 Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Build
 
-Requires JDK 17+ and the Android SDK (platform 37.2).
+Requires JDK 17+ and the Android SDK (platform 37.2). The app runs on Android 12 (API 31) or newer.
 
 ```bash
 ./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk (optimized; use this one on a phone)
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk (for development: much slower)
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest    # unit tests (JVM, no device needed)
 ```
 
 The release build is signed with your local debug key, so it installs over a debug build
 without losing accounts or downloads.
+
+There are also instrumented tests (`app/src/androidTest`) that connect to the app the way Android
+Auto does and browse its catalogue. They expect a device or emulator with test accounts connected.
+
+`scripts/api-probe.sh` saves sample responses from your own servers (read-only, secrets removed) into
+`docs/api-samples/`, which is git-ignored because it contains personal data.
 
 ## Brand
 
