@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,7 +92,6 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     val server by graph.music.server.collectAsStateWithLifecycle()
     val absLibrary by graph.books.library.collectAsStateWithLifecycle()
     val player = LocalPlayer.current
-    val m = MaterialTheme.motionScheme
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
     fun nextSetupStep(after: ServerKind?, chosen: Sources) {
@@ -113,24 +113,17 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     LaunchedEffect(openPlayer) {
         if (openPlayer > 0 && backStack.lastOrNull() !is NowPlayingKey && backStack.firstOrNull() is MainKey) backStack.add(NowPlayingKey)
     }
-    val slideUp = NavDisplay.transitionSpec {
-        slideInVertically(m.defaultSpatialSpec<IntOffset>()) { it } togetherWith ExitTransition.KeepUntilTransitionsFinished
-    } + NavDisplay.popTransitionSpec {
-        fadeIn(tween(0)) togetherWith slideOutVertically(m.fastSpatialSpec<IntOffset>()) { it }
-    }
+    // Hojas que suben (reproductor, cola, letra, capítulos); el resto se empuja de lado.
+    val slideUp = NavDisplay.transitionSpec { sheetUp() } + NavDisplay.popTransitionSpec { sheetDown() } +
+        NavDisplay.predictivePopTransitionSpec { _ -> sheetDown() }
 
     NavDisplay(
         backStack = backStack,
         onBack = back,
-        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
-        transitionSpec = {
-            (slideInHorizontally(m.defaultSpatialSpec<IntOffset>()) { it / 3 } + fadeIn(m.defaultEffectsSpec())) togetherWith
-                (slideOutHorizontally(m.defaultSpatialSpec<IntOffset>()) { -it / 6 } + fadeOut(m.fastEffectsSpec()))
-        },
-        popTransitionSpec = {
-            (slideInHorizontally(m.defaultSpatialSpec<IntOffset>()) { -it / 6 } + fadeIn(m.defaultEffectsSpec())) togetherWith
-                (slideOutHorizontally(m.defaultSpatialSpec<IntOffset>()) { it / 3 } + fadeOut(m.fastEffectsSpec()))
-        },
+        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator(), remember { depthDecorator() }),
+        transitionSpec = { push() },
+        popTransitionSpec = { pop() },
+        predictivePopTransitionSpec = { _ -> pop() },
         entryProvider = entryProvider {
             entry<WelcomeKey> {
                 WelcomeScreen(onDone = { chosen ->

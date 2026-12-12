@@ -1,6 +1,7 @@
 package dev.jotnar.skald.ui.main
 
 import androidx.compose.animation.AnimatedContent
+import dev.jotnar.skald.ui.fadeThrough
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.rounded.CloudOff
@@ -83,14 +84,9 @@ fun MainShell(
           }
         },
     ) { padding ->
-        val motion = MaterialTheme.motionScheme
         AnimatedContent(
             targetState = selected,
-            transitionSpec = {
-                (fadeIn(motion.defaultEffectsSpec()) +
-                    scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f)) togetherWith
-                    fadeOut(motion.fastEffectsSpec())
-            },
+            transitionSpec = { fadeThrough() },
             modifier = Modifier.padding(top = padding.calculateTopPadding()),
             label = "tabs",
         ) { i ->
