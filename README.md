@@ -23,6 +23,7 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 - Synced lyrics, colours taken from the album art (or your wallpaper), expressive spring animations
 - Sleep timer (minutes, end of song, end of chapter), editable queue, one search across all sources
 - Download albums, audiobooks and episodes; play them with no connection
+- Playlists from your music server: play, create, add songs, reorder, rename, delete; save the queue as a playlist
 - Android Auto: your music, audiobooks and podcasts on the car screen, and "Hey Google, play … on Skald"
 - Browse your libraries offline; listening progress made offline syncs when the server is back
 - Credentials encrypted with the Android Keystore, never stored in plain text
@@ -39,8 +40,9 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 | M6 | Sleep timer, editable queue, unified search | ✅ |
 | M7 | Downloads: albums, audiobooks and episodes for offline listening | ✅ |
 | M8 | Android Auto: browse Listen now, Music, Books and Podcasts in the car; voice search | ✅ |
+| M9 | Playlists: browse, play and edit your server playlists (also in the car) | ✅ |
 
-Later: playlists, widget, equalizer.
+Later: widget, equalizer.
 
 Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 

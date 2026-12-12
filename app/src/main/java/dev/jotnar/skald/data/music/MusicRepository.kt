@@ -98,6 +98,42 @@ class MusicRepository(
         Origin.Local -> rawId(id).toLongOrNull()?.let { local.artist(it) }
     }
 
+    // --- Listas de reproducción (solo del servidor) ---
+
+    /** Avisa a las pantallas abiertas de que una lista cambió (o se borró). */
+    val playlistsChanged = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    suspend fun playlists(): List<Playlist> = server()?.let { s ->
+        disk.fetch(SOURCE, key(s, "playlists"), ListSerializer(Playlist.serializer())) { s.playlists() }
+            .sortedWith(compareBy(collator) { it.name })
+    }.orEmpty()
+
+    suspend fun playlist(id: String): PlaylistDetail? = server()?.let { s ->
+        disk.fetch(SOURCE, key(s, "playlist:$id"), PlaylistDetail.serializer().nullable) { s.playlist(rawId(id)) }
+    }
+
+    private suspend fun edit(id: String?, block: suspend (SubsonicMusicSource) -> Unit) {
+        val s = server() ?: throw IllegalStateException("No music server connected")
+        block(s) // la copia en disco se renueva en la siguiente lectura (siempre se pregunta antes al servidor)
+        playlistsChanged.tryEmit(id ?: "")
+    }
+
+    private fun serverIds(ids: List<String>) = ids.filter { originOf(it) == Origin.Server }.map { rawId(it) }
+
+    /** Crea una lista con esas canciones (las del teléfono se ignoran: el servidor no las conoce). */
+    suspend fun createPlaylist(name: String, trackIds: List<String>): String? {
+        var created: String? = null
+        edit(null) { s -> created = s.createPlaylist(name, serverIds(trackIds))?.let { SRV + it } }
+        return created
+    }
+
+    suspend fun addToPlaylist(id: String, trackIds: List<String>) = edit(id) { it.updatePlaylist(rawId(id), add = serverIds(trackIds)) }
+    suspend fun renamePlaylist(id: String, name: String) = edit(id) { it.updatePlaylist(rawId(id), name = name) }
+    suspend fun removeFromPlaylist(id: String, index: Int) = edit(id) { it.updatePlaylist(rawId(id), removeIndexes = listOf(index)) }
+    /** Guarda la lista tal cual queda tras editar (orden nuevo y canciones quitadas). */
+    suspend fun savePlaylistSongs(id: String, trackIds: List<String>) = edit(id) { it.replacePlaylistSongs(rawId(id), serverIds(trackIds)) }
+    suspend fun deletePlaylist(id: String) = edit(id) { it.deletePlaylist(rawId(id)) }
+
     /** Álbumes descargados (los rellena el grafo): ficha sin conexión aunque nunca se abriera. */
     var downloadedAlbum: (String) -> AlbumDetail? = { null }
 

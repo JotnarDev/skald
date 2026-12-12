@@ -24,7 +24,8 @@ import kotlinx.coroutines.flow.first
  * Catálogo para Android Auto (y cualquier navegador de medios): cuatro pestañas — Listen now,
  * Music, Books, Podcasts — y la forma de convertir lo que se toca en una cola reproducible.
  *
- * Ids: "album:<id>", "artist:<id>", "podcast:<id>" (carpetas); "track:<albumId>|<trackId>",
+ * Ids: "album:<id>", "artist:<id>", "podcast:<id>", "playlist:<id>" (carpetas); "track:<albumId>|<trackId>",
+ * "pltrack:<playlistId>|<posición>",
  * "book:<id>", "ep:<itemId>/<episodeId>", "lastmusic", "dl:<grupo>", "shuffle" (reproducibles).
  */
 class LibraryTree(private val graph: AppGraph, private val packageName: String) {
@@ -38,9 +39,10 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String) 
         private const val ADDED = "music:added"
         private const val ALBUMS = "music:albums"
         private const val ARTISTS = "music:artists"
+        private const val PLAYLISTS = "music:playlists"
 
         /** ¿Es un id de este catálogo (y no una pista ya resuelta de la propia app)? */
-        fun isTreeId(id: String) = listOf("track:", "book:", "ep:", "dl:", "album:").any { id.startsWith(it) } || id == "lastmusic" || id == "shuffle"
+        fun isTreeId(id: String) = listOf("track:", "pltrack:", "book:", "ep:", "dl:", "album:").any { id.startsWith(it) } || id == "lastmusic" || id == "shuffle"
     }
 
     private fun icon(res: Int) = "android.resource://$packageName/$res".toUri()
@@ -63,6 +65,7 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String) 
                 if (graph.music.server.value != null) {
                     add(folder(RECENT, "Recently played", childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
                     add(folder(ADDED, "Recently added", childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                    add(folder(PLAYLISTS, "Playlists"))
                 }
                 add(folder(ALBUMS, "Albums", childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
                 add(folder(ARTISTS, "Artists"))
@@ -71,6 +74,13 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String) 
             id == ADDED -> graph.music.recentlyAdded(40).map(::albumItem)
             id == ALBUMS -> graph.music.albums(SourceFilter.All, graph.settings.sources.first().local).map(::albumItem)
             id == ARTISTS -> graph.music.artists(SourceFilter.All, graph.settings.sources.first().local).map(::artistItem)
+            id == PLAYLISTS -> graph.music.playlists().map { p ->
+                folder("playlist:${p.id}", p.name, if (p.songCount == 1) "1 song" else "${p.songCount} songs", p.cover,
+                    type = MediaMetadata.MEDIA_TYPE_PLAYLIST, childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+            }
+            id.startsWith("playlist:") -> graph.music.playlist(id.removePrefix("playlist:"))?.let { d ->
+                d.tracks.mapIndexed { i, t -> playable("pltrack:${d.playlist.id}|$i", t.title, t.artist, t.cover, MediaMetadata.MEDIA_TYPE_MUSIC) }
+            }.orEmpty()
             id.startsWith("artist:") -> graph.music.artist(id.removePrefix("artist:"))?.albums.orEmpty().map(::albumItem)
             id.startsWith("album:") -> graph.music.album(id.removePrefix("album:"))?.let { d ->
                 d.tracks.map { t -> trackItem(d.album.id, t) }
@@ -197,6 +207,11 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String) 
                 val (albumId, trackId) = id.removePrefix("track:").split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
                 val tracks = graph.music.album(albumId)?.tracks ?: return null
                 Resolved(tracks.map { it.toMediaItem() }, tracks.indexOfFirst { it.id == trackId }.coerceAtLeast(0), 0, 1f)
+            }
+            id.startsWith("pltrack:") -> {
+                val (plId, pos) = id.removePrefix("pltrack:").split('|', limit = 2).let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
+                val tracks = graph.music.playlist(plId)?.tracks?.takeIf { it.isNotEmpty() } ?: return null
+                Resolved(tracks.map { it.toMediaItem() }, pos.coerceIn(0, tracks.lastIndex), 0, 1f)
             }
             id.startsWith("album:") -> graph.music.album(id.removePrefix("album:"))?.tracks?.takeIf { it.isNotEmpty() }?.let { Resolved(it.map { t -> t.toMediaItem() }, 0, 0, 1f) }
             id == "lastmusic" -> graph.history.load()?.let { Resolved(it.tracks.map { t -> t.toMediaItem() }, it.index, it.positionMs, 1f) }

@@ -53,6 +53,21 @@ const val LOCAL = "local:"
     val similar: List<Artist>,
 )
 
+/** Lista de reproducción del servidor. [editable]: solo las propias (las de otros usuarios se pueden escuchar). */
+@Serializable data class Playlist(
+    val id: String,
+    val name: String,
+    val comment: String?,
+    val owner: String?,
+    val songCount: Int,
+    val durationSec: Int,
+    val cover: String?,
+    val editable: Boolean,
+    val changed: String? = null,
+)
+
+@Serializable data class PlaylistDetail(val playlist: Playlist, val tracks: List<Track>)
+
 /** Letra: sincronizada (líneas con milisegundo de inicio) o simple. */
 @Serializable data class Lyrics(val synced: Boolean, val lines: List<LyricLine>)
 @Serializable data class LyricLine(val startMs: Long?, val text: String)

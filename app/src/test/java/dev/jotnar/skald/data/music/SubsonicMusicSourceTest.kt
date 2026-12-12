@@ -88,4 +88,46 @@ class SubsonicMusicSourceTest {
         assertTrue("Björk".matches("BJORK"))
         assertFalse("Paper Moons".matches("tide"))
     }
+
+    @Test fun playlistsKnowWhichAreEditable() = runTest {
+        respond(""""playlists":{"playlist":[{"id":"p1","name":"Mine","owner":"JOE","songCount":3,"duration":600,"coverArt":"pl-p1"},
+            {"id":"p2","name":"Theirs","owner":"admin","songCount":1,"duration":200}]}""")
+        val l = source.playlists()
+        assertEquals(listOf("srv:p1", "srv:p2"), l.map { it.id })
+        assertTrue("owner match ignores case", l[0].editable)
+        assertFalse(l[1].editable)
+        assertEquals("pl-p2", l[1].cover!!.toHttpUrl().queryParameter("id")) // sin coverArt: Navidrome la sirve como "pl-<id>"
+    }
+
+    @Test fun playlistKeepsOrderAndRepeats() = runTest {
+        respond(""""playlist":{"id":"p1","name":"Mine","owner":"joe","songCount":3,"duration":600,
+            "entry":[{"id":"s2","title":"Two","duration":200},{"id":"s1","title":"One","duration":200},{"id":"s2","title":"Two","duration":200}]}""")
+        val d = source.playlist("p1")!!
+        assertEquals(listOf("srv:s2", "srv:s1", "srv:s2"), d.tracks.map { it.id })
+    }
+
+    @Test fun playlistEditsSendTheRightParameters() = runTest {
+        respond(""""playlist":{"id":"p9","name":"New"}""")
+        assertEquals("p9", source.createPlaylist("New", listOf("s1", "s2")))
+        val create = server.takeRequest().body!!.utf8()
+        assertTrue(create, "name=New" in create && "songId=s1" in create && "songId=s2" in create)
+
+        respond(""""ok":true""")
+        source.updatePlaylist("p9", name = "Renamed", add = listOf("s3"), removeIndexes = listOf(0))
+        val update = server.takeRequest()
+        assertEquals("/rest/updatePlaylist", update.url.encodedPath)
+        val ub = update.body!!.utf8()
+        assertTrue(ub, "playlistId=p9" in ub && "name=Renamed" in ub && "songIdToAdd=s3" in ub && "songIndexToRemove=0" in ub)
+
+        respond(""""playlist":{"id":"p9","name":"Renamed"}""")
+        source.replacePlaylistSongs("p9", listOf("s3", "s1"))
+        val rb = server.takeRequest().body!!.utf8()
+        assertTrue(rb, rb.indexOf("songId=s3") in 0 until rb.indexOf("songId=s1") && "playlistId=p9" in rb)
+
+        respond(""""ok":true""")
+        source.deletePlaylist("p9")
+        val del = server.takeRequest()
+        assertEquals("/rest/deletePlaylist", del.url.encodedPath)
+        assertTrue("credentials in the body, not the URL", del.url.queryParameter("t") == null)
+    }
 }

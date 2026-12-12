@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Button
@@ -79,6 +81,7 @@ fun MusicScreen(
     localEnabled: Boolean,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
+    onPlaylist: (String) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val context = LocalContext.current
@@ -110,7 +113,9 @@ fun MusicScreen(
         PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Albums") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Artists") })
+            if (serverConnected) Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Playlists") })
         }
+        if (tab == 2 && !serverConnected) tab = 0
         if (!serverConnected && !includeLocal) {
             ErrorMessage("Connect a music server in Settings, or allow access to the music on this phone.", onRetry = null)
             return@Column
@@ -125,7 +130,10 @@ fun MusicScreen(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                     )
                 })
-                else ArtistsList(vm.artists, contentPadding, onArtist, onRetry = vm::refresh)
+                else if (t == 1) ArtistsList(vm.artists, contentPadding, onArtist, onRetry = vm::refresh)
+                else PlaylistsList(vm.playlists, contentPadding, onPlaylist, onRetry = vm::refresh, onCreate = { name ->
+                    scope.launch { vm.createPlaylist(name)?.let(onPlaylist) }
+                })
             }
         }
     }
@@ -183,4 +191,45 @@ private fun ArtistsList(state: Loadable<List<Artist>>, padding: PaddingValues, o
             }
         }
     }
+}
+
+@Composable
+private fun PlaylistsList(
+    state: Loadable<List<dev.jotnar.skald.data.music.Playlist>>, padding: PaddingValues, onPlaylist: (String) -> Unit,
+    onRetry: () -> Unit, onCreate: (String) -> Unit,
+) {
+    var naming by remember { mutableStateOf(false) }
+    when (state) {
+        Loadable.Loading -> CenteredLoading()
+        is Loadable.Failed -> ErrorMessage(state.message, onRetry)
+        is Loadable.Ready -> LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = padding.calculateBottomPadding() + 16.dp), modifier = Modifier.fillMaxSize()) {
+            item {
+                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (state.value.size == 1) "1 playlist" else "${state.value.size} playlists",
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    SmallExtendedFloatingActionButton(
+                        onClick = { naming = true },
+                        icon = { Icon(androidx.compose.material.icons.Icons.Rounded.Add, contentDescription = null) },
+                        text = { Text("New playlist") },
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    )
+                }
+            }
+            if (state.value.isEmpty()) item {
+                Text("No playlists yet. Create one here, or add songs with ⋮ › Add to playlist.", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+            }
+            items(state.value, key = { it.id }) { p ->
+                ListItem(
+                    modifier = Modifier.animateItem().clickable { onPlaylist(p.id) },
+                    leadingContent = { Cover(p.cover, Modifier.size(56.dp), RoundedCornerShape(14.dp), androidx.compose.material.icons.Icons.AutoMirrored.Rounded.QueueMusic) },
+                    supportingContent = {
+                        Text(listOfNotNull(dev.jotnar.skald.ui.playlists.songs(p.songCount), formatLong(p.durationSec).takeIf { p.songCount > 0 },
+                            p.owner?.takeIf { !p.editable }?.let { "by $it" }).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                ) { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+    }
+    if (naming) dev.jotnar.skald.ui.playlists.NameDialog("New playlist", "", "Create", { naming = false }) { naming = false; onCreate(it) }
 }

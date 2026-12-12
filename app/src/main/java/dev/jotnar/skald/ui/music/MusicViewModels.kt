@@ -10,6 +10,7 @@ import dev.jotnar.skald.data.music.AlbumDetail
 import dev.jotnar.skald.data.music.Artist
 import dev.jotnar.skald.data.music.ArtistDetail
 import dev.jotnar.skald.data.music.MusicRepository
+import dev.jotnar.skald.data.music.Playlist
 import dev.jotnar.skald.data.music.SourceFilter
 import dev.jotnar.skald.data.music.Track
 import kotlinx.coroutines.launch
@@ -28,7 +29,14 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
     var albums by mutableStateOf<Loadable<List<Album>>>(Loadable.Loading); private set
     var artists by mutableStateOf<Loadable<List<Artist>>>(Loadable.Loading); private set
     var refreshing by mutableStateOf(false); private set
+    var playlists by mutableStateOf<Loadable<List<Playlist>>>(Loadable.Loading); private set
     private var started = false
+
+    init { viewModelScope.launch { repo.playlistsChanged.collect { loadPlaylists() } } }
+
+    private suspend fun loadPlaylists() {
+        playlists = runCatching { Loadable.Ready(repo.playlists()) }.getOrElse { Loadable.Failed(it.friendly()) }
+    }
 
     fun start(includeLocal: Boolean) {
         if (started && includeLocal == this.includeLocal) return
@@ -45,8 +53,11 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
         if (!refresh) { albums = Loadable.Loading; artists = Loadable.Loading }
         albums = runCatching { Loadable.Ready(repo.albums(filter, includeLocal, refresh)) }.getOrElse { Loadable.Failed(it.friendly()) }
         artists = runCatching { Loadable.Ready(repo.artists(filter, includeLocal)) }.getOrElse { Loadable.Failed(it.friendly()) }
+        loadPlaylists()
         refreshing = false
     }
+
+    suspend fun createPlaylist(name: String): String? = runCatching { repo.createPlaylist(name, emptyList()) }.getOrNull()
 
     suspend fun shuffleAll(): List<Track> = runCatching { repo.shuffleAll(filter, includeLocal) }.getOrDefault(emptyList())
 }

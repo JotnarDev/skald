@@ -7,6 +7,8 @@ import dev.jotnar.skald.data.subsonic.SArtist
 import dev.jotnar.skald.data.subsonic.SArtistIndex
 import dev.jotnar.skald.data.subsonic.SArtistInfo
 import dev.jotnar.skald.data.subsonic.SLyricsList
+import dev.jotnar.skald.data.subsonic.SPlaylist
+import dev.jotnar.skald.data.subsonic.SPlaylists
 import dev.jotnar.skald.data.subsonic.SSong
 import dev.jotnar.skald.data.subsonic.SSearch3
 import dev.jotnar.skald.data.subsonic.SSongs
@@ -90,6 +92,42 @@ class SubsonicMusicSource(
         return MusicResults(r.artist.map { it.toArtist() }, r.album.map { it.toAlbum() }, r.song.map { it.toTrack() })
     }
 
+    // --- Listas de reproducción ---
+    // Solo cambian el servidor cuando el usuario lo pide desde la app (crear, renombrar, añadir, quitar, ordenar, borrar).
+
+    suspend fun playlists(): List<Playlist> =
+        get("getPlaylists", "playlists", SPlaylists.serializer())?.playlist.orEmpty().map { it.toPlaylist() }
+
+    suspend fun playlist(id: String): PlaylistDetail? = get("getPlaylist", "playlist", SPlaylist.serializer(), "id" to id)?.let { p ->
+        PlaylistDetail(p.toPlaylist(), p.entry.map { it.toTrack() })
+    }
+
+    /** Crea una lista con esas canciones (ids del servidor, sin prefijo). Devuelve su id. */
+    suspend fun createPlaylist(name: String, songIds: List<String>): String? {
+        val r: JsonObject = client.call(base, auth, "createPlaylist", listOf("name" to name) + songIds.map { "songId" to it }, formPost)
+        return r["playlist"]?.let { json.decodeFromJsonElement(SPlaylist.serializer(), it).id }
+    }
+
+    /** Cambia nombre, añade canciones al final y/o quita por posición (0 = primera). */
+    suspend fun updatePlaylist(id: String, name: String? = null, add: List<String> = emptyList(), removeIndexes: List<Int> = emptyList()) {
+        val params = buildList {
+            add("playlistId" to id)
+            name?.let { add("name" to it) }
+            add.forEach { add("songIdToAdd" to it) }
+            removeIndexes.forEach { add("songIndexToRemove" to "$it") }
+        }
+        client.call(base, auth, "updatePlaylist", params, formPost)
+    }
+
+    /** Sustituye todas las canciones (la API no tiene "mover"; así se guarda un nuevo orden). */
+    suspend fun replacePlaylistSongs(id: String, songIds: List<String>) {
+        client.call(base, auth, "createPlaylist", listOf("playlistId" to id) + songIds.map { "songId" to it }, formPost)
+    }
+
+    suspend fun deletePlaylist(id: String) {
+        client.call(base, auth, "deletePlaylist", listOf("id" to id), formPost)
+    }
+
     suspend fun randomTracks(size: Int = 100): List<Track> =
         get("getRandomSongs", "randomSongs", SSongs.serializer(), "size" to "$size")?.song.orEmpty().map { it.toTrack() }
 
@@ -116,6 +154,13 @@ class SubsonicMusicSource(
 
     private fun SArtist.toArtist() = Artist(SRV + id, name, albumCount, coverUrl(coverArt, 300) ?: artistImageUrl)
     private fun SAlbum.toAlbum() = Album(SRV + id, name, displayArtist ?: artist, artistId?.let { SRV + it }, year?.takeIf { it > 0 }, coverUrl(coverArt), songCount, duration)
+    private fun SPlaylist.toPlaylist() = Playlist(
+        SRV + id, name, comment?.takeIf { it.isNotBlank() }, owner, songCount, duration, coverUrl(coverArt ?: "pl-$id"),
+        // Con clave de API no siempre se sabe el usuario: se deja editar y el servidor decide.
+        editable = owner == null || account.username.isBlank() || owner.equals(account.username, ignoreCase = true),
+        changed = changed,
+    )
+
     private fun SSong.toTrack() = Track(
         SRV + id, title, displayArtist ?: artist, artistId?.let { SRV + it }, album, albumId?.let { SRV + it },
         duration * 1000L, track, discNumber, coverUrl(coverArt), streamUrl(id), suffix,

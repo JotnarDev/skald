@@ -116,4 +116,15 @@ class AndroidAutoTest {
         val groups = items.mapNotNull { it.description.extras?.getString("android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT") }.toSet()
         assertTrue("groups: $groups", "Continue listening" in groups)
     }
+
+    @Test fun playlistsInTheCar() {
+        assertTrue(children("music").any { it.mediaId == "music:playlists" })
+        val lists = children("music:playlists")
+        val road = lists.first { it.description.title == "Road Trip" }
+        val tracks = children(road.mediaId!!)
+        assertEquals(3, tracks.size)
+        main.post { controller.transportControls.playFromMediaId(tracks[2].mediaId, Bundle()) }
+        assertEquals(tracks[2].description.title.toString(), waitPlaying())
+        assertEquals(3, controller.queue?.size)
+    }
 }

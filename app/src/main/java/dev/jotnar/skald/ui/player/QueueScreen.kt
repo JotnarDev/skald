@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -69,6 +70,8 @@ fun QueueScreen(onClose: () -> Unit) {
         LaunchedEffect(player.queue) { if (dragging == null) items = player.queue }
         LaunchedEffect(Unit) { player.queue.indexOfFirst { it.current }.takeIf { it > 1 }?.let { list.scrollToItem(it - 1) } }
         val canDrag = !player.shuffle
+        var saveAs by remember { mutableStateOf(false) }
+        if (saveAs) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(items.map { it.id }) { saveAs = false }
 
         Scaffold(topBar = {
             TopAppBar(
@@ -80,6 +83,9 @@ fun QueueScreen(onClose: () -> Unit) {
                 },
                 navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close") } },
                 actions = {
+                    val ids = items.map { it.id }
+                    if (dev.jotnar.skald.ui.playlists.canAddToPlaylist(ids) && dev.jotnar.skald.ui.playlists.LocalMusic.current != null)
+                        IconButton(onClick = { saveAs = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Save queue as playlist") }
                     IconButton(onClick = player::toggleShuffle) {
                         Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (player.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                     }

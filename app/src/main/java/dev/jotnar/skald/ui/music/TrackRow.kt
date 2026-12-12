@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.MoreVert
@@ -82,6 +83,8 @@ fun TrackMenu(track: Track, onAlbum: ((String) -> Unit)?, onArtist: ((String) ->
     val player = LocalPlayer.current
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
+    var addTo by remember { mutableStateOf(false) }
+    if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(track.id)) { addTo = false }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More options for ${track.title}") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -91,6 +94,10 @@ fun TrackMenu(track: Track, onAlbum: ((String) -> Unit)?, onArtist: ((String) ->
             DropdownMenuItem(text = { Text("Add to queue") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) }, onClick = {
                 open = false; player.addToQueue(listOf(track)); Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
             })
+            if (dev.jotnar.skald.ui.playlists.canAddToPlaylist(listOf(track.id)) && dev.jotnar.skald.ui.playlists.LocalMusic.current != null)
+                DropdownMenuItem(text = { Text("Add to playlist…") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) }, onClick = {
+                    open = false; addTo = true
+                })
             if (onAlbum != null && track.albumId != null) DropdownMenuItem(text = { Text("Go to album") }, leadingIcon = { Icon(Icons.Rounded.Album, null) }, onClick = {
                 open = false; onAlbum(track.albumId)
             })

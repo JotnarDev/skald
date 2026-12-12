@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
             SkaldTheme(wallpaper = wallpaper, coverColors = coverColors) {
                 val onboarded by graph.settings.onboarded.collectAsStateWithLifecycle(initialValue = null)
                 LaunchedEffect(onboarded) { if (onboarded != null) ready = true }
-                CompositionLocalProvider(LocalPlayer provides player, LocalDownloads provides graph.downloads) {
+                CompositionLocalProvider(LocalPlayer provides player, LocalDownloads provides graph.downloads, dev.jotnar.skald.ui.playlists.LocalMusic provides graph.music) {
                     onboarded?.let { SkaldRoot(graph, onboarded = it) }
                 }
             }

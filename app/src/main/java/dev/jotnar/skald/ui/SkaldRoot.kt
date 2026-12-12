@@ -79,6 +79,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object QueueKey : NavKey
 @Serializable data object SearchKey : NavKey
 @Serializable data object DownloadsKey : NavKey
+@Serializable data class PlaylistKey(val id: String) : NavKey
 
 /** Navegación de nivel superior (Navigation 3). */
 @Composable
@@ -163,6 +164,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
                             localEnabled = sources.local,
                             onAlbum = { open(AlbumKey(it)) },
                             onArtist = { open(ArtistKey(it)) },
+                            onPlaylist = { open(PlaylistKey(it)) },
                             contentPadding = padding,
                         )
                     },
@@ -188,6 +190,10 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
             entry<AlbumKey> { key ->
                 val vm = viewModel(key = key.id) { AlbumViewModel(graph.music, key.id) }
                 AlbumScreen(vm, onBack = back, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
+            }
+            entry<PlaylistKey> { key ->
+                val vm = viewModel(key = "pl" + key.id) { dev.jotnar.skald.ui.playlists.PlaylistViewModel(graph.music, key.id) }
+                dev.jotnar.skald.ui.playlists.PlaylistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }
             entry<ArtistKey> { key ->
                 val vm = viewModel(key = key.id) { ArtistViewModel(graph.music, key.id) }

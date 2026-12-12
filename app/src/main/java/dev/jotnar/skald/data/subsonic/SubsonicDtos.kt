@@ -51,3 +51,16 @@ import kotlinx.serialization.Serializable
 @Serializable data class SLyricsList(val structuredLyrics: List<SStructuredLyrics> = emptyList())
 @Serializable data class SStructuredLyrics(val synced: Boolean = false, val line: List<SLine> = emptyList(), val lang: String? = null)
 @Serializable data class SLine(val start: Long? = null, val value: String = "")
+@Serializable data class SPlaylists(val playlist: List<SPlaylist> = emptyList())
+@Serializable data class SPlaylist(
+    val id: String,
+    val name: String = "",
+    val comment: String? = null,
+    val owner: String? = null,
+    val public: Boolean = false,
+    val songCount: Int = 0,
+    val duration: Int = 0,
+    val coverArt: String? = null,
+    val changed: String? = null,
+    val entry: List<SSong> = emptyList(),
+)
