@@ -1,5 +1,8 @@
 package dev.jotnar.skald.data.music
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.MutableSharedFlow
 import dev.jotnar.skald.data.cache.DiskCache
 import dev.jotnar.skald.data.sources.AccountStore
 import kotlinx.serialization.builtins.ListSerializer
@@ -33,7 +36,20 @@ class MusicRepository(
     val local: LocalMusicSource,
     scope: CoroutineScope,
     private val disk: DiskCache,
+    localOptions: kotlinx.coroutines.flow.Flow<dev.jotnar.skald.data.settings.LocalOptions> = kotlinx.coroutines.flow.emptyFlow(),
 ) {
+    /** Cambian la carpeta o los filtros del teléfono: la lista en memoria deja de valer. */
+    val localChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    init {
+        scope.launch {
+            localOptions.drop(1).collect {
+                mutex.withLock { cache = cache - Origin.Local }
+                localChanged.tryEmit(Unit)
+            }
+        }
+    }
+
     /** Fuente del servidor conectado (null si no hay cuenta). */
     val server: StateFlow<SubsonicMusicSource?> = accountsRef.musicServer.map { a ->
         a ?: return@map null
@@ -184,7 +200,8 @@ class MusicRepository(
     }
 
     suspend fun lyrics(trackId: String): Lyrics? =
-        if (originOf(trackId) == Origin.Server) runCatching { server()?.lyrics(rawId(trackId)) }.getOrNull() else null
+        if (originOf(trackId) == Origin.Server) runCatching { server()?.lyrics(rawId(trackId)) }.getOrNull()
+        else runCatching { rawId(trackId).toLongOrNull()?.let { local.lyrics(it) } }.getOrNull()
 
     suspend fun scrobble(trackId: String, submission: Boolean) {
         if (originOf(trackId) == Origin.Server) runCatching { server()?.scrobble(rawId(trackId), submission) }

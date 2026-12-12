@@ -79,6 +79,8 @@ fun MusicScreen(
     vm: LibraryViewModel,
     serverConnected: Boolean,
     localEnabled: Boolean,
+    /** "Show in one library": si es false, servidor y teléfono se ven por separado (sin "All sources"). */
+    mixed: Boolean = true,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
     onPlaylist: (String) -> Unit,
@@ -89,6 +91,9 @@ fun MusicScreen(
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     val includeLocal = localEnabled && granted
     LaunchedEffect(includeLocal, serverConnected) { vm.start(includeLocal, serverConnected) }
+    LaunchedEffect(mixed, serverConnected, localEnabled) {
+        if (!mixed && serverConnected && localEnabled && vm.filter == SourceFilter.All) vm.changeFilter(SourceFilter.Server)
+    }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val player = LocalPlayer.current
     val scope = rememberCoroutineScope()
@@ -96,7 +101,8 @@ fun MusicScreen(
     Column(Modifier.fillMaxSize()) {
         if (serverConnected && localEnabled) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(SourceFilter.All to "All sources", SourceFilter.Server to "Server", SourceFilter.Local to "This phone").forEach { (f, label) ->
+                listOf(SourceFilter.All to "All sources", SourceFilter.Server to "Server", SourceFilter.Local to "This phone")
+                    .filter { mixed || it.first != SourceFilter.All }.forEach { (f, label) ->
                     FilterChip(selected = vm.filter == f, onClick = { vm.changeFilter(f) }, label = { Text(label) })
                 }
             }

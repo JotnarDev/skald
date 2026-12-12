@@ -32,7 +32,11 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
     var playlists by mutableStateOf<Loadable<List<Playlist>>>(Loadable.Loading); private set
     private var started = false
 
-    init { viewModelScope.launch { repo.playlistsChanged.collect { loadPlaylists() } } }
+    init {
+        viewModelScope.launch { repo.playlistsChanged.collect { loadPlaylists() } }
+        // Otra carpeta o filtros del teléfono: se recarga la lista.
+        viewModelScope.launch { repo.localChanged.collect { if (started && includeLocal) load(refresh = false) } }
+    }
 
     private suspend fun loadPlaylists() {
         playlists = runCatching { Loadable.Ready(repo.playlists()) }.getOrElse { Loadable.Failed(it.friendly()) }

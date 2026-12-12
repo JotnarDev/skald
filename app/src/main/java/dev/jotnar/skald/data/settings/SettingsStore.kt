@@ -7,10 +7,26 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
+
+/**
+ * Música del teléfono. [folder]: ruta relativa que se lee ("Music/"; vacío = todo el almacenamiento).
+ * [tree]: permiso del selector de carpetas (hace falta para leer los .lrc/.txt, que no son audio).
+ */
+data class LocalOptions(
+    val folder: String = "Music/",
+    val tree: String? = null,
+    val lyrics: Boolean = true,
+    val mixed: Boolean = true,
+    val skipShort: Boolean = true,
+)
+
+/** Qué bibliotecas de Audiobookshelf mostrar. */
+data class AbsShow(val books: Boolean = true, val podcasts: Boolean = true)
 
 /** Qué fuentes eligió el usuario en la bienvenida (se pueden cambiar en Ajustes). */
 data class Sources(val server: Boolean = true, val local: Boolean = false, val audiobookshelf: Boolean = true) {
@@ -28,6 +44,31 @@ class SettingsStore(private val context: Context) {
         val wallpaperColors = booleanPreferencesKey("wallpaper_colors")
         val coverColors = booleanPreferencesKey("cover_colors")
         val wifiOnly = booleanPreferencesKey("download_wifi_only")
+        val localFolder = stringPreferencesKey("local_folder")
+        val localTree = stringPreferencesKey("local_tree")
+        val localLyrics = booleanPreferencesKey("local_lyrics")
+        val localMixed = booleanPreferencesKey("local_mixed")
+        val localSkipShort = booleanPreferencesKey("local_skip_short")
+        val absBooks = booleanPreferencesKey("abs_books")
+        val absPodcasts = booleanPreferencesKey("abs_podcasts")
+    }
+
+    val localOptions: Flow<LocalOptions> = context.settingsStore.data.map {
+        LocalOptions(it[K.localFolder] ?: "Music/", it[K.localTree], it[K.localLyrics] ?: true, it[K.localMixed] ?: true, it[K.localSkipShort] ?: true)
+    }.distinctUntilChanged()
+
+    suspend fun setLocalOptions(o: LocalOptions) {
+        context.settingsStore.edit {
+            it[K.localFolder] = o.folder
+            if (o.tree != null) it[K.localTree] = o.tree else it.remove(K.localTree)
+            it[K.localLyrics] = o.lyrics; it[K.localMixed] = o.mixed; it[K.localSkipShort] = o.skipShort
+        }
+    }
+
+    val absShow: Flow<AbsShow> = context.settingsStore.data.map { AbsShow(it[K.absBooks] ?: true, it[K.absPodcasts] ?: true) }.distinctUntilChanged()
+
+    suspend fun setAbsShow(show: AbsShow) {
+        context.settingsStore.edit { it[K.absBooks] = show.books; it[K.absPodcasts] = show.podcasts }
     }
 
     val onboarded: Flow<Boolean> = context.settingsStore.data.map { it[K.onboarded] ?: false }

@@ -60,6 +60,9 @@ fun MainShell(
     onOpenSettings: () -> Unit,
     onSearch: () -> Unit,
     offline: Boolean,
+    /** Bibliotecas de Audiobookshelf elegidas ("Libraries to show"): sin ellas, la pestaña se oculta. */
+    showBooks: Boolean = true,
+    showPodcasts: Boolean = true,
     miniPlayer: @Composable () -> Unit,
     home: @Composable (PaddingValues, selectTab: (Int) -> Unit) -> Unit,
     music: @Composable (PaddingValues) -> Unit,
@@ -67,12 +70,15 @@ fun MainShell(
     podcasts: @Composable (PaddingValues) -> Unit,
 ) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
+    val visible = tabs.indices.filter { (it != 2 || showBooks) && (it != 3 || showPodcasts) }
+    if (selected !in visible) selected = 0
     Scaffold(
         bottomBar = {
           Column {
             miniPlayer()
             NavigationBar {
-                tabs.forEachIndexed { i, t ->
+                visible.forEach { i ->
+                    val t = tabs[i]
                     NavigationBarItem(
                         selected = selected == i,
                         onClick = { selected = i },
@@ -112,7 +118,7 @@ fun MainShell(
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 }
                 val inner = PaddingValues(bottom = padding.calculateBottomPadding())
-                if (i == 0) home(inner) { selected = it }
+                if (i == 0) home(inner) { if (it in visible) selected = it }
                 else if (i == 1) music(inner)
                 else if (i == 2) books(inner)
                 else if (i == 3) podcasts(inner)

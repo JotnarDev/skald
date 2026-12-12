@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui
 
+import dev.jotnar.skald.ui.setup.LocalSetupScreen
+import dev.jotnar.skald.data.settings.LocalOptions
+import dev.jotnar.skald.data.settings.AbsShow
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -70,7 +73,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object MainKey : NavKey
 @Serializable data object SettingsKey : NavKey
 /** [setup] = parte de la configuración inicial: muestra "Skip for now" y sigue al siguiente paso. */
-@Serializable data class ConnectKey(val kind: ServerKind, val setup: Boolean) : NavKey
+/** [step]/[total]: paso de la configuración inicial ("Step 1 of 2"); 0 fuera de ella. */
+@Serializable data class ConnectKey(val kind: ServerKind, val setup: Boolean, val step: Int = 0, val total: Int = 0) : NavKey
+@Serializable data object LocalSetupKey : NavKey
 @Serializable data class AlbumKey(val id: String) : NavKey
 @Serializable data class ArtistKey(val id: String) : NavKey
 @Serializable data object NowPlayingKey : NavKey
@@ -91,16 +96,21 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     val sources by graph.settings.sources.collectAsStateWithLifecycle(initialValue = Sources())
     val server by graph.music.server.collectAsStateWithLifecycle()
     val absLibrary by graph.books.library.collectAsStateWithLifecycle()
+    val localOptions by graph.settings.localOptions.collectAsStateWithLifecycle(initialValue = LocalOptions())
+    val absShow by graph.settings.absShow.collectAsStateWithLifecycle(initialValue = AbsShow())
     val player = LocalPlayer.current
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
-    fun nextSetupStep(after: ServerKind?, chosen: Sources) {
-        val next = when {
-            after == null && chosen.server -> ConnectKey(ServerKind.Music, setup = true)
-            after != ServerKind.Audiobookshelf && chosen.audiobookshelf -> ConnectKey(ServerKind.Audiobookshelf, setup = true)
-            else -> MainKey
-        }
-        if (next == MainKey) backStack.resetTo(MainKey) else backStack.add(next)
+    // Configuración inicial: servidor de música → Audiobookshelf → música del teléfono → inicio.
+    fun setupSteps(chosen: Sources): List<NavKey> {
+        val connects = listOfNotNull(ServerKind.Music.takeIf { chosen.server }, ServerKind.Audiobookshelf.takeIf { chosen.audiobookshelf })
+        return connects.mapIndexed { i, k -> ConnectKey(k, setup = true, step = i + 1, total = connects.size) } +
+            listOfNotNull(LocalSetupKey.takeIf { chosen.local })
+    }
+    fun nextSetupStep(current: NavKey?, chosen: Sources) {
+        val steps = setupSteps(chosen)
+        val next = if (current == null) steps.firstOrNull() else steps.getOrNull(steps.indexOf(current) + 1)
+        if (next == null) backStack.resetTo(MainKey) else backStack.add(next)
     }
 
     fun open(key: NavKey) {
@@ -128,7 +138,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<WelcomeKey> {
                 WelcomeScreen(onDone = { chosen ->
                     scope.launch { graph.settings.completeOnboarding(chosen) }
-                    nextSetupStep(after = null, chosen)
+                    nextSetupStep(current = null, chosen)
                 })
             }
             entry<MainKey> {
@@ -140,6 +150,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     onOpenSettings = { backStack.add(SettingsKey) },
                     onSearch = { backStack.add(SearchKey) },
                     offline = offline.isNotEmpty(),
+                    showBooks = absShow.books,
+                    showPodcasts = absShow.podcasts,
                     miniPlayer = mini,
                     home = { padding, selectTab ->
                         HomeScreen(
@@ -160,6 +172,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                             vm = library,
                             serverConnected = server != null && sources.server,
                             localEnabled = sources.local,
+                            mixed = localOptions.mixed,
                             onAlbum = { open(AlbumKey(it)) },
                             onArtist = { open(ArtistKey(it)) },
                             onPlaylist = { open(PlaylistKey(it)) },
@@ -255,10 +268,25 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<ConnectKey> { key ->
                 val vm = viewModel(key = key.kind.name) { ConnectViewModel(key.kind, graph.accountService, graph.accounts) }
                 val finish: () -> Unit = {
-                    if (key.setup) nextSetupStep(after = key.kind, sources)
+                    if (key.setup) nextSetupStep(current = key, sources)
                     else { backStack.removeAt(backStack.lastIndex) }
                 }
-                ConnectScreen(vm = vm, onBack = back, onSkip = if (key.setup) finish else null, onDone = finish)
+                val absShow by graph.settings.absShow.collectAsStateWithLifecycle(initialValue = AbsShow())
+                ConnectScreen(
+                    vm = vm, onBack = back, step = key.step, total = key.total,
+                    absShow = absShow.takeIf { key.kind == ServerKind.Audiobookshelf },
+                    onAbsShow = { scope.launch { graph.settings.setAbsShow(it) } },
+                    onDone = finish,
+                )
+            }
+            entry<LocalSetupKey> {
+                val options by graph.settings.localOptions.collectAsStateWithLifecycle(initialValue = LocalOptions())
+                LocalSetupScreen(
+                    options = options,
+                    onChange = { scope.launch { graph.settings.setLocalOptions(it) } },
+                    onBack = back,
+                    onFinish = { nextSetupStep(current = LocalSetupKey, sources) },
+                )
             }
         },
     )

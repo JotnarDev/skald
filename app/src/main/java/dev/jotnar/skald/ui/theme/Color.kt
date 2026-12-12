@@ -48,13 +48,17 @@ data class SkaldExtraColors(
     val podcast: Color, val onPodcast: Color,
     val podcastContainer: Color, val onPodcastContainer: Color,
     val success: Color,
+    /** Música del teléfono (configuración inicial). */
+    val phoneContainer: Color, val onPhoneContainer: Color,
 )
 
 val SkaldExtraDark = SkaldExtraColors(
     Color(0xFF82D5C8), Color(0xFF00382F), Color(0xFF005048), Color(0xFFA0F2E4), Color(0xFF9ED8A6),
+    Color(0xFF3A3F55), Color(0xFFC2C5DD),
 )
 val SkaldExtraLight = SkaldExtraColors(
     Color(0xFF006A60), Color(0xFFFFFFFF), Color(0xFF9EF2E4), Color(0xFF00201C), Color(0xFF2E6A3A),
+    Color(0xFFDDE1F9), Color(0xFF2B3042),
 )
 
 val LocalSkaldColors = staticCompositionLocalOf { SkaldExtraDark }
