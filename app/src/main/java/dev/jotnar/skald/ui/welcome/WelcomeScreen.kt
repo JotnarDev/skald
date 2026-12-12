@@ -1,8 +1,6 @@
 package dev.jotnar.skald.ui.welcome
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -38,10 +36,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,7 +51,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.jotnar.skald.data.settings.Sources
 import dev.jotnar.skald.ui.components.SkaldLogo
-import kotlinx.coroutines.delay
+import dev.jotnar.skald.ui.components.entrance
+import dev.jotnar.skald.ui.components.rise
 
 /**
  * Primer inicio. Paso 1: el logo entra con un resorte lento y la página se separa del play; después
@@ -80,20 +77,6 @@ fun WelcomeScreen(onDone: (Sources) -> Unit) {
             if (s == 0) Intro(onStart = { step = 1 }) else SourcePicker(onBack = { step = 0 }, onDone = onDone)
         }
     }
-}
-
-/** Valor 0→1 que arranca tras [delayMs] con el resorte [spec]. */
-@Composable
-private fun entrance(delayMs: Long, spec: FiniteAnimationSpec<Float>): Animatable<Float, *> {
-    val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { delay(delayMs); a.animateTo(1f, spec) }
-    return a
-}
-
-/** Aparece subiendo 16 dp y con fundido, siguiendo [p] (0→1, puede pasarse de 1 por el rebote). */
-private fun Modifier.rise(p: Float, px: Float) = graphicsLayer {
-    alpha = p.coerceIn(0f, 1f)
-    translationY = (1f - p) * px
 }
 
 @Composable

@@ -8,8 +8,8 @@ Skald is an Android player built with Kotlin, Jetpack Compose and Material 3 Exp
 music from any Subsonic-compatible server (Navidrome, Gonic, Airsonic…) or from your phone, and
 audiobooks and podcasts from Audiobookshelf, with your progress synced back to the server.
 
-> 🚧 Early development. Milestone 1 (skeleton: theme, animated welcome, encrypted credential
-> store) is done. See the [roadmap](#roadmap).
+> 🚧 Early development. Milestones 1–2 (skeleton, animated welcome, sign-in to Subsonic servers and
+> Audiobookshelf with encrypted credentials) are done. See the [roadmap](#roadmap).
 
 ## Planned features
 
@@ -24,8 +24,8 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 | Milestone | Scope | Status |
 |---|---|---|
 | M1 | Project skeleton, theme, animated welcome, credential store | ✅ |
-| M2 | Sign in to music server and Audiobookshelf | ⏳ |
-| M3 | Music: browse and play (server + local) | |
+| M2 | Sign in to music server and Audiobookshelf | ✅ |
+| M3 | Music: browse and play (server + local) | ⏳ |
 | M4 | Audiobooks and podcasts: sessions, chapters, progress sync | |
 | M5 | Home "Continue listening", dynamic colour, polish | |
 

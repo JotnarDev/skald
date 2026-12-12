@@ -37,6 +37,14 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    suspend fun setSources(sources: Sources) {
+        context.settingsStore.edit {
+            it[K.server] = sources.server
+            it[K.local] = sources.local
+            it[K.abs] = sources.audiobookshelf
+        }
+    }
+
     /** Solo para pruebas: vuelve a mostrar la bienvenida. */
     suspend fun resetOnboarding() {
         context.settingsStore.edit { it[K.onboarded] = false }
