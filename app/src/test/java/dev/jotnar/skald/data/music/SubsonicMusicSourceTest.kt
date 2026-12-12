@@ -69,4 +69,23 @@ class SubsonicMusicSourceTest {
         assertFalse(d.albums.isEmpty())
         assertTrue(d.topTracks.isEmpty())
     }
+
+    @Test fun searchMapsAllKinds() = runTest {
+        respond(""""searchResult3":{"artist":[{"id":"r1","name":"Aurora Lane","albumCount":2}],
+            "album":[{"id":"a1","name":"Glasshouse","artist":"Aurora Lane","songCount":3,"duration":600}],
+            "song":[{"id":"s1","title":"Lanterns","artist":"Aurora Lane","album":"Glasshouse","albumId":"a1","duration":180}]}""")
+        val r = source.search("aurora")
+        assertEquals(listOf("srv:r1"), r.artists.map { it.id })
+        assertEquals(listOf("srv:a1"), r.albums.map { it.id })
+        assertEquals("srv:a1", r.tracks.single().albumId)
+        val req = server.takeRequest()
+        val body = req.body?.utf8().orEmpty() + req.url.query.orEmpty()
+        assertTrue(body.contains("query=aurora"))
+    }
+
+    @Test fun matchingIgnoresCaseAndAccents() {
+        assertTrue("Canción del Mar".matches("cancion"))
+        assertTrue("Björk".matches("BJORK"))
+        assertFalse("Paper Moons".matches("tide"))
+    }
 }

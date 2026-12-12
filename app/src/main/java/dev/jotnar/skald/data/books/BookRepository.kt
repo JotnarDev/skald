@@ -8,6 +8,7 @@ import dev.jotnar.skald.data.abs.AbsClient
 import dev.jotnar.skald.data.abs.AbsLibrary
 import dev.jotnar.skald.data.abs.AItem
 import dev.jotnar.skald.data.cache.DiskCache
+import dev.jotnar.skald.data.music.matches
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.nullable
@@ -128,6 +129,24 @@ class BookRepository(
             .map { l.toInProgress(it, p) }
             .filter { it.episode != null }
             .sortedByDescending { it.episode!!.publishedAt ?: 0 }
+    }
+
+    /** Busca libros y podcasts en el servidor; sin conexión, en la copia guardada (título y autor). */
+    suspend fun search(q: String): Pair<List<Book>, List<Podcast>> = coroutineScope {
+        val l = lib() ?: return@coroutineScope emptyList<Book>() to emptyList()
+        val progress = async { progressCache.ifEmpty { runCatching { freshProgress(l) }.getOrDefault(emptyMap()) } }
+        try {
+            val items = l.libraries().map { lib -> async { l.search(lib.id, q) } }.flatMap { it.await() }
+            val p = progress.await()
+            items.filter { it.mediaType != "podcast" }.map { l.toBook(it, p) } to items.filter { it.mediaType == "podcast" }.map { l.toPodcast(it) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+            val books = cache.get(ck(l, "books"), ListSerializer(AItem.serializer()))
+            val pods = cache.get(ck(l, "podcasts"), ListSerializer(AItem.serializer()))
+            if (books == null && pods == null) throw e
+            val p = progress.await()
+            books.orEmpty().map { l.toBook(it, p) }.filter { it.title.matches(q) || it.author.matches(q) || it.series?.matches(q) == true } to
+                pods.orEmpty().map { l.toPodcast(it) }.filter { it.title.matches(q) || it.author.matches(q) }
+        }
     }
 
     suspend fun book(id: String): BookDetail? {

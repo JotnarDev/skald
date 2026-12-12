@@ -51,6 +51,9 @@ import dev.jotnar.skald.ui.books.PodcastsViewModel
 import dev.jotnar.skald.ui.player.ChaptersScreen
 import dev.jotnar.skald.ui.player.LocalPlayer
 import dev.jotnar.skald.ui.player.LyricsScreen
+import dev.jotnar.skald.ui.player.QueueScreen
+import dev.jotnar.skald.ui.search.SearchScreen
+import dev.jotnar.skald.ui.search.SearchViewModel
 import dev.jotnar.skald.ui.player.SpokenPlayer
 import androidx.compose.runtime.produceState
 import dev.jotnar.skald.ui.player.MiniPlayer
@@ -71,6 +74,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class BookKey(val id: String) : NavKey
 @Serializable data class PodcastKey(val id: String) : NavKey
 @Serializable data object ChaptersKey : NavKey
+@Serializable data object QueueKey : NavKey
+@Serializable data object SearchKey : NavKey
 
 /** Navegación de nivel superior (Navigation 3). */
 @Composable
@@ -95,7 +100,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
 
     fun open(key: NavKey) {
         // Desde el reproductor, ir a un álbum/artista cierra antes el reproductor.
-        while (backStack.lastOrNull().let { it is NowPlayingKey || it is LyricsKey || it is ChaptersKey }) backStack.removeAt(backStack.lastIndex)
+        while (backStack.lastOrNull().let { it is NowPlayingKey || it is LyricsKey || it is ChaptersKey || it is QueueKey }) backStack.removeAt(backStack.lastIndex)
         backStack.add(key)
     }
     val mini: @Composable () -> Unit = { MiniPlayer(onOpen = { backStack.add(NowPlayingKey) }) }
@@ -131,6 +136,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
                 val homeVm = viewModel(key = "home") { HomeViewModel(graph.music, graph.books, graph.history, graph.settings) }
                 MainShell(
                     onOpenSettings = { backStack.add(SettingsKey) },
+                    onSearch = { backStack.add(SearchKey) },
                     offline = offline.isNotEmpty(),
                     miniPlayer = mini,
                     home = { padding, selectTab ->
@@ -192,10 +198,24 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean) {
                 ) else NowPlayingScreen(
                     onClose = back,
                     onLyrics = { backStack.add(LyricsKey) },
+                    onQueue = { backStack.add(QueueKey) },
                     onArtist = { open(ArtistKey(it)) },
                     onAlbum = { open(AlbumKey(it)) },
                 )
             }
+            entry<SearchKey> {
+                val vm = viewModel(key = "search") {
+                    SearchViewModel(graph.music, graph.books, graph.settings,
+                        server = server != null && sources.server, local = sources.local, abs = absLibrary != null && sources.audiobookshelf)
+                }
+                SearchScreen(
+                    vm, onBack = back,
+                    onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) },
+                    onBook = { open(BookKey(it)) }, onPodcast = { open(PodcastKey(it)) },
+                    bottomBar = mini,
+                )
+            }
+            entry<QueueKey>(metadata = slideUp) { QueueScreen(onClose = back) }
             entry<LyricsKey>(metadata = slideUp) { LyricsScreen(graph.music, onClose = back) }
             entry<SettingsKey> {
                 SettingsScreen(

@@ -59,3 +59,12 @@ const val LOCAL = "local:"
 
 /** Qué fuentes mostrar en la biblioteca (chips "All sources / Server / This phone"). */
 enum class SourceFilter { All, Server, Local }
+
+/** Resultado de búsqueda de música (servidor + teléfono). */
+data class MusicResults(val artists: List<Artist> = emptyList(), val albums: List<Album> = emptyList(), val tracks: List<Track> = emptyList())
+
+/** ¿Contiene [q] sin distinguir mayúsculas ni acentos? */
+fun String.matches(q: String): Boolean {
+    fun n(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+    return n(this).contains(n(q))
+}

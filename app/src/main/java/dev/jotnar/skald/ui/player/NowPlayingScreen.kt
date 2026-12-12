@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -65,7 +66,7 @@ import dev.jotnar.skald.ui.theme.CoverTheme
  * de forma y acceso a la letra.
  */
 @Composable
-fun NowPlayingScreen(onClose: () -> Unit, onLyrics: () -> Unit, onArtist: (String) -> Unit, onAlbum: (String) -> Unit) {
+fun NowPlayingScreen(onClose: () -> Unit, onLyrics: () -> Unit, onQueue: () -> Unit, onArtist: (String) -> Unit, onAlbum: (String) -> Unit) {
     val player = LocalPlayer.current
     val now = player.current
     CoverTheme(now?.cover) {
@@ -103,12 +104,18 @@ fun NowPlayingScreen(onClose: () -> Unit, onLyrics: () -> Unit, onArtist: (Strin
                 }
                 SeekBar(Modifier.padding(top = 20.dp))
                 Controls(Modifier.padding(vertical = 16.dp))
-                Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.Center) {
+                Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     // Solo el servidor da letras por ahora (las .lrc del teléfono llegarán más adelante).
                     if (now.id.startsWith(dev.jotnar.skald.data.music.SRV)) TextButton(onClick = onLyrics) {
                         Icon(Icons.Rounded.Lyrics, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
                         Text("Lyrics")
+                    }
+                    SleepTimerButton(chapterEnd = null, spoken = false)
+                    TextButton(onClick = onQueue) {
+                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text("Queue")
                     }
                 }
                 player.error?.let { Text("Playback error: $it", color = c.error, style = MaterialTheme.typography.bodySmall) }

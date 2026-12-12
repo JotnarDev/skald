@@ -8,6 +8,24 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import android.widget.Toast
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import dev.jotnar.skald.ui.player.LocalPlayer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +47,10 @@ import dev.jotnar.skald.ui.components.Cover
 
 /** Fila de canción. [leading] = número de pista o portada. La que suena se resalta con barras animadas. */
 @Composable
-fun TrackRow(track: Track, playing: Boolean, isPlayingNow: Boolean, showCover: Boolean, onClick: () -> Unit, number: Int? = track.trackNo) {
+fun TrackRow(
+    track: Track, playing: Boolean, isPlayingNow: Boolean, showCover: Boolean, onClick: () -> Unit, number: Int? = track.trackNo,
+    onAlbum: ((String) -> Unit)? = null, onArtist: ((String) -> Unit)? = null,
+) {
     val accent = MaterialTheme.colorScheme.primary
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
@@ -44,9 +65,39 @@ fun TrackRow(track: Track, playing: Boolean, isPlayingNow: Boolean, showCover: B
             }
         },
         supportingContent = { Text(if (showCover) "${track.artist} · ${track.album}" else track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = { Text(formatDuration(track.durationMs), style = MaterialTheme.typography.bodySmall) },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(formatDuration(track.durationMs), style = MaterialTheme.typography.bodySmall)
+                TrackMenu(track, onAlbum, onArtist)
+            }
+        },
     ) {
         Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (playing) accent else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** ⋮ de una canción: reproducir después, añadir a la cola, ir al álbum o al artista. */
+@Composable
+fun TrackMenu(track: Track, onAlbum: ((String) -> Unit)?, onArtist: ((String) -> Unit)?) {
+    val player = LocalPlayer.current
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More options for ${track.title}") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Play next") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) }, onClick = {
+                open = false; player.playNext(listOf(track)); Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
+            })
+            DropdownMenuItem(text = { Text("Add to queue") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) }, onClick = {
+                open = false; player.addToQueue(listOf(track)); Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+            })
+            if (onAlbum != null && track.albumId != null) DropdownMenuItem(text = { Text("Go to album") }, leadingIcon = { Icon(Icons.Rounded.Album, null) }, onClick = {
+                open = false; onAlbum(track.albumId)
+            })
+            if (onArtist != null && track.artistId != null) DropdownMenuItem(text = { Text("Go to artist") }, leadingIcon = { Icon(Icons.Rounded.Person, null) }, onClick = {
+                open = false; onArtist(track.artistId)
+            })
+        }
     }
 }
 

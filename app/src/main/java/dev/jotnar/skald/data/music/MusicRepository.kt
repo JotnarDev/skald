@@ -106,6 +106,33 @@ class MusicRepository(
         disk.fetch(SOURCE, key(s, "newest"), ListSerializer(Album.serializer())) { s.albumList("newest", size) }
     }.orEmpty()
 
+    /**
+     * Busca en el servidor (search3) y en el teléfono. Si el servidor no responde, busca en la
+     * copia guardada (álbumes y artistas; las canciones solo llegan del servidor).
+     */
+    suspend fun search(q: String, includeServer: Boolean, includeLocal: Boolean): MusicResults = coroutineScope {
+        val srv = async {
+            val s = if (includeServer) server() else null
+            if (s == null) MusicResults() else try {
+                s.search(q)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                val albums = disk.get(key(s, "albums"), ListSerializer(Album.serializer())).orEmpty()
+                val artists = disk.get(key(s, "artists"), ListSerializer(Artist.serializer())).orEmpty()
+                if (albums.isEmpty() && artists.isEmpty()) throw e
+                MusicResults(artists.filter { it.name.matches(q) }.take(8), albums.filter { it.title.matches(q) || it.artist.matches(q) }.take(20))
+            }
+        }
+        val loc = async {
+            if (!includeLocal) MusicResults() else runCatching {
+                val (albums, artists) = cached(Origin.Local, false)
+                val tracks = local.tracks().filter { it.title.matches(q) || it.artist.matches(q) }.take(30)
+                MusicResults(artists.filter { it.name.matches(q) }.take(8), albums.filter { it.title.matches(q) || it.artist.matches(q) }.take(20), tracks)
+            }.getOrDefault(MusicResults())
+        }
+        val a = srv.await(); val b = loc.await()
+        MusicResults(a.artists + b.artists, a.albums + b.albums, a.tracks + b.tracks)
+    }
+
     /** Para "Shuffle all": aleatorias del servidor y/o del teléfono. */
     suspend fun shuffleAll(filter: SourceFilter, includeLocal: Boolean): List<Track> = coroutineScope {
         val s = if (filter != SourceFilter.Local) async { runCatching { server()?.randomTracks(150) }.getOrNull().orEmpty() } else null

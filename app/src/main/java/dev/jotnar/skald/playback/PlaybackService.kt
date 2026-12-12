@@ -2,6 +2,10 @@ package dev.jotnar.skald.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Bundle
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -41,6 +45,7 @@ class PlaybackService : MediaSessionService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var scrobbleJob: Job? = null
     private var absTracker: AbsSessionTracker? = null
+    private var sleep: SleepTimer? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -68,6 +73,26 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(open)
             .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(dataSource).build()))
             .setCallback(object : MediaSession.Callback {
+                override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+                    // Solo la propia app (y el sistema) recibe las órdenes del temporizador.
+                    val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                    if (session.isMediaNotificationController(controller) || controller.packageName == packageName) {
+                        commands.add(Sleep.setCommand).add(Sleep.cancelCommand)
+                    }
+                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller).setAvailableSessionCommands(commands.build()).build()
+                }
+
+                override fun onCustomCommand(
+                    session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle,
+                ): ListenableFuture<SessionResult> {
+                    when (customCommand.customAction) {
+                        Sleep.SET -> sleep?.set(args)
+                        Sleep.CANCEL -> sleep?.cancel()
+                        else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+                    }
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
+
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,
@@ -80,6 +105,8 @@ class PlaybackService : MediaSessionService() {
                 )
             })
             .build()
+
+        sleep = SleepTimer(player, scope) { extras -> session?.setSessionExtras(extras) }
 
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_player) }
@@ -153,6 +180,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        sleep?.release()
         session?.player?.let { rememberQueue(it, (application as SkaldApplication).graph) }
         absTracker?.release()
         scope.cancel()

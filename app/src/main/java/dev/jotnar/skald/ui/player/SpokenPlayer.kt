@@ -142,8 +142,11 @@ fun SpokenPlayer(chapters: List<Chapter>, onClose: () -> Unit, onChapters: () ->
                         Icon(Icons.Rounded.SkipNext, contentDescription = "Next chapter")
                     }
                 }
-                TextButton(onClick = { showSpeed = true }) {
-                    Icon(Icons.Rounded.Speed, contentDescription = null); Spacer(Modifier.size(8.dp)); Text("Speed ${speedLabel(player.speed)}")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    TextButton(onClick = { showSpeed = true }) {
+                        Icon(Icons.Rounded.Speed, contentDescription = null); Spacer(Modifier.size(8.dp)); Text("Speed ${speedLabel(player.speed)}")
+                    }
+                    SleepTimerButton(chapterEnd = chapter?.endSec, spoken = true)
                 }
                 player.error?.let { Text("Playback error: $it", color = c.error, style = MaterialTheme.typography.bodySmall) }
                 Spacer(Modifier.height(8.dp))

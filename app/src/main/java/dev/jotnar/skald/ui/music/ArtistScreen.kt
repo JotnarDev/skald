@@ -111,7 +111,7 @@ private fun ArtistContent(vm: ArtistViewModel, d: ArtistDetail, padding: Padding
         if (d.topTracks.isNotEmpty()) {
             item { SectionTitle("Popular") }
             itemsIndexed(d.topTracks.take(5), key = { _, t -> "top" + t.id }) { i, t ->
-                TrackRow(t, player.current?.id == t.id, player.isPlaying, showCover = true, onClick = { player.play(d.topTracks, i) })
+                TrackRow(t, player.current?.id == t.id, player.isPlaying, showCover = true, onClick = { player.play(d.topTracks, i) }, onAlbum = onAlbum)
             }
         }
         if (d.albums.isNotEmpty()) {

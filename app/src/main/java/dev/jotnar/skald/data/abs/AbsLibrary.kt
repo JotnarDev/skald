@@ -16,6 +16,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -89,6 +91,13 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
             AProgressPatch(currentSec, durationSec, if (durationSec > 0) (currentSec / durationSec).coerceIn(0.0, 1.0) else 0.0))
         val path = if (episodeId != null) "api/me/progress/$itemId/$episodeId" else "api/me/progress/$itemId"
         send<Unit>(null, Request.Builder().url(url(path)).patch(body.toRequestBody(JSON)).build())
+    }
+
+    /** Búsqueda de una biblioteca: libros (título, autor, serie, narrador) o podcasts. */
+    suspend fun search(libraryId: String, q: String): List<AItem> {
+        val r = get(JsonObject.serializer(), "api/libraries/$libraryId/search", "q" to q, "limit" to "20") ?: return emptyList()
+        return listOf("book", "podcast").flatMap { k -> (r[k] as? JsonArray).orEmpty() }
+            .mapNotNull { e -> (e as? JsonObject)?.get("libraryItem")?.let { runCatching { json.decodeFromJsonElement(AItem.serializer(), it) }.getOrNull() } }
     }
 
     suspend fun inProgress(): List<AItem> = get(AInProgress.serializer(), "api/me/items-in-progress")?.libraryItems.orEmpty()

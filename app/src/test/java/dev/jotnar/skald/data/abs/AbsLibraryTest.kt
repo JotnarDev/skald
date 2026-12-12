@@ -105,6 +105,16 @@ class AbsLibraryTest {
         assertTrue(r.body!!.utf8().contains("\"progress\":0.5"))
     }
 
+    @Test fun searchReadsBooksAndPodcasts() = runTest {
+        respond("""{"book":[{"libraryItem":{"id":"b1","mediaType":"book","media":{"metadata":{"title":"Salt Road","authorName":"Ann"}}},"matchKey":"title","matchText":"Salt Road"}],
+            "podcast":[{"libraryItem":{"id":"p1","mediaType":"podcast","media":{"metadata":{"title":"Salty Talk"}}}}],"authors":[],"series":[]}""")
+        val items = lib.search("lb", "salt")
+        assertEquals(listOf("b1", "p1"), items.map { it.id })
+        val r = server.takeRequest()
+        assertEquals("/abs/api/libraries/lb/search", r.url.encodedPath)
+        assertEquals("salt", r.url.queryParameter("q"))
+    }
+
     @Test fun missingItemIsNull() = runTest {
         respond("Not found", 404)
         assertNull(lib.item("nope"))

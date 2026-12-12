@@ -107,7 +107,7 @@ private fun AlbumContent(d: AlbumDetail, padding: PaddingValues, onArtist: (Stri
                 Text("Disc ${t.disc}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
             }
             Box(Modifier.rise(rest.value, px)) {
-                TrackRow(t, playing = player.current?.id == t.id, isPlayingNow = player.isPlaying, showCover = false, onClick = { player.play(d.tracks, i) })
+                TrackRow(t, playing = player.current?.id == t.id, isPlayingNow = player.isPlaying, showCover = false, onClick = { player.play(d.tracks, i) }, onArtist = onArtist)
             }
         }
     }

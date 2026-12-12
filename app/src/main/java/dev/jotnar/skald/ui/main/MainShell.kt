@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +56,7 @@ private val tabs = listOf(
 @Composable
 fun MainShell(
     onOpenSettings: () -> Unit,
+    onSearch: () -> Unit,
     offline: Boolean,
     miniPlayer: @Composable () -> Unit,
     home: @Composable (PaddingValues, selectTab: (Int) -> Unit) -> Unit,
@@ -106,6 +108,7 @@ fun MainShell(
                             }
                         }
                     }
+                    IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 }
                 val inner = PaddingValues(bottom = padding.calculateBottomPadding())

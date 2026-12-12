@@ -8,6 +8,7 @@ import dev.jotnar.skald.data.subsonic.SArtistIndex
 import dev.jotnar.skald.data.subsonic.SArtistInfo
 import dev.jotnar.skald.data.subsonic.SLyricsList
 import dev.jotnar.skald.data.subsonic.SSong
+import dev.jotnar.skald.data.subsonic.SSearch3
 import dev.jotnar.skald.data.subsonic.SSongs
 import dev.jotnar.skald.data.subsonic.SubsonicAuth
 import dev.jotnar.skald.data.subsonic.SubsonicClient
@@ -81,6 +82,12 @@ class SubsonicMusicSource(
             ?: a.artistImageUrl?.takeIf { it.isNotBlank() }
             ?: albums.firstOrNull()?.cover
         return ArtistDetail(a.toArtist(), image, albums, top.map { it.toTrack() }, info?.similarArtist.orEmpty().map { it.toArtist() })
+    }
+
+    suspend fun search(q: String): MusicResults {
+        val r = get("search3", "searchResult3", SSearch3.serializer(), "query" to q, "artistCount" to "8", "albumCount" to "20", "songCount" to "30")
+            ?: return MusicResults()
+        return MusicResults(r.artist.map { it.toArtist() }, r.album.map { it.toAlbum() }, r.song.map { it.toTrack() })
     }
 
     suspend fun randomTracks(size: Int = 100): List<Track> =

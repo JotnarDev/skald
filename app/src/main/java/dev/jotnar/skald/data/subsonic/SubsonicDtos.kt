@@ -42,6 +42,7 @@ import kotlinx.serialization.Serializable
     val suffix: String? = null,
 )
 @Serializable data class SSongs(val song: List<SSong> = emptyList())
+@Serializable data class SSearch3(val artist: List<SArtist> = emptyList(), val album: List<SAlbum> = emptyList(), val song: List<SSong> = emptyList())
 @Serializable data class SArtistInfo(
     val largeImageUrl: String? = null,
     val mediumImageUrl: String? = null,

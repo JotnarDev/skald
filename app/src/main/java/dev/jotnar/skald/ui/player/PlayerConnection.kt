@@ -2,6 +2,9 @@ package dev.jotnar.skald.ui.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
+import androidx.media3.common.C
+import dev.jotnar.skald.playback.Sleep
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -66,20 +69,35 @@ class PlayerConnection(private val context: Context) {
     var error by mutableStateOf<String?>(null); private set
     var speed by mutableStateOf(1f); private set
 
+    /** Temporizador para dormir, tal como lo publica el servicio. */
+    var sleep by mutableStateOf<SleepState?>(null); private set
+
+    /** Cola en orden de reproducción (respeta el modo aleatorio). */
+    var queue by mutableStateOf<List<QueueItem>>(emptyList()); private set
+
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = sync(player)
+        override fun onEvents(player: Player, events: Player.Events) {
+            sync(player)
+            if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) syncQueue(player)
+        }
         override fun onPlayerError(e: androidx.media3.common.PlaybackException) { error = e.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ') }
     }
 
     fun connect() {
         if (controller != null) return
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val future = MediaController.Builder(context, token)
+            .setListener(object : MediaController.Listener {
+                override fun onExtrasChanged(controller: MediaController, extras: Bundle) { sleep = SleepState.from(extras) }
+            })
+            .buildAsync()
         future.addListener({
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
             controller = c
             c.addListener(listener)
             sync(c)
+            syncQueue(c)
+            sleep = SleepState.from(c.sessionExtras)
             pending?.invoke(c); pending = null
         }, ContextCompat.getMainExecutor(context))
     }
@@ -101,6 +119,45 @@ class PlayerConnection(private val context: Context) {
         speed = p.playbackParameters.speed
         if (p.playerError == null) error = null
     }
+
+    private fun syncQueue(p: Player) {
+        val t = p.currentTimeline
+        if (t.isEmpty) { queue = emptyList(); return }
+        val out = mutableListOf<QueueItem>()
+        var i = t.getFirstWindowIndex(p.shuffleModeEnabled)
+        val seen = HashSet<Int>()
+        while (i != C.INDEX_UNSET && seen.add(i)) {
+            val m = p.getMediaItemAt(i)
+            out += QueueItem(i, m.mediaId, m.mediaMetadata.title?.toString().orEmpty(), m.mediaMetadata.artist?.toString().orEmpty(),
+                m.mediaMetadata.artworkUri?.toString(), m.mediaMetadata.durationMs ?: 0L, i == p.currentMediaItemIndex)
+            i = t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled)
+        }
+        queue = out
+    }
+
+    // --- Cola ---
+    fun jumpTo(index: Int) = run { seekTo(index, 0L); if (!isPlaying) play() }
+    fun removeAt(index: Int) = run { removeMediaItem(index) }
+    fun move(from: Int, to: Int) = run { moveMediaItem(from, to) }
+
+    /** Tras la canción actual. Si suena un libro (o nada), empieza esta música. */
+    fun playNext(tracks: List<Track>) {
+        if (current == null || current?.isSpoken == true) { play(tracks); return }
+        run { addMediaItems(currentMediaItemIndex + 1, tracks.map { it.toMediaItem() }) }
+    }
+
+    /** Al final de la cola. Si suena un libro (o nada), empieza esta música. */
+    fun addToQueue(tracks: List<Track>) {
+        if (current == null || current?.isSpoken == true) { play(tracks); return }
+        run { addMediaItems(tracks.map { it.toMediaItem() }) }
+    }
+
+    // --- Temporizador ---
+    private fun sleepCommand(args: Bundle) = run { sendCustomCommand(Sleep.setCommand, args) }
+    fun sleepIn(minutes: Int) = sleepCommand(Bundle().apply { putString(Sleep.MODE, "minutes"); putInt(Sleep.MINUTES, minutes) })
+    fun sleepAtEndOfTrack() = sleepCommand(Bundle().apply { putString(Sleep.MODE, "track") })
+    fun sleepAtChapterEnd(endSec: Double) = sleepCommand(Bundle().apply { putString(Sleep.MODE, "chapter"); putDouble(Sleep.CHAPTER_END, endSec) })
+    fun cancelSleep() = run { sendCustomCommand(Sleep.cancelCommand, Bundle.EMPTY) }
 
     private fun run(block: MediaController.() -> Unit) {
         controller?.block() ?: run { pending = block; connect() }
@@ -187,6 +244,23 @@ class PlayerConnection(private val context: Context) {
             absEpisodeId = m.extras?.getString(EXTRA_ABS_EPISODE),
             totalSec = m.extras?.getDouble(EXTRA_TOTAL_DURATION) ?: 0.0,
         )
+    }
+}
+
+/** Elemento de la cola; [index] es su posición real en el reproductor. */
+data class QueueItem(val index: Int, val id: String, val title: String, val artist: String, val cover: String?, val durationMs: Long, val current: Boolean)
+
+sealed interface SleepState {
+    data class Minutes(val endsAt: Long) : SleepState
+    data object EndOfTrack : SleepState
+    data class EndOfChapter(val endSec: Double) : SleepState
+    companion object {
+        fun from(b: Bundle): SleepState? = when (b.getString(Sleep.MODE)) {
+            "minutes" -> Minutes(b.getLong(Sleep.ENDS_AT))
+            "track" -> EndOfTrack
+            "chapter" -> EndOfChapter(b.getDouble(Sleep.CHAPTER_END))
+            else -> null
+        }
     }
 }
 
