@@ -32,7 +32,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 | Crossfade | ❌ | |
 | Ecualizador paramétrico + AutoEQ | ❌ | |
 | Perfiles por dispositivo | ❌ | |
-| ReplayGain | ❌ | |
+| ReplayGain | ✅ | Off / Track / Album / Auto, sin pasar del pico; −6 dB (ajustable) para canciones sin datos |
 
 ### 4. Podcasts y audiolibros
 | Punto | Estado | Notas |
@@ -58,11 +58,11 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 ### 6. Interfaz y metadatos
 | Punto | Estado | Notas |
 |---|---|---|
-| Letras LRC | 🟡 | Navidrome sincronizadas + .lrc locales; faltan LRCLIB e incrustadas |
+| Letras LRC | ✅ | Navidrome (sincronizadas e incrustadas que lea el servidor) + .lrc locales + LRCLIB opcional. Falta leer las incrustadas de archivos del teléfono |
 | Listas inteligentes | ❌ | |
-| Metadatos ricos | 🟡 | Año/bitrate/formato; faltan varios artistas separados y compositor |
-| Radio / mix instantáneo | ❌ | |
-| UI personalizable | ✅ | Material You, colores de portada, widget, reproductor por tipo. Falta AMOLED |
+| Metadatos ricos | ✅ | Varios artistas por separado, compositor, género, bits y frecuencia, ReplayGain |
+| Radio / mix instantáneo | ✅ | Desde canción, álbum o artista (parecidas de Navidrome + mismo artista/género); "Keep it going" |
+| UI personalizable | ✅ | Material You, colores de portada, negro puro (OLED), widget, reproductor por tipo |
 
 ### 7. Ecosistema Android
 | Punto | Estado | Notas |
@@ -89,7 +89,13 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
    - [x] Caché con tope, barra de espacio y "Clear cache"
    - [x] Playlists "Keep offline" sincronizadas
    - [x] Descarga automática de episodios y borrar los escuchados
-3. **Música**: mix instantáneo, ReplayGain, LRCLIB, varios artistas + compositor, AMOLED, verificar gapless.
+3. **Música** ✅ (2026-12-13; gapless sin verificar con álbumes reales)
+   - [x] Mix instantáneo que sigue solo
+   - [x] Nivelado de volumen (ReplayGain)
+   - [x] Letras de LRCLIB (opcional, apagado por defecto)
+   - [x] Varios artistas, compositor, género y calidad en Details
+   - [x] Negro puro
+   - [ ] Gapless: probar en el móvil con un álbum en directo (con calidad reducida puede haber un corte)
 4. **Colas de verdad**: cola de música y cola de voz independientes con su estado.
 5. **Audio avanzado**: EQ paramétrico + AutoEQ, perfiles por dispositivo, crossfade, bit-perfect USB.
 6. **Conectividad y ecosistema**: certificados/mTLS/cabeceras, varias cuentas por tipo, Chromecast, intents para Tasker, exportar ajustes, ListenBrainz directo.

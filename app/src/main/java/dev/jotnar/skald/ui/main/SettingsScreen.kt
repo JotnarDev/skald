@@ -2,6 +2,15 @@
 
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.automirrored.outlined.VolumeDown
+import androidx.compose.material.icons.outlined.Equalizer
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import dev.jotnar.skald.data.settings.Levelling
+import dev.jotnar.skald.data.settings.MusicPrefs
 import dev.jotnar.skald.data.settings.DataPrefs
 import dev.jotnar.skald.data.downloads.Storage
 import dev.jotnar.skald.ui.offline.AheadDialog
@@ -160,6 +169,7 @@ fun SettingsScreen(
     val absRoute = routes[dev.jotnar.skald.data.sources.AccountStore.ABS_ID]
     var sheet by remember { mutableStateOf<String?>(null) }
     var dataDialog by remember { mutableStateOf<String?>(null) }
+    var pickNoInfo by remember { mutableStateOf(false) }
 
     Surface(color = c.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
@@ -248,6 +258,37 @@ fun SettingsScreen(
                 )
             }
 
+            // Música (lienzo "Settings · volume levelling, lyrics online, pure black", aprobado)
+            val musicPrefs by graph.settings.music.collectAsStateWithLifecycle(initialValue = MusicPrefs())
+            val setMusic = { f: (MusicPrefs) -> MusicPrefs -> scope.launch { graph.settings.setMusic(f) }; Unit }
+            Column(Modifier.rise(parts[4].value, px)) {
+                Section("Music playback")
+                SettingRow(Icons.Outlined.Equalizer, "Volume levelling", "Uses ReplayGain so songs play at the same loudness")
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Levelling.entries.forEachIndexed { i, l ->
+                        SegmentedButton(
+                            selected = musicPrefs.levelling == l, onClick = { setMusic { it.copy(levelling = l) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, Levelling.entries.size),
+                        ) { Text(l.name) }
+                    }
+                }
+                Text(
+                    when (musicPrefs.levelling) {
+                        Levelling.Off -> "Songs play as they are"
+                        Levelling.Track -> "Every song at the same loudness"
+                        Levelling.Album -> "Keeps the loud and quiet songs of an album as they were mixed"
+                        Levelling.Auto -> "Auto: album gain when an album plays in order, track gain otherwise"
+                    },
+                    fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 60.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
+                )
+                if (musicPrefs.levelling != Levelling.Off) SettingRow(
+                    Icons.AutoMirrored.Outlined.VolumeDown, "Songs without levelling info", "Lowered so they don't jump out",
+                    value = if (musicPrefs.noInfoDb == 0) "As they are" else "−${-musicPrefs.noInfoDb} dB", onClick = { pickNoInfo = true },
+                )
+                SwitchRow(Icons.Outlined.Lyrics, "Find lyrics online", "When your server has none · LRCLIB", musicPrefs.lyricsOnline) { on -> setMusic { it.copy(lyricsOnline = on) } }
+            }
+
             // Aspecto
             val wallpaper by graph.settings.wallpaperColors.collectAsStateWithLifecycle(initialValue = false)
             val cover by graph.settings.coverColors.collectAsStateWithLifecycle(initialValue = true)
@@ -255,6 +296,7 @@ fun SettingsScreen(
                 Section("Appearance")
                 SwitchRow(Icons.Outlined.Wallpaper, "Wallpaper colours", "Use your wallpaper colours instead of Skald's", wallpaper) { scope.launch { graph.settings.setWallpaperColors(it) } }
                 SwitchRow(Icons.Outlined.Palette, "Colours from cover art", "The player, albums and artists take the colours of the cover", cover) { scope.launch { graph.settings.setCoverColors(it) } }
+                SwitchRow(Icons.Outlined.Contrast, "Pure black", "Black background for OLED screens", musicPrefs.pureBlack) { on -> setMusic { it.copy(pureBlack = on) } }
                 // Logos de artistas (TheAudioDB): si se sube uno que faltaba, se vuelve a buscar sin esperar 30 días.
                 var logos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                 LaunchedEffect(Unit) { logos = graph.logos.counts() }
@@ -306,6 +348,28 @@ fun SettingsScreen(
         }
     }
 
+    if (pickNoInfo) {
+        val m by graph.settings.music.collectAsStateWithLifecycle(initialValue = MusicPrefs())
+        var choice by remember { mutableIntStateOf(m.noInfoDb) }
+        AlertDialog(
+            onDismissRequest = { pickNoInfo = false },
+            title = { Text("Songs without levelling info") },
+            text = {
+                Column {
+                    Text("Most levelled songs end up a few dB quieter, so songs without the info are lowered to match.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                    listOf(0, -3, -6, -9).forEach { v ->
+                        Row(Modifier.fillMaxWidth().height(48.dp).clickable { choice = v }, verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = choice == v, onClick = { choice = v })
+                            Text(if (v == 0) "As they are" else "−${-v} dB", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickNoInfo = false; scope.launch { graph.settings.setMusic { it.copy(noInfoDb = choice) } } }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { pickNoInfo = false }) { Text("Cancel") } },
+        )
+    }
     dataDialog?.let { which ->
         val data by graph.settings.data.collectAsStateWithLifecycle(initialValue = DataPrefs())
         val close = { dataDialog = null }

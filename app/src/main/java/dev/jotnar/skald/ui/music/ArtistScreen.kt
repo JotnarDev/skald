@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.music
 
+import androidx.compose.material.icons.rounded.Radio
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.layout.WindowInsets
@@ -222,6 +223,12 @@ private fun ArtistContent(
                 HeroButton(Icons.Rounded.Shuffle, "Shuffle", c.secondaryContainer, c.onSecondaryContainer, 16) {
                     scope.launch { player.play(vm.allTracks(d), shuffled = true) }
                 }
+                if (canMix(d.artist.id)) {
+                    val startMix = rememberStartMix()
+                    HeroButton(Icons.Rounded.Radio, "Mix", c.secondaryContainer, c.onSecondaryContainer, 16) {
+                        startMix(MixSeed(d.artist.id, d.artist.name, d.artist.name))
+                    }
+                }
             }
         }
         if (d.topTracks.isNotEmpty()) {
@@ -331,7 +338,7 @@ private fun HeroButton(icon: ImageVector, label: String, container: Color, conte
         onClick = onClick, enabled = enabled, shape = RoundedCornerShape(radius.dp), color = bg, contentColor = content, interactionSource = source,
         modifier = Modifier.height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale },
     ) {
-        Row(Modifier.padding(horizontal = if (radius > 20) 28.dp else 24.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = if (radius > 20) 22.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Text(label, fontFamily = GoogleSans, fontSize = 16.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp))
         }

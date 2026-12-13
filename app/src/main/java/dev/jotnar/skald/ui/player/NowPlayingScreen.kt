@@ -1,5 +1,11 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.Radio
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -95,6 +101,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun NowPlayingScreen(
     repo: MusicRepository,
+    settings: dev.jotnar.skald.data.settings.SettingsStore,
     onClose: () -> Unit,
     onLyrics: () -> Unit,
     onQueue: () -> Unit,
@@ -123,7 +130,7 @@ fun NowPlayingScreen(
             val sleepLabel = rememberSleepLabel()
 
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                PlayerHeader("Playing from album", now.album, onClose) {
+                PlayerHeader(if (now.mixSeed != null) "Playing from mix" else "Playing from album", now.mixSeed ?: now.album, onClose) {
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -216,10 +223,17 @@ fun NowPlayingScreen(
 
             if (sleep) SleepTimerSheet(chapterEnd = null, spoken = false, onDismiss = { sleep = false })
             if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(now.id)) { addTo = false }
+            val musicPrefs by settings.music.collectAsStateWithLifecycle(initialValue = dev.jotnar.skald.data.settings.MusicPrefs())
+            val startMix = dev.jotnar.skald.ui.music.rememberStartMix()
             if (details) DetailsSheet(
                 now = now, info = info, fromServer = fromServer, durationMs = player.durationMs,
+                levelling = musicPrefs.levelling != dev.jotnar.skald.data.settings.Levelling.Off,
                 onAlbum = now.albumId?.let { id -> { details = false; onAlbum(id) } },
-                onArtist = now.artistId?.let { id -> { details = false; onArtist(id) } },
+                onArtist = { id -> details = false; onArtist(id) },
+                onMix = if (fromServer) ({
+                    details = false
+                    startMix(dev.jotnar.skald.ui.music.MixSeed(now.id, now.title, now.artist, first = player.currentTrack()))
+                }) else null,
                 onDismiss = { details = false },
             )
         }
@@ -259,11 +273,15 @@ private fun MusicSeek(modifier: Modifier) {
     }
 }
 
-/** "Details": datos de la canción y accesos al álbum, al artista y a una lista. */
+/**
+ * "Details" (lienzo "Details · artists, composer, quality, volume", aprobado): cada artista por
+ * separado, compositor, género, calidad, nivelado de volumen y accesos al mix, al álbum y a una lista.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun DetailsSheet(
-    now: NowPlaying, info: SongInfo?, fromServer: Boolean, durationMs: Long,
-    onAlbum: (() -> Unit)?, onArtist: (() -> Unit)?, onDismiss: () -> Unit,
+    now: NowPlaying, info: SongInfo?, fromServer: Boolean, durationMs: Long, levelling: Boolean,
+    onAlbum: (() -> Unit)?, onArtist: (String) -> Unit, onMix: (() -> Unit)?, onDismiss: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     var addTo by remember { mutableStateOf(false) }
@@ -276,28 +294,62 @@ private fun DetailsSheet(
                 Text(now.artist, color = c.onSurfaceVariant, maxLines = 1)
             }
         }
-        Column(Modifier.padding(top = 12.dp)) {
-            val rows = listOfNotNull(
-                "Album" to now.album,
-                info?.year?.let { "Year" to "$it" },
-                "Length" to formatDuration(durationMs),
-                listOfNotNull(info?.format?.uppercase(), info?.bitRate?.let { "$it kbps" }).takeIf { it.isNotEmpty() }?.let { "Format" to it.joinToString(" · ") },
-                "Source" to if (fromServer) "Music server" else "This phone",
-            )
-            rows.forEach { (k, v) ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
-                    Text(k, color = c.onSurfaceVariant, modifier = Modifier.width(96.dp))
-                    Text(v, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // Un botón por artista (con uno solo, el de la canción).
+        val artists = info?.artists?.takeIf { it.isNotEmpty() }
+            ?: now.artistId?.let { listOf(dev.jotnar.skald.data.music.ArtistRef(it, now.artist)) }.orEmpty()
+        if (artists.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(
+            Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            artists.forEach { a ->
+                Surface(onClick = { onArtist(a.id) }, shape = RoundedCornerShape(18.dp), color = c.surfaceContainerHighest) {
+                    Row(Modifier.height(36.dp).padding(start = 4.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(28.dp).clip(CircleShape).background(c.primaryContainer), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.Person, null, Modifier.size(18.dp), tint = c.onPrimaryContainer)
+                        }
+                        Text(a.name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Column(Modifier.padding(top = 12.dp)) {
+            val g = info?.gain
+            val gainText = g?.let { gn ->
+                listOfNotNull(gn.track?.let { "${dbText(it)} (track)" }, gn.album?.let { "${dbText(it)} (album)" }).joinToString(" · ") +
+                    if (levelling) " · levelled" else ""
+            }
+            val quality = listOfNotNull(
+                info?.format?.uppercase(), info?.bitDepth?.let { "$it-bit" }, info?.sampleRate?.let { khz(it) },
+                info?.bitRate?.takeIf { info.bitDepth == null }?.let { "$it kbps" },
+            ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+            val rows = listOfNotNull(
+                ("Album" to now.album).takeIf { now.album.isNotBlank() },
+                info?.composer?.let { "Composer" to it },
+                listOfNotNull(info?.genre, info?.year?.toString()).takeIf { it.isNotEmpty() }?.let { "Genre" to it.joinToString(" · ") },
+                "Length" to formatDuration(durationMs),
+                quality?.let { "Quality" to it },
+                gainText?.let { "Volume" to it },
+                "Source" to if (fromServer) "Music server" else "This phone",
+            )
+            rows.forEach { (k, v) ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 7.dp)) {
+                    Text(k, color = c.onSurfaceVariant, modifier = Modifier.width(112.dp))
+                    Text(v, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (k == "Volume" && levelling) c.primary else c.onSurface)
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 10.dp), color = c.outlineVariant.copy(alpha = 0.4f))
+        onMix?.let { DetailAction(Icons.Rounded.Radio, "Start mix from this song", it) }
         onAlbum?.let { DetailAction(Icons.Outlined.Album, "Go to album", it) }
-        onArtist?.let { DetailAction(Icons.Outlined.Person, "Go to artist", it) }
         if (fromServer) DetailAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist") { addTo = true }
         Spacer(Modifier.height(24.dp))
     }
 }
+
+/** "−3.7 dB" con signo menos tipográfico. */
+internal fun dbText(v: Float): String = (if (v > 0) "+" else if (v < 0) "−" else "") + "%.1f dB".format(java.util.Locale.US, kotlin.math.abs(v))
+
+/** 96000 → "96 kHz", 44100 → "44.1 kHz". */
+internal fun khz(hz: Int): String = if (hz % 1000 == 0) "${hz / 1000} kHz" else "%.1f kHz".format(java.util.Locale.US, hz / 1000f)
 
 @Composable
 private fun DetailAction(icon: ImageVector, label: String, onClick: () -> Unit) = ListItem(

@@ -64,6 +64,9 @@ class PlaybackService : MediaLibraryService() {
     private var boost: VoiceBoost? = null
     private var recorder: PositionRecorder? = null
     private var prefetcher: Prefetcher? = null
+    private var leveller: Leveller? = null
+    private var mixKeeper: MixKeeper? = null
+    @Volatile private var musicPrefs = dev.jotnar.skald.data.settings.MusicPrefs()
     /** Ajustes de escucha al día (saltos, agitar…), leídos sin esperar. */
     @Volatile private var listening = dev.jotnar.skald.data.settings.Listening()
     /** Libro o podcast que suena (id de Audiobookshelf), o null con música. */
@@ -90,6 +93,9 @@ class PlaybackService : MediaLibraryService() {
         boost = VoiceBoost(player)
         recorder = PositionRecorder(player, graph.positions)
         prefetcher = Prefetcher(player, graph.downloads, http, { graph.downloads.dataPrefs }, scope)
+        leveller = Leveller(player) { musicPrefs }
+        mixKeeper = MixKeeper(player, graph.music, { musicPrefs }, scope)
+        scope.launch { graph.settings.music.collect { musicPrefs = it; leveller?.apply(); mixKeeper?.check() } }
         scope.launch {
             graph.settings.listening.collect { l ->
                 val changed = l.skipBack != listening.skipBack || l.skipForward != listening.skipForward
@@ -340,6 +346,8 @@ class PlaybackService : MediaLibraryService() {
         boost?.close()
         recorder?.release()
         prefetcher?.release()
+        leveller?.close()
+        mixKeeper?.close()
         session?.player?.let { rememberQueue(it, (application as SkaldApplication).graph) }
         absTracker?.release()
         scope.cancel()

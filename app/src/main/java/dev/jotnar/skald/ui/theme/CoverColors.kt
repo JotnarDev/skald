@@ -43,7 +43,8 @@ fun rememberCoverSeed(url: String?): Color? {
 fun CoverTheme(url: String?, dark: Boolean = true, content: @Composable () -> Unit) {
     val seed = rememberCoverSeed(url.takeIf { LocalCoverColors.current })
     val base = MaterialTheme.colorScheme
-    val target = seed?.let { dynamicColorScheme(seedColor = it, isDark = dark, style = PaletteStyle.Vibrant) } ?: base
+    val target = seed?.let { dynamicColorScheme(seedColor = it, isDark = dark, style = PaletteStyle.Vibrant) }
+        ?.let { if (dark && LocalPureBlack.current) it.pureBlack() else it } ?: base
     MaterialTheme(colorScheme = target.animated(MaterialTheme.motionScheme.slowEffectsSpec()), content = content)
 }
 

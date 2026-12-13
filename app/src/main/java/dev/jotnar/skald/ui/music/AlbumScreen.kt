@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.music
 
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,12 +97,17 @@ private fun AlbumContent(d: AlbumDetail, padding: PaddingValues, onArtist: (Stri
                 )
                 val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
                 val fromServer = d.album.id.startsWith(dev.jotnar.skald.data.music.SRV)
-                Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { player.play(d.tracks) }, modifier = Modifier.height(52.dp).width(if (fromServer) 132.dp else 150.dp)) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Play")
+                val startMix = rememberStartMix()
+                val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = if (fromServer) 10.dp else 24.dp)
+                Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(if (fromServer) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { player.play(d.tracks) }, contentPadding = pad, modifier = Modifier.height(52.dp).width(if (fromServer) 96.dp else 150.dp)) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Play", maxLines = 1)
                     }
-                    FilledTonalButton(onClick = { player.play(d.tracks, shuffled = true) }, modifier = Modifier.height(52.dp).width(if (fromServer) 132.dp else 150.dp)) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Shuffle")
+                    FilledTonalButton(onClick = { player.play(d.tracks, shuffled = true) }, contentPadding = pad, modifier = Modifier.height(52.dp).width(if (fromServer) 112.dp else 150.dp)) {
+                        Icon(Icons.Rounded.Shuffle, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Shuffle", maxLines = 1)
+                    }
+                    if (fromServer) FilledTonalButton(onClick = { startMix(MixSeed(d.album.id, d.album.title, d.album.artist)) }, contentPadding = pad, modifier = Modifier.height(52.dp).width(88.dp)) {
+                        Icon(Icons.Rounded.Radio, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Mix", maxLines = 1)
                     }
                     if (fromServer) dev.jotnar.skald.ui.components.DownloadButton(
                         dev.jotnar.skald.data.downloads.Downloads.albumGroup(d.album.id), "this album",

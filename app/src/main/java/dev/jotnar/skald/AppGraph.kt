@@ -57,7 +57,10 @@ class AppGraph(context: Context) {
     val positions = dev.jotnar.skald.data.history.PositionHistory(File(app.filesDir, "positions.json"), json, scope)
     /** Logos de grupos para la cabecera del artista (TheAudioDB). */
     val logos = dev.jotnar.skald.data.music.ArtistLogos(http, json, File(app.filesDir, "artist-logos.json"))
-    val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app) { settings.localOptions.first() }, scope, cache, settings.localOptions)
+    val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app) { settings.localOptions.first() }, scope, cache, settings.localOptions).also {
+        // Letras de LRCLIB: sin interceptores (no es uno de nuestros servidores).
+        it.lrcLib = dev.jotnar.skald.data.music.LrcLib(rawHttp, json)
+    }
 
     val accountService = AccountService(accounts, subsonic, abs, routes, onSignedOut = { which ->
         cache.clear()

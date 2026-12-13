@@ -228,6 +228,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     onOpenItem = playing.absItemId?.let { id -> { open(if (playing.isPodcast) PodcastKey(id) else BookKey(id)) } },
                 ) else NowPlayingScreen(
                     repo = graph.music,
+                    settings = graph.settings,
                     onClose = back,
                     onLyrics = { backStack.add(LyricsKey) },
                     onQueue = { backStack.add(QueueKey) },
@@ -262,8 +263,11 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     bottomBar = mini,
                 )
             }
-            entry<QueueKey>(metadata = slideUp) { QueueScreen(onClose = back) }
-            entry<LyricsKey>(metadata = slideUp) { LyricsScreen(graph.music, onClose = back) }
+            entry<QueueKey>(metadata = slideUp) { QueueScreen(onClose = back, settings = graph.settings) }
+            entry<LyricsKey>(metadata = slideUp) {
+                val music by graph.settings.music.collectAsStateWithLifecycle(initialValue = null)
+                music?.let { LyricsScreen(graph.music, onClose = back, online = it.lyricsOnline) }
+            }
             entry<SettingsKey> {
                 SettingsScreen(
                     graph = graph,

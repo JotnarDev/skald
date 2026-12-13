@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.music
 
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.rounded.DownloadDone
@@ -105,7 +106,13 @@ fun TrackMenu(track: Track, onAlbum: ((String) -> Unit)?, onArtist: ((String) ->
     if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(track.id)) { addTo = false }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More options for ${track.title}") }
+        val startMix = rememberStartMix()
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (canMix(track.id)) DropdownMenuItem(
+                text = { Text("Start mix", color = MaterialTheme.colorScheme.primary, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+                leadingIcon = { Icon(Icons.Rounded.Radio, null, tint = MaterialTheme.colorScheme.primary) },
+                onClick = { open = false; startMix(MixSeed(track.id, track.title, track.artist, first = track)) },
+            )
             DropdownMenuItem(text = { Text("Play next") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) }, onClick = {
                 open = false; player.playNext(listOf(track)); Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
             })

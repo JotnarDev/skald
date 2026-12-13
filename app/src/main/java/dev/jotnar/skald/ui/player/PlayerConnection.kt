@@ -30,6 +30,7 @@ import dev.jotnar.skald.playback.EXTRA_ALBUM_ID
 import dev.jotnar.skald.playback.EXTRA_ARTIST_ID
 import dev.jotnar.skald.playback.PlaybackService
 import dev.jotnar.skald.playback.toMediaItem
+import dev.jotnar.skald.playback.toTrack
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -46,6 +47,8 @@ data class NowPlaying(
     val absItemId: String? = null,
     val absEpisodeId: String? = null,
     val totalSec: Double = 0.0,
+    /** Si suena un mix: de qué salió. */
+    val mixSeed: String? = null,
 ) {
     val isSpoken get() = absItemId != null
     val isPodcast get() = absEpisodeId != null
@@ -187,14 +190,14 @@ class PlayerConnection(private val context: Context) {
     }
 
     /** Reemplaza la cola por [tracks] y empieza en [start] (o aleatorio). */
-    fun play(tracks: List<Track>, start: Int = 0, shuffled: Boolean = false, startMs: Long = 0L) {
+    fun play(tracks: List<Track>, start: Int = 0, shuffled: Boolean = false, startMs: Long = 0L, mix: String? = null) {
         if (tracks.isEmpty()) return
         // "Shuffle" baraja la cola aquí (así "siguiente" siempre tiene a dónde ir) y deja el modo aleatorio apagado.
         val queue = if (shuffled) tracks.shuffled() else tracks
         run {
             shuffleModeEnabled = false
             setPlaybackSpeed(1f)
-            setMediaItems(queue.map { it.toMediaItem() }, if (shuffled) 0 else start, if (shuffled) 0L else startMs)
+            setMediaItems(queue.map { it.toMediaItem(mix) }, if (shuffled) 0 else start, if (shuffled) 0L else startMs)
             prepare()
             play()
         }
@@ -253,6 +256,9 @@ class PlayerConnection(private val context: Context) {
 
     fun position(): Long = controller?.currentPosition ?: 0L
 
+    /** La canción que suena como pista (null si es audio hablado o no hay nada). */
+    fun currentTrack(): Track? = controller?.currentMediaItem?.toTrack()
+
     private fun MediaItem.toNowPlaying(): NowPlaying {
         val m: MediaMetadata = mediaMetadata
         return NowPlaying(
@@ -266,6 +272,7 @@ class PlayerConnection(private val context: Context) {
             absItemId = m.extras?.getString(EXTRA_ABS_ITEM),
             absEpisodeId = m.extras?.getString(EXTRA_ABS_EPISODE),
             totalSec = m.extras?.getDouble(EXTRA_TOTAL_DURATION) ?: 0.0,
+            mixSeed = m.extras?.getString(dev.jotnar.skald.playback.EXTRA_MIX),
         )
     }
 }

@@ -1,5 +1,11 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.foundation.layout.Column
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,7 +64,7 @@ import dev.jotnar.skald.ui.theme.CoverTheme
  * arrastrando (con el modo aleatorio el orden lo decide el reproductor, así que no se arrastra).
  */
 @Composable
-fun QueueScreen(onClose: () -> Unit) {
+fun QueueScreen(onClose: () -> Unit, settings: dev.jotnar.skald.data.settings.SettingsStore? = null) {
     val player = LocalPlayer.current
     CoverTheme(player.current?.cover) {
         val list = rememberLazyListState()
@@ -93,7 +99,15 @@ fun QueueScreen(onClose: () -> Unit) {
             )
         }) { padding ->
             if (items.isEmpty()) { Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text("Nothing in the queue") }; return@Scaffold }
-            LazyColumn(state = list, modifier = Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+            // Lienzo "Queue · mix that keeps going" (aprobado): fuera de la lista para no mover las filas al arrastrar.
+            val seed = player.current?.mixSeed
+            if (seed != null && settings != null) {
+                val music by settings.music.collectAsStateWithLifecycle(initialValue = dev.jotnar.skald.data.settings.MusicPrefs())
+                val scope = rememberCoroutineScope()
+                MixCard(seed, music.mixKeepGoing) { on -> scope.launch { settings.setMusic { it.copy(mixKeepGoing = on) } } }
+            }
+            LazyColumn(state = list, modifier = Modifier.fillMaxWidth().weight(1f)) {
                 itemsIndexed(items, key = { _, q -> "${q.index}:${q.id}" }) { pos, q ->
                     val isDragged = dragging == pos
                     val elevation by animateDpAsState(if (isDragged) 8.dp else 0.dp, label = "lift")
@@ -136,6 +150,7 @@ fun QueueScreen(onClose: () -> Unit) {
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -182,3 +197,24 @@ private fun QueueRow(q: QueueItem, handle: Modifier?, onClick: () -> Unit) {
     ) { Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (q.current) c.primary else c.onSurface) }
 }
 
+
+
+/** Tarjeta del mix: de qué salió y "Keep it going". */
+@Composable
+private fun MixCard(seed: String, keepGoing: Boolean, onKeepGoing: (Boolean) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.Row(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp).fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(c.primaryContainer.copy(alpha = 0.35f))
+            .clickable { onKeepGoing(!keepGoing) }.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Radio, null, tint = c.primary)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text("Mix from $seed", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (keepGoing) "Similar songs from your library\nAdds more when 3 are left" else "Similar songs from your library\nKeep it going is off",
+                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+        androidx.compose.material3.Switch(checked = keepGoing, onCheckedChange = onKeepGoing)
+    }
+}

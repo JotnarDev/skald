@@ -13,11 +13,12 @@ const val EXTRA_GAIN_TRACK = "skald.gainTrack"
 const val EXTRA_GAIN_ALBUM = "skald.gainAlbum"
 const val EXTRA_PEAK_TRACK = "skald.peakTrack"
 const val EXTRA_PEAK_ALBUM = "skald.peakAlbum"
-/** Canción añadida por un mix (la cola sabe que el mix sigue activo). */
+/** Canción de un mix: guarda de qué salió (canción, álbum o artista). */
 const val EXTRA_MIX = "skald.mix"
 
 /** Pista → MediaItem. La URI viaja en requestMetadata porque MediaSession la quita del item por seguridad. */
-fun Track.toMediaItem(mix: Boolean = false): MediaItem = MediaItem.Builder()
+/** [mix]: nombre de lo que originó el mix, si la canción viene de uno. */
+fun Track.toMediaItem(mix: String? = null): MediaItem = MediaItem.Builder()
     .setMediaId(id)
     .setUri(uri)
     .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri.toUri()).build())
@@ -37,7 +38,7 @@ fun Track.toMediaItem(mix: Boolean = false): MediaItem = MediaItem.Builder()
                 putString(EXTRA_ALBUM_ID, albumId); putString(EXTRA_ARTIST_ID, artistId)
                 gain?.track?.let { putFloat(EXTRA_GAIN_TRACK, it) }; gain?.album?.let { putFloat(EXTRA_GAIN_ALBUM, it) }
                 gain?.trackPeak?.let { putFloat(EXTRA_PEAK_TRACK, it) }; gain?.albumPeak?.let { putFloat(EXTRA_PEAK_ALBUM, it) }
-                if (mix) putBoolean(EXTRA_MIX, true)
+                mix?.let { putString(EXTRA_MIX, it) }
             })
             .build()
     )
@@ -63,4 +64,5 @@ fun Bundle.gain(): Gain? {
     return Gain(f(EXTRA_GAIN_TRACK), f(EXTRA_GAIN_ALBUM), f(EXTRA_PEAK_TRACK), f(EXTRA_PEAK_ALBUM)).takeIf { it.track != null || it.album != null }
 }
 
-val MediaItem.isMix get() = mediaMetadata.extras?.getBoolean(EXTRA_MIX) == true
+/** De qué salió el mix ("Northern lights"), o null si no viene de un mix. */
+val MediaItem.mixSeed: String? get() = mediaMetadata.extras?.getString(EXTRA_MIX)

@@ -38,7 +38,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val wallpaper by graph.settings.wallpaperColors.collectAsStateWithLifecycle(initialValue = false)
             val coverColors by graph.settings.coverColors.collectAsStateWithLifecycle(initialValue = true)
-            SkaldTheme(wallpaper = wallpaper, coverColors = coverColors) {
+            val music by graph.settings.music.collectAsStateWithLifecycle(initialValue = null)
+            SkaldTheme(wallpaper = wallpaper, coverColors = coverColors, pureBlack = music?.pureBlack == true) {
                 val onboarded by graph.settings.onboarded.collectAsStateWithLifecycle(initialValue = null)
                 LaunchedEffect(onboarded) { if (onboarded != null) ready = true }
                 CompositionLocalProvider(LocalPlayer provides player, LocalDownloads provides graph.downloads, dev.jotnar.skald.ui.playlists.LocalMusic provides graph.music) {

@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.Public
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -79,12 +81,15 @@ private val LYRIC_SIZES = listOf(0.85f, 1f, 1.2f)
  * tocar una línea salta a ese momento. Abajo, barra ondulada y controles.
  */
 @Composable
-fun LyricsScreen(repo: MusicRepository, onClose: () -> Unit) {
+fun LyricsScreen(repo: MusicRepository, onClose: () -> Unit, online: Boolean = false) {
     val player = LocalPlayer.current
     val now = player.current ?: run { LaunchedEffect(Unit) { onClose() }; return }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val lyrics by produceState<Result<Lyrics?>?>(null, now.id) { value = runCatching { repo.lyrics(now.id) } }
+    val durationMs = player.durationMs
+    val lyrics by produceState<Result<Lyrics?>?>(null, now.id, online) {
+        value = runCatching { repo.lyrics(now.id, now.title, now.artist, now.album, durationMs, online) }
+    }
     val fromServer = !now.id.startsWith(LOCAL)
     var starred by remember(now.id) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(now.id) { starred = repo.songInfo(now.id)?.starred }
@@ -101,7 +106,7 @@ fun LyricsScreen(repo: MusicRepository, onClose: () -> Unit) {
                     IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Back to player") }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Lyrics", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(600))
-                        if (l != null) Text(if (l.synced) "Synced" else "Not synced", fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant)
+                        if (l != null) Text((if (l.synced) "Synced" else "Not synced") + (l.source?.let { " · from $it" } ?: ""), fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant)
                     }
                     IconButton(onClick = { size = (size + 1) % LYRIC_SIZES.size }) { Icon(Icons.Outlined.TextFields, contentDescription = "Text size") }
                 }
@@ -136,6 +141,16 @@ fun LyricsScreen(repo: MusicRepository, onClose: () -> Unit) {
                             color = c.onSurfaceVariant, modifier = Modifier.align(Alignment.Center),
                         ) else LyricLines(l, LYRIC_SIZES[size])
                     }
+                }
+                // Lienzo "Lyrics found on LRCLIB" (aprobado): de dónde salió y qué se envió.
+                if (l?.source != null) Row(
+                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(c.surfaceContainer.copy(alpha = 0.85f)).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Outlined.Public, contentDescription = null, tint = c.primary)
+                    Text("Your server had none, so Skald found these on ${l.source}. Only the title, artist, album and length were sent.",
+                        fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
                 }
                 AnimatedVisibility(l?.synced == true) {
                     Row(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
