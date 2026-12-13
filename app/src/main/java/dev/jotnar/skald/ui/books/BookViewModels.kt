@@ -33,7 +33,7 @@ open class StartsPlayback(val absRepo: BookRepository, private val settings: Set
         starting = episodeId ?: itemId
         viewModelScope.launch {
             runCatching { absRepo.startSession(itemId, episodeId) }
-                .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = "This item has no playable audio." else play(s, settings.speechSpeed.first()) }
+                .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = "This item has no playable audio." else play(s, settings.sound(itemId).first().speed) }
                 .onFailure { playError = "Couldn't start playback: ${it.friendly()}" }
             starting = null
         }

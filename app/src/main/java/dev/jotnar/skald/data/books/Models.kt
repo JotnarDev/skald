@@ -20,6 +20,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class Chapter(val index: Int, val startSec: Double, val endSec: Double, val title: String)
 
+/** Marcador de Audiobookshelf: segundo del libro, texto (la nota, o el capítulo si no hay) y cuándo se creó. */
+data class Bookmark(val timeSec: Double, val title: String, val createdAt: Long)
+
 @Serializable data class BookDetail(val book: Book, val description: String?, val chapters: List<Chapter>)
 
 @Serializable data class Podcast(val id: String, val libraryId: String, val title: String, val author: String, val cover: String, val episodeCount: Int)

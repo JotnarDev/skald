@@ -67,7 +67,8 @@ import kotlinx.serialization.Serializable
     val title: String? = null,
 )
 
-@Serializable data class AMe(val mediaProgress: List<AProgress> = emptyList())
+@Serializable data class AMe(val mediaProgress: List<AProgress> = emptyList(), val bookmarks: List<ABookmark> = emptyList())
+@Serializable data class ABookmark(val libraryItemId: String = "", val title: String = "", val time: Double = 0.0, val createdAt: Long = 0)
 @Serializable data class AProgress(
     val libraryItemId: String = "",
     val episodeId: String? = null,

@@ -3,6 +3,7 @@ package dev.jotnar.skald.data.settings
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
@@ -24,6 +25,23 @@ data class LocalOptions(
     val mixed: Boolean = true,
     val skipShort: Boolean = true,
 )
+
+/**
+ * Ajustes de escucha de libros y podcasts. [skipBack]/[skipForward] en segundos (reproductor,
+ * notificación, auriculares y coche). [silence]/[boost]: valor para libros sin ajuste propio.
+ * [shake]: agitar para alargar el temporizador, [shakeMinutes] cuánto.
+ */
+data class Listening(
+    val skipBack: Int = 10,
+    val skipForward: Int = 30,
+    val silence: Boolean = false,
+    val boost: Boolean = false,
+    val shake: Boolean = true,
+    val shakeMinutes: Int = 5,
+)
+
+/** Cómo suena un libro o podcast: su velocidad ([ownSpeed] = propia, no la general) y el sonido. */
+data class Sound(val speed: Float = 1f, val ownSpeed: Boolean = false, val silence: Boolean = false, val boost: Boolean = false)
 
 /** Qué bibliotecas de Audiobookshelf mostrar. */
 data class AbsShow(val books: Boolean = true, val podcasts: Boolean = true)
@@ -51,7 +69,55 @@ class SettingsStore(private val context: Context) {
         val localSkipShort = booleanPreferencesKey("local_skip_short")
         val absBooks = booleanPreferencesKey("abs_books")
         val absPodcasts = booleanPreferencesKey("abs_podcasts")
+        val skipBack = intPreferencesKey("skip_back")
+        val skipForward = intPreferencesKey("skip_forward")
+        val silence = booleanPreferencesKey("skip_silence")
+        val boost = booleanPreferencesKey("voice_boost")
+        val shake = booleanPreferencesKey("shake_extend")
+        val shakeMinutes = intPreferencesKey("shake_minutes")
+        fun bookSpeed(id: String) = floatPreferencesKey("book_speed:$id")
+        fun bookSilence(id: String) = booleanPreferencesKey("book_silence:$id")
+        fun bookBoost(id: String) = booleanPreferencesKey("book_boost:$id")
     }
+
+    val listening: Flow<Listening> = context.settingsStore.data.map {
+        Listening(
+            it[K.skipBack] ?: 10, it[K.skipForward] ?: 30, it[K.silence] ?: false, it[K.boost] ?: false,
+            it[K.shake] ?: true, it[K.shakeMinutes] ?: 5,
+        )
+    }.distinctUntilChanged()
+
+    suspend fun setListening(f: (Listening) -> Listening) {
+        context.settingsStore.edit {
+            val l = f(Listening(it[K.skipBack] ?: 10, it[K.skipForward] ?: 30, it[K.silence] ?: false, it[K.boost] ?: false, it[K.shake] ?: true, it[K.shakeMinutes] ?: 5))
+            it[K.skipBack] = l.skipBack; it[K.skipForward] = l.skipForward; it[K.silence] = l.silence
+            it[K.boost] = l.boost; it[K.shake] = l.shake; it[K.shakeMinutes] = l.shakeMinutes
+        }
+    }
+
+    /**
+     * Sonido de un libro o podcast ([itemId] de Audiobookshelf; null = música, siempre 1× y sin efectos).
+     * Lo propio del libro manda; si no tiene, la velocidad general y los valores por defecto.
+     */
+    fun sound(itemId: String?): Flow<Sound> = context.settingsStore.data.map {
+        if (itemId == null) return@map Sound()
+        val own = it[K.bookSpeed(itemId)]
+        Sound(
+            speed = own ?: it[K.speechSpeed] ?: 1f, ownSpeed = own != null,
+            silence = it[K.bookSilence(itemId)] ?: it[K.silence] ?: false,
+            boost = it[K.bookBoost(itemId)] ?: it[K.boost] ?: false,
+        )
+    }.distinctUntilChanged()
+
+    /** Velocidad solo para este libro ([book] = true) o para todos (quita la propia del libro). */
+    suspend fun setSpeed(itemId: String, speed: Float, book: Boolean) {
+        context.settingsStore.edit {
+            if (book) it[K.bookSpeed(itemId)] = speed else { it.remove(K.bookSpeed(itemId)); it[K.speechSpeed] = speed }
+        }
+    }
+
+    suspend fun setBookSilence(itemId: String, on: Boolean) { context.settingsStore.edit { it[K.bookSilence(itemId)] = on } }
+    suspend fun setBookBoost(itemId: String, on: Boolean) { context.settingsStore.edit { it[K.bookBoost(itemId)] = on } }
 
     val localOptions: Flow<LocalOptions> = context.settingsStore.data.map {
         LocalOptions(it[K.localFolder] ?: "Music/", it[K.localTree], it[K.localLyrics] ?: true, it[K.localMixed] ?: true, it[K.localSkipShort] ?: true)

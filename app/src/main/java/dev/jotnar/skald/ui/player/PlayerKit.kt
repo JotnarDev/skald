@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -178,7 +181,12 @@ fun PlayButton(playing: Boolean, onClick: () -> Unit, size: Dp = 100.dp, icon: D
 
 /** Botón de salto sin fondo (anterior, siguiente, ±10/30 s), que se encoge al pulsar. */
 @Composable
-fun SkipButton(icon: ImageVector, description: String, onClick: () -> Unit, tint: Color, box: Dp = 64.dp, iconSize: Dp = 50.dp, enabled: Boolean = true) {
+fun SkipButton(icon: ImageVector, description: String, onClick: () -> Unit, tint: Color, box: Dp = 64.dp, iconSize: Dp = 50.dp, enabled: Boolean = true) =
+    SkipButton(description, onClick, tint, box, enabled) { Icon(icon, contentDescription = null, Modifier.size(iconSize)) }
+
+/** Igual, con el icono que se quiera dentro (saltos con número, [SkipIcon]). */
+@Composable
+fun SkipButton(description: String, onClick: () -> Unit, tint: Color, box: Dp = 64.dp, enabled: Boolean = true, icon: @Composable () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val scale by pressScale(source)
     Surface(
@@ -186,7 +194,7 @@ fun SkipButton(icon: ImageVector, description: String, onClick: () -> Unit, tint
         contentColor = if (enabled) tint else tint.copy(alpha = 0.38f), interactionSource = source,
         modifier = Modifier.size(box).graphicsLayer { scaleX = scale; scaleY = scale },
     ) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = description, Modifier.size(iconSize)) }
+        Box(Modifier.semantics { contentDescription = description }, contentAlignment = Alignment.Center) { icon() }
     }
 }
 

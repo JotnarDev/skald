@@ -72,6 +72,15 @@ class PlayerConnection(private val context: Context) {
     /** Temporizador para dormir, tal como lo publica el servicio. */
     var sleep by mutableStateOf<SleepState?>(null); private set
 
+    /** Último "más tiempo" del temporizador (agitando o con +5 min), para el aviso con "Undo". */
+    var sleepExtended by mutableStateOf<SleepExtended?>(null); private set
+
+    private fun readSleep(extras: Bundle) {
+        sleep = SleepState.from(extras)
+        sleepExtended = extras.getLong(Sleep.EXTENDED_AT).takeIf { it > 0 }
+            ?.let { SleepExtended(it, extras.getInt(Sleep.EXTENDED_MIN), extras.getBoolean(Sleep.EXTENDED_SHAKE)) }
+    }
+
     /** Cola en orden de reproducción (respeta el modo aleatorio). */
     var queue by mutableStateOf<List<QueueItem>>(emptyList()); private set
 
@@ -88,7 +97,7 @@ class PlayerConnection(private val context: Context) {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token)
             .setListener(object : MediaController.Listener {
-                override fun onExtrasChanged(controller: MediaController, extras: Bundle) { sleep = SleepState.from(extras) }
+                override fun onExtrasChanged(controller: MediaController, extras: Bundle) { readSleep(extras) }
             })
             .buildAsync()
         future.addListener({
@@ -97,7 +106,7 @@ class PlayerConnection(private val context: Context) {
             c.addListener(listener)
             sync(c)
             syncQueue(c)
-            sleep = SleepState.from(c.sessionExtras)
+            readSleep(c.sessionExtras)
             pendingSearch?.let { q -> pendingSearch = null; playFromSearch(q) }
             pending?.invoke(c); pending = null
         }, ContextCompat.getMainExecutor(context))
@@ -170,6 +179,8 @@ class PlayerConnection(private val context: Context) {
     fun sleepAtEndOfTrack() = sleepCommand(Bundle().apply { putString(Sleep.MODE, "track") })
     fun sleepAtChapterEnd(endSec: Double) = sleepCommand(Bundle().apply { putString(Sleep.MODE, "chapter"); putDouble(Sleep.CHAPTER_END, endSec) })
     fun cancelSleep() = run { sendCustomCommand(Sleep.cancelCommand, Bundle.EMPTY) }
+    fun extendSleep(minutes: Int) = run { sendCustomCommand(Sleep.extendCommand, Bundle().apply { putInt(Sleep.MINUTES, minutes) }) }
+    fun undoSleepExtend() = run { sendCustomCommand(Sleep.undoCommand, Bundle.EMPTY) }
 
     private fun run(block: MediaController.() -> Unit) {
         controller?.block() ?: run { pending = block; connect() }
@@ -261,6 +272,9 @@ class PlayerConnection(private val context: Context) {
 
 /** Elemento de la cola; [index] es su posición real en el reproductor. */
 data class QueueItem(val index: Int, val id: String, val title: String, val artist: String, val cover: String?, val durationMs: Long, val current: Boolean)
+
+/** Cuándo se sumó tiempo al temporizador, cuánto y si fue agitando. */
+data class SleepExtended(val at: Long, val minutes: Int, val shake: Boolean)
 
 sealed interface SleepState {
     data class Minutes(val endsAt: Long) : SleepState

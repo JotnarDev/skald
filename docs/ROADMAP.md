@@ -21,7 +21,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 | Colas separadas música / voz | 🟡 | Una cola; la de música se guarda y se recupera desde Inicio |
 | Estado por cola | 🟡 | Posición sí; velocidad global de voz; shuffle/repeat no por cola |
 | Puntos de reanudación | ✅ | Libros y podcasts (en ABS) |
-| Historial de posiciones | ❌ | Fase 1 |
+| Historial de posiciones | ✅ | Últimas 20 por libro, en el teléfono |
 
 ### 3. Motor de audio
 | Punto | Estado | Notas |
@@ -37,14 +37,14 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 ### 4. Podcasts y audiolibros
 | Punto | Estado | Notas |
 |---|---|---|
-| Velocidad granular / por libro | 🟡 | 10 valores fijos 0,8–3×, uno global. Fase 1 |
+| Velocidad granular / por libro | ✅ | 0,5–3× en pasos de 0,05; propia por libro/podcast o general |
 | Corrección de tono | ✅ | Media3 (Sonic) |
-| Saltar silencios | ❌ | Fase 1 |
-| Realce de voz | ❌ | Fase 1 |
+| Saltar silencios | ✅ | Por libro, con valor por defecto |
+| Realce de voz | ✅ | Compresor + limitador (DynamicsProcessing) |
 | Capítulos | ✅ | Lista, salto, progreso |
-| Marcadores con notas | 🟡 | Se crean en ABS con título automático; falta nota y lista. Fase 1 |
-| Temporizador | 🟡 | Minutos con fundido, fin de canción/capítulo; falta agitar para alargar. Fase 1 |
-| Saltos configurables | ❌ | Fijos −10/+30. Fase 1 |
+| Marcadores con notas | ✅ | En ABS: crear con nota, lista, editar, borrar |
+| Temporizador | ✅ | + agitar para sumar 5/10/15 min, +5 min, deshacer |
+| Saltos configurables | ✅ | 5–30 s atrás, 10–60 s adelante; también notificación, auriculares y coche |
 
 ### 5. Offline y datos
 | Punto | Estado | Notas |
@@ -76,13 +76,13 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 
 ## Fases
 
-1. **Escucha de voz** ← en curso
-   - [ ] Saltar silencios y realce de voz
-   - [ ] Saltos configurables (−5/10/15/30, +10/15/30/45/60)
-   - [ ] Velocidad en pasos de 0,05 + velocidad por libro/serie
-   - [ ] Marcadores con nota y lista
-   - [ ] Agitar para alargar el temporizador
-   - [ ] Historial de posiciones (20 por libro, "volver aquí")
+1. **Escucha de voz** ✅ (2026-12-13; velocidad por libro o podcast, no por serie)
+   - [x] Saltar silencios y realce de voz
+   - [x] Saltos configurables (−5/10/15/30, +10/15/30/45/60)
+   - [x] Velocidad en pasos de 0,05 + velocidad por libro/serie
+   - [x] Marcadores con nota y lista
+   - [x] Agitar para alargar el temporizador
+   - [x] Historial de posiciones (20 por libro, "volver aquí")
 2. **Datos y offline**: transcodificar con datos, pre-caché, tope de almacenamiento, colecciones siempre offline, auto-descarga de episodios.
 3. **Música**: mix instantáneo, ReplayGain, LRCLIB, varios artistas + compositor, AMOLED, verificar gapless.
 4. **Colas de verdad**: cola de música y cola de voz independientes con su estado.

@@ -234,7 +234,7 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String) 
         val s = graph.books.startSession(itemId, episodeId) ?: return null
         if (s.tracks.isEmpty()) return null
         val (index, pos) = s.locate(s.startSec)
-        return Resolved(s.toMediaItems(), index, pos, graph.settings.speechSpeed.first())
+        return Resolved(s.toMediaItems(), index, pos, graph.settings.sound(itemId).first().speed)
     }
 
     /** Búsqueda por voz: canciones primero, luego álbumes, luego libros y podcasts. */

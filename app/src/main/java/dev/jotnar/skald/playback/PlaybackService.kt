@@ -46,6 +46,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flatMapLatest
 
 /**
  * Servicio de reproducción: ExoPlayer + MediaLibrarySession (notificación, pantalla de bloqueo, Bluetooth
@@ -60,6 +61,12 @@ class PlaybackService : MediaLibraryService() {
     private var scrobbleJob: Job? = null
     private var absTracker: AbsSessionTracker? = null
     private var sleep: SleepTimer? = null
+    private var boost: VoiceBoost? = null
+    private var recorder: PositionRecorder? = null
+    /** Ajustes de escucha al día (saltos, agitar…), leídos sin esperar. */
+    @Volatile private var listening = dev.jotnar.skald.data.settings.Listening()
+    /** Libro o podcast que suena (id de Audiobookshelf), o null con música. */
+    private val currentBook = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     override fun onCreate() {
         super.onCreate()
@@ -79,19 +86,39 @@ class PlaybackService : MediaLibraryService() {
             .setSeekForwardIncrementMs(30_000)
             .build()
         absTracker = AbsSessionTracker(player, graph.books, scope, graph.scope)
+        boost = VoiceBoost(player)
+        recorder = PositionRecorder(player, graph.positions)
+        scope.launch {
+            graph.settings.listening.collect { l ->
+                val changed = l.skipBack != listening.skipBack || l.skipForward != listening.skipForward
+                listening = l
+                if (changed) { spokenButtons = null; updateButtons(player.currentMediaItem) }
+            }
+        }
+        // Velocidad, saltar silencios y realce de voz del libro que suena (la música va siempre a 1× sin efectos).
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        scope.launch {
+            currentBook.flatMapLatest { graph.settings.sound(it) }.collect { sound ->
+                if (player.playbackParameters.speed != sound.speed) player.setPlaybackSpeed(sound.speed)
+                player.skipSilenceEnabled = sound.silence
+                boost?.set(sound.boost)
+            }
+        }
+        val skipper = SkipPlayer(player, { listening.skipBack }, { listening.skipForward })
 
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         tree = LibraryTree(graph, packageName)
-        session = MediaLibrarySession.Builder(this, player, object : MediaLibrarySession.Callback {
+        session = MediaLibrarySession.Builder(this, skipper, object : MediaLibrarySession.Callback {
                 override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
                     val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                     // Solo la propia app (y su notificación) recibe además las órdenes del temporizador.
                     if (session.isMediaNotificationController(controller) || controller.packageName == packageName) {
                         result.setAvailableSessionCommands(
-                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(Sleep.setCommand).add(Sleep.cancelCommand).build()
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(Sleep.setCommand).add(Sleep.cancelCommand)
+                                .add(Sleep.extendCommand).add(Sleep.undoCommand).build()
                         )
                     }
                     return result.build()
@@ -162,6 +189,8 @@ class PlaybackService : MediaLibraryService() {
                     when (customCommand.customAction) {
                         Sleep.SET -> sleep?.set(args)
                         Sleep.CANCEL -> sleep?.cancel()
+                        Sleep.EXTEND -> sleep?.extend(args.getInt(Sleep.MINUTES, 5))
+                        Sleep.UNDO -> sleep?.undoExtend()
                         else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
                     }
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -182,7 +211,7 @@ class PlaybackService : MediaLibraryService() {
             .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(dataSource).build()))
             .build()
 
-        sleep = SleepTimer(player, scope) { extras -> session?.setSessionExtras(extras) }
+        sleep = SleepTimer(this, player, scope, { listening }, { recorder?.sleepFired() }) { extras -> session?.setSessionExtras(extras) }
 
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_player) }
@@ -190,6 +219,7 @@ class PlaybackService : MediaLibraryService() {
 
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                currentBook.value = mediaItem?.absItem()
                 publishWidget(player)
                 startScrobble(player, graph)
                 updateButtons(mediaItem)
@@ -238,7 +268,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Libros y podcasts: -10 s / +30 s en la notificación y el Bluetooth; música: anterior/siguiente. */
+    /** Libros y podcasts: los saltos de Ajustes en la notificación y el Bluetooth; música: anterior/siguiente. */
     private var spokenButtons: Boolean? = null
     private fun updateButtons(item: MediaItem?) {
         val spoken = item?.mediaMetadata?.extras?.getString(EXTRA_ABS_SESSION) != null
@@ -246,12 +276,21 @@ class PlaybackService : MediaLibraryService() {
         spokenButtons = spoken
         session?.setMediaButtonPreferences(
             if (!spoken) emptyList() else listOf(
-                CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10).setPlayerCommand(Player.COMMAND_SEEK_BACK)
-                    .setDisplayName("Back 10 seconds").setSlots(CommandButton.SLOT_BACK).build(),
-                CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_30).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-                    .setDisplayName("Forward 30 seconds").setSlots(CommandButton.SLOT_FORWARD).build(),
+                CommandButton.Builder(backIcon(listening.skipBack)).setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                    .setDisplayName("Back ${listening.skipBack} seconds").setSlots(CommandButton.SLOT_BACK).build(),
+                CommandButton.Builder(forwardIcon(listening.skipForward)).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                    .setDisplayName("Forward ${listening.skipForward} seconds").setSlots(CommandButton.SLOT_FORWARD).build(),
             )
         )
+    }
+
+    private fun backIcon(sec: Int) = when (sec) {
+        5 -> CommandButton.ICON_SKIP_BACK_5; 10 -> CommandButton.ICON_SKIP_BACK_10
+        15 -> CommandButton.ICON_SKIP_BACK_15; 30 -> CommandButton.ICON_SKIP_BACK_30; else -> CommandButton.ICON_SKIP_BACK
+    }
+    private fun forwardIcon(sec: Int) = when (sec) {
+        5 -> CommandButton.ICON_SKIP_FORWARD_5; 10 -> CommandButton.ICON_SKIP_FORWARD_10
+        15 -> CommandButton.ICON_SKIP_FORWARD_15; 30 -> CommandButton.ICON_SKIP_FORWARD_30; else -> CommandButton.ICON_SKIP_FORWARD
     }
 
     /** Guarda la cola de música y la posición para "Continue listening" en Inicio. */
@@ -296,6 +335,8 @@ class PlaybackService : MediaLibraryService() {
         val app = applicationContext
         (application as SkaldApplication).graph.scope.launch { WidgetState.publish(app, WidgetState.load(app).copy(playing = false)) }
         sleep?.release()
+        boost?.close()
+        recorder?.release()
         session?.player?.let { rememberQueue(it, (application as SkaldApplication).graph) }
         absTracker?.release()
         scope.cancel()

@@ -32,7 +32,10 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
   Other users' public playlists can be played but not edited
 
 **Audiobooks and podcasts**
-- Chapters, playback speed, −10 s / +30 s buttons (also in the notification and on Bluetooth)
+- Chapters, and skip buttons you choose in Settings (5–30 s back, 10–60 s forward), also in the notification, headphones and the car
+- *Speed & sound*: 0.5–3× in 0.05 steps, for this book only or for all; **skip silence** and **voice boost** per book
+- **Bookmarks with notes**, saved in Audiobookshelf: add, list, jump, edit, delete
+- **Position history**: where you were before each long jump, pause or sleep timer, with "Go back" (kept on the phone)
 - Audiobooks filtered by All · In progress · Not started · Finished and sorted by recent, added, title or author;
   mark a book as finished (or not) from its page
 - Podcasts: latest episodes across your shows, an Unplayed filter and Play latest on each show
@@ -42,7 +45,7 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 - Media3 playback: background, notification, lock screen, Bluetooth headsets
 - Home screen that picks up where you left off: Continue listening, recently played and added albums,
   new episodes, downloads
-- Sleep timer: minutes (with fade-out), end of song or end of chapter
+- Sleep timer: minutes (with fade-out), end of song or end of chapter; **shake the phone** at the end to add 5/10/15 minutes (with Undo)
 - Editable queue: drag to reorder, swipe to remove, play next, add to queue
 - One search for everything (servers and phone, accent-insensitive)
 

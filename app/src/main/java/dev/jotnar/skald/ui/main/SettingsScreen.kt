@@ -90,8 +90,14 @@ import dev.jotnar.skald.data.settings.Sources
 import dev.jotnar.skald.data.sources.AccountHealth
 import dev.jotnar.skald.ui.components.entrance
 import dev.jotnar.skald.ui.components.rise
-import dev.jotnar.skald.ui.player.SPEEDS
-import dev.jotnar.skald.ui.player.speedLabel
+import dev.jotnar.skald.data.settings.Listening
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.jotnar.skald.ui.player.speedText
 import dev.jotnar.skald.ui.setup.morphCorner
 import dev.jotnar.skald.ui.setup.pressScale
 import dev.jotnar.skald.ui.theme.GoogleSans
@@ -129,6 +135,7 @@ fun SettingsScreen(
     var absHealth by remember { mutableStateOf<AccountHealth>(AccountHealth.Checking) }
     var confirmSignOut by remember { mutableStateOf<String?>(null) }
     var pickSpeed by remember { mutableStateOf(false) }
+    var pickSkip by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(music) { music?.let { musicHealth = AccountHealth.Checking; musicHealth = graph.accountService.checkMusicServer(it) } }
     LaunchedEffect(abs) { abs?.let { absHealth = AccountHealth.Checking; absHealth = graph.accountService.checkAudiobookshelf(it) } }
     fun setSources(s: Sources) { scope.launch { graph.settings.setSources(s) } }
@@ -184,13 +191,25 @@ fun SettingsScreen(
                 }
             }
 
-            // Reproducción
+            // Escucha (lienzo "Settings · listening + skip picker", aprobado)
             val speed by graph.settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1f)
+            val listening by graph.settings.listening.collectAsStateWithLifecycle(Listening())
+            val setListening = { f: (Listening) -> Listening -> scope.launch { graph.settings.setListening(f) }; Unit }
             Column(Modifier.rise(parts[2].value, px)) {
-                Section("Playback")
-                SettingRow(Icons.Rounded.Replay10, "Skip back", "For audiobooks and podcasts", value = "10 s")
-                SettingRow(Icons.Rounded.Forward30, "Skip forward", "For audiobooks and podcasts", value = "30 s")
-                SettingRow(Icons.Outlined.Speed, "Default speed", "Audiobooks and podcasts", value = speedLabel(speed), onClick = { pickSpeed = true })
+                Section("Listening")
+                SettingRow(Icons.Rounded.Replay, "Skip back", "Audiobooks and podcasts", value = "${listening.skipBack} s", onClick = { pickSkip = "back" })
+                SettingRow(Icons.Rounded.Replay, "Skip forward", "Audiobooks and podcasts", value = "${listening.skipForward} s", onClick = { pickSkip = "forward" }, mirrorIcon = true)
+                SettingRow(Icons.Outlined.Speed, "Default speed", "Books without their own speed", value = speedText(speed), onClick = { pickSpeed = true })
+                SwitchRow(Icons.Outlined.ContentCut, "Skip silence", "Default for new books", listening.silence, { on -> setListening { it.copy(silence = on) } })
+                SwitchRow(Icons.Outlined.RecordVoiceOver, "Voice boost", "Default for new books", listening.boost, { on -> setListening { it.copy(boost = on) } })
+                SwitchRow(Icons.Outlined.Vibration, "Shake to add time", "While the sleep timer fades out", listening.shake, { on -> setListening { it.copy(shake = on) } })
+            }
+            pickSkip?.let { which ->
+                val back = which == "back"
+                SkipDialog(
+                    back = back, current = if (back) listening.skipBack else listening.skipForward,
+                    onDismiss = { pickSkip = null },
+                ) { v -> pickSkip = null; setListening { if (back) it.copy(skipBack = v) else it.copy(skipForward = v) } }
             }
 
             // Sincronización
@@ -312,11 +331,38 @@ private fun SpeedDialog(current: Float, onDismiss: () -> Unit, onPick: (Float) -
     title = { Text("Default speed") },
     text = {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SPEEDS.forEach { v -> FilterChip(selected = v == current, onClick = { onPick(v) }, label = { Text(speedLabel(v)) }) }
+            DEFAULT_SPEEDS.forEach { v -> FilterChip(selected = v == current, onClick = { onPick(v) }, label = { Text(speedText(v)) }) }
         }
     },
     confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
 )
+
+private val DEFAULT_SPEEDS = listOf(0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
+
+/** Elegir cuánto salta "atrás" (5–30 s) o "adelante" (10–60 s). */
+@Composable
+private fun SkipDialog(back: Boolean, current: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    var choice by remember { mutableIntStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Replay, null, Modifier.graphicsLayer { if (!back) scaleX = -1f }) },
+        title = { Text(if (back) "Skip back" else "Skip forward") },
+        text = {
+            Column {
+                Text("Player, notification, headphones and car", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp))
+                (if (back) listOf(5, 10, 15, 30) else listOf(10, 15, 30, 45, 60)).forEach { v ->
+                    Row(Modifier.fillMaxWidth().height(48.dp).clickable { choice = v }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = choice == v, onClick = { choice = v })
+                        Text("$v seconds", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick(choice) }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
 
 private fun host(url: String) = url.toHttpUrlOrNull()?.let { if (it.port == 80 || it.port == 443) it.host else "${it.host}:${it.port}" } ?: url
 
@@ -413,6 +459,7 @@ private fun SettingRow(
     icon: ImageVector, title: String, subtitle: String,
     value: String? = null, onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    mirrorIcon: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     Row(
@@ -420,7 +467,7 @@ private fun SettingRow(
             .heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = c.onSurfaceVariant)
+        Icon(icon, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.graphicsLayer { if (mirrorIcon) scaleX = -1f })
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(title, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 20.sp)
             Text(subtitle, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.onSurfaceVariant)
@@ -432,4 +479,4 @@ private fun SettingRow(
 
 @Composable
 private fun SwitchRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) =
-    SettingRow(icon, title, subtitle, onClick = { onChange(!checked) }) { Switch(checked = checked, onCheckedChange = onChange) }
+    SettingRow(icon, title, subtitle, onClick = { onChange(!checked) }, trailing = { Switch(checked = checked, onCheckedChange = onChange) })

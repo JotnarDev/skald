@@ -4,6 +4,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.buildJsonObject
 import dev.jotnar.skald.data.books.Book
 import dev.jotnar.skald.data.books.BookDetail
+import dev.jotnar.skald.data.books.Bookmark
 import dev.jotnar.skald.data.books.Chapter
 import dev.jotnar.skald.data.books.Episode
 import dev.jotnar.skald.data.books.InProgress
@@ -61,6 +62,24 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
         val body = buildJsonObject { put("time", timeSec); put("title", title) }.toString()
         post<Unit>(null, "api/me/item/$itemId/bookmark", body)
     }
+
+    /** Marcadores de un libro, del más avanzado al primero. */
+    suspend fun bookmarks(itemId: String): List<Bookmark> = get(AMe.serializer(), "api/me")?.bookmarks.orEmpty()
+        .filter { it.libraryItemId == itemId }.map { Bookmark(it.time, it.title, it.createdAt) }.sortedByDescending { it.timeSec }
+
+    /** Cambia el texto de un marcador (PATCH /api/me/item/:id/bookmark), solo al guardarlo. */
+    suspend fun renameBookmark(itemId: String, timeSec: Double, title: String) {
+        val body = buildJsonObject { put("time", timeSec.asTime()); put("title", title) }.toString()
+        send<Unit>(null, Request.Builder().url(url("api/me/item/$itemId/bookmark")).patch(body.toRequestBody(JSON)).build())
+    }
+
+    /** Borra un marcador (DELETE /api/me/item/:id/bookmark/:time), solo al pulsar "Delete". */
+    suspend fun deleteBookmark(itemId: String, timeSec: Double) {
+        send<Unit>(null, Request.Builder().url(url("api/me/item/$itemId/bookmark/${timeSec.asTime()}")).delete().build())
+    }
+
+    /** Audiobookshelf identifica el marcador por su segundo: entero si lo es ("125", no "125.0"). */
+    private fun Double.asTime(): Number = if (this % 1.0 == 0.0) toLong() else this
 
     suspend fun libraries(): List<ALibrary> = get(ALibraries.serializer(), "api/libraries")?.libraries.orEmpty().sortedBy { it.displayOrder }
 

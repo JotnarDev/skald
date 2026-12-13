@@ -185,6 +185,12 @@ class BookRepository(
         (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).addBookmark(itemId, timeSec, title)
     }
 
+    suspend fun bookmarks(itemId: String): List<Bookmark> = (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).bookmarks(itemId)
+    suspend fun renameBookmark(itemId: String, timeSec: Double, title: String) =
+        (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).renameBookmark(itemId, timeSec, title)
+    suspend fun deleteBookmark(itemId: String, timeSec: Double) =
+        (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).deleteBookmark(itemId, timeSec)
+
     suspend fun startSession(itemId: String, episodeId: String?): PlaybackSession? {
         val l = lib() ?: return null
         runCatching { flushPending() }

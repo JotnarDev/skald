@@ -222,11 +222,10 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<NowPlayingKey>(metadata = slideUp) {
                 val playing = LocalPlayer.current.current
                 if (playing?.isSpoken == true) SpokenPlayer(
+                    graph = graph,
                     chapters = rememberChapters(graph),
                     onClose = back,
-                    onSpeed = { speed -> player.changeSpeed(speed); scope.launch { graph.settings.setSpeechSpeed(speed) } },
                     onOpenItem = playing.absItemId?.let { id -> { open(if (playing.isPodcast) PodcastKey(id) else BookKey(id)) } },
-                    onBookmark = if (playing.isPodcast) null else playing.absItemId?.let { id -> { sec: Int, title: String -> graph.books.addBookmark(id, sec, title) } },
                 ) else NowPlayingScreen(
                     repo = graph.music,
                     onClose = back,

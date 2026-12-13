@@ -73,7 +73,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.jotnar.skald.AppGraph
+import dev.jotnar.skald.data.books.Bookmark
 import dev.jotnar.skald.data.books.Chapter
+import dev.jotnar.skald.data.settings.Listening
+import dev.jotnar.skald.data.settings.Sound
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Vibration
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jotnar.skald.ui.books.spokenDuration
 import dev.jotnar.skald.ui.components.Cover
 import dev.jotnar.skald.ui.components.entrance
@@ -85,9 +92,36 @@ import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import dev.jotnar.skald.ui.theme.SpokenTheme
 import kotlinx.coroutines.launch
 
-val SPEEDS = listOf(0.8f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f, 2.5f, 3f)
-
-fun speedLabel(s: Float) = (if (s % 1f == 0f) "%.1f" else "%s").format(if (s % 1f == 0f) s else s.toString().trimEnd('0')) + "×"
+/**
+ * Aviso arriba cuando agitar el teléfono sumó minutos al temporizador, con "Undo" (lienzo
+ * "Sleep timer · shake to add time", aprobado). Se va solo a los 6 s.
+ */
+@Composable
+fun ShakeNotice(modifier: Modifier = Modifier) {
+    val player = LocalPlayer.current
+    val ext = player.sleepExtended
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(ext?.at) {
+        if (ext == null || !ext.shake || System.currentTimeMillis() - ext.at > 8_000) return@LaunchedEffect
+        visible = true; kotlinx.coroutines.delay(6_000); visible = false
+    }
+    val m = MaterialTheme.motionScheme
+    AnimatedVisibility(visible, modifier, enter = fadeIn(m.defaultEffectsSpec()) + scaleIn(m.fastSpatialSpec(), 0.9f), exit = fadeOut(m.fastEffectsSpec())) {
+        Surface(
+            shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            shadowElevation = 6.dp, modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(56.dp),
+        ) {
+            Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Vibration, contentDescription = null)
+                Text("Shaken · ${ext?.minutes ?: 0} more minutes", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp,
+                    modifier = Modifier.weight(1f).padding(start = 12.dp))
+                androidx.compose.material3.TextButton(onClick = { visible = false; player.undoSleepExtend() }) {
+                    Text("Undo", color = MaterialTheme.colorScheme.inversePrimary, fontWeight = FontWeight(600))
+                }
+            }
+        }
+    }
+}
 
 /** "11 h 32 m" / "18 m". */
 private fun hm(sec: Double): String {
@@ -105,16 +139,33 @@ private fun hm(sec: Double): String {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SpokenPlayer(
+    graph: AppGraph,
     chapters: List<Chapter>,
     onClose: () -> Unit,
-    onSpeed: (Float) -> Unit,
     onOpenItem: (() -> Unit)?,
-    onBookmark: (suspend (timeSec: Int, title: String) -> Unit)?,
 ) {
     val player = LocalPlayer.current
     val now = player.current ?: run { LaunchedEffect(Unit) { onClose() }; return }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val itemId = now.absItemId
+    val sound by remember(itemId) { graph.settings.sound(itemId) }.collectAsStateWithLifecycle(Sound(player.speed))
+    val generalSpeed by graph.settings.speechSpeed.collectAsStateWithLifecycle(1f)
+    val listening by graph.settings.listening.collectAsStateWithLifecycle(Listening())
+    val marks by graph.positions.marks.collectAsStateWithLifecycle()
+    val historyKey = itemId?.let { id -> now.absEpisodeId?.let { "$id/$it" } ?: id }
+    // Marcadores de Audiobookshelf (solo libros): se leen al abrir la hoja y tras cada cambio.
+    var bookmarks by remember(itemId) { mutableStateOf<List<Bookmark>?>(null) }
+    var bookmarksError by remember(itemId) { mutableStateOf<String?>(null) }
+    var bookmarksLoading by remember(itemId) { mutableStateOf(false) }
+    val canBookmark = !now.isPodcast && itemId != null
+    suspend fun reloadBookmarks() {
+        if (!canBookmark) return
+        bookmarksLoading = true
+        runCatching { graph.books.bookmarks(itemId) }
+            .onSuccess { bookmarks = it; bookmarksError = null }
+            .onFailure { bookmarksError = "Couldn't load bookmarks from Audiobookshelf" }
+        bookmarksLoading = false
+    }
     SpokenTheme(podcast = now.isPodcast) {
         val c = MaterialTheme.colorScheme
         val m = MaterialTheme.motionScheme
@@ -129,10 +180,12 @@ fun SpokenPlayer(
         var showSpeed by remember { mutableStateOf(false) }
         var showSleep by remember { mutableStateOf(false) }
         var showChapters by remember { mutableStateOf(false) }
+        var showMarks by remember { mutableStateOf(false) }
         var menu by remember { mutableStateOf(false) }
         var drag by remember { mutableStateOf<Float?>(null) }
         val sleepLabel = rememberSleepLabel()
 
+        Box(Modifier.fillMaxSize()) {
         Surface(color = c.surface, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 PlayerHeader(if (now.isPodcast) "Podcast" else "Audiobook", if (now.isPodcast) now.artist else now.title, onClose) {
@@ -207,9 +260,13 @@ fun SpokenPlayer(
                         { chapters.getOrNull(if (pos - segStart > 3) chapterIndex else chapterIndex - 1)?.let { player.seekGlobal(it.startSec) } ?: player.seekGlobal(0.0) },
                         tint = c.onSurfaceVariant, box = 48.dp, iconSize = 30.dp,
                     )
-                    SkipButton(Icons.Rounded.Replay10, "Back 10 seconds", { player.skip(-10) }, tint = c.onPrimaryContainer)
+                    SkipButton("Back ${listening.skipBack} seconds", { player.skip(-listening.skipBack) }, tint = c.onPrimaryContainer) {
+                        SkipIcon(back = true, seconds = listening.skipBack, size = 50.dp)
+                    }
                     PlayButton(player.isPlaying, player::toggle, icon = 44.dp)
-                    SkipButton(Icons.Rounded.Forward30, "Forward 30 seconds", { player.skip(30) }, tint = c.onPrimaryContainer)
+                    SkipButton("Forward ${listening.skipForward} seconds", { player.skip(listening.skipForward) }, tint = c.onPrimaryContainer) {
+                        SkipIcon(back = false, seconds = listening.skipForward, size = 50.dp)
+                    }
                     SkipButton(
                         Icons.Rounded.SkipNext, "Next chapter",
                         { chapters.getOrNull(chapterIndex + 1)?.let { player.seekGlobal(it.startSec) } },
@@ -222,7 +279,7 @@ fun SpokenPlayer(
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).rise(parts[3].value, px), horizontalArrangement = Arrangement.SpaceAround) {
                     val pill = c.surfaceContainerHighest
                     ActionPill("Speed", { showSpeed = true }, c.primary, pill) {
-                        Text(speedLabel(player.speed), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(650))
+                        Text(speedText(player.speed).replace(".0×", "×"), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(650))
                     }
                     ActionPill(sleepLabel ?: "Sleep", { showSleep = true }, if (sleepLabel != null) c.primary else c.onSurfaceVariant, pill) {
                         Icon(Icons.Outlined.Bedtime, contentDescription = null)
@@ -230,31 +287,46 @@ fun SpokenPlayer(
                     if (chapters.isNotEmpty()) ActionPill("Chapters", { showChapters = true }, c.onSurfaceVariant, pill) {
                         Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, contentDescription = null)
                     }
-                    if (onBookmark != null) ActionPill("Bookmark", {
-                        val at = pos.toInt()
-                        val title = chapter?.title ?: "Bookmark"
-                        scope.launch {
-                            runCatching { onBookmark(at, title) }
-                                .onSuccess { Toast.makeText(context, "Bookmark added at ${formatDuration(at * 1000L)}", Toast.LENGTH_SHORT).show() }
-                                .onFailure { Toast.makeText(context, "Couldn't add the bookmark", Toast.LENGTH_SHORT).show() }
-                        }
+                    if (historyKey != null) ActionPill(if (canBookmark) "Bookmark" else "History", {
+                        showMarks = true
+                        scope.launch { reloadBookmarks() }
                     }, c.onSurfaceVariant, pill) {
-                        Icon(Icons.Outlined.BookmarkAdd, contentDescription = null)
+                        Icon(if (canBookmark) Icons.Outlined.BookmarkAdd else Icons.Outlined.History, contentDescription = null)
                     }
                 }
             }
         }
-
-        if (showSpeed) ModalBottomSheet(onDismissRequest = { showSpeed = false }) {
-            Text("Playback speed", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
-            FlowRow(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SPEEDS.forEach { s ->
-                    FilterChip(selected = player.speed == s, onClick = { onSpeed(s); showSpeed = false }, label = { Text(speedLabel(s)) })
-                }
-            }
-            Spacer(Modifier.height(24.dp))
+        ShakeNotice(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp))
         }
-        if (showSleep) SleepTimerSheet(chapterEnd = chapter?.endSec, spoken = true, onDismiss = { showSleep = false })
+
+        if (showSpeed && itemId != null) SpeedSoundSheet(
+            title = if (now.isPodcast) now.artist else now.title, podcast = now.isPodcast, sound = sound, generalSpeed = generalSpeed,
+            remainingSec = (total - pos).coerceAtLeast(0.0),
+            onSpeed = { v, book -> player.changeSpeed(v); scope.launch { graph.settings.setSpeed(itemId, v, book) } },
+            onSilence = { on -> scope.launch { graph.settings.setBookSilence(itemId, on) } },
+            onBoost = { on -> scope.launch { graph.settings.setBookBoost(itemId, on) } },
+            onDismiss = { showSpeed = false },
+        )
+        if (showMarks && historyKey != null) BookmarksSheet(
+            title = now.title, chapters = chapters, positionSec = pos,
+            bookmarks = if (canBookmark) bookmarks ?: if (bookmarksLoading || bookmarksError != null) null else emptyList() else null,
+            bookmarksError = bookmarksError, loading = canBookmark && bookmarksLoading,
+            history = marks[historyKey].orEmpty(),
+            onJump = { player.seekGlobal(it) },
+            onAdd = { note ->
+                val at = pos.toInt()
+                graph.books.addBookmark(itemId, at, note.ifEmpty { chapter?.title ?: "Bookmark" })
+                reloadBookmarks()
+            },
+            onRename = { b, t -> graph.books.renameBookmark(itemId, b.timeSec, t); reloadBookmarks() },
+            onDelete = { b -> graph.books.deleteBookmark(itemId, b.timeSec); reloadBookmarks() },
+            onDismiss = { showMarks = false },
+        )
+        if (showSleep) SleepTimerSheet(
+            chapterEnd = chapter?.endSec, spoken = true, onDismiss = { showSleep = false },
+            chapterName = chapter?.let { "Ch. ${chapterIndex + 1}" }, listening = listening,
+            onListening = { f -> scope.launch { graph.settings.setListening(f) } },
+        )
         if (showChapters) ChaptersSheet(chapters, total, onDismiss = { showChapters = false })
     }
 }

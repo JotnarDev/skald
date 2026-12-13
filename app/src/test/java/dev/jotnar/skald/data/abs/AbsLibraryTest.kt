@@ -54,6 +54,33 @@ class AbsLibraryTest {
         assertEquals(2, s.chapters.size)
     }
 
+    @Test fun bookmarksAreFilteredSortedAndAddressedByTime() = runTest {
+        respond("""{"mediaProgress":[],"bookmarks":[
+            {"libraryItemId":"b1","title":"Later","time":125,"createdAt":2},
+            {"libraryItemId":"other","title":"No","time":1,"createdAt":1},
+            {"libraryItemId":"b1","title":"Earlier","time":10.5,"createdAt":3}]}""")
+        val list = lib.bookmarks("b1")
+        assertEquals(listOf("Later", "Earlier"), list.map { it.title })
+        assertEquals("/abs/api/me", server.takeRequest().url.encodedPath)
+
+        respond("{}")
+        lib.renameBookmark("b1", 125.0, "New note")
+        val patch = server.takeRequest()
+        assertEquals("PATCH", patch.method)
+        assertEquals("/abs/api/me/item/b1/bookmark", patch.url.encodedPath)
+        assertEquals("""{"time":125,"title":"New note"}""", patch.body!!.utf8())
+
+        respond("{}")
+        lib.deleteBookmark("b1", 125.0)
+        val del = server.takeRequest()
+        assertEquals("DELETE", del.method)
+        assertEquals("/abs/api/me/item/b1/bookmark/125", del.url.encodedPath)
+
+        respond("{}")
+        lib.deleteBookmark("b1", 10.5)
+        assertEquals("/abs/api/me/item/b1/bookmark/10.5", server.takeRequest().url.encodedPath)
+    }
+
     @Test fun contentPathKeepsOrAddsSubdirectory() {
         val base = server.url("/abs/")
         assertTrue(base.withContentPath("/api/items/b1/file/1").encodedPath == "/abs/api/items/b1/file/1")
