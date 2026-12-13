@@ -2,6 +2,18 @@
 
 package dev.jotnar.skald.ui.downloads
 
+import dev.jotnar.skald.ui.theme.GoogleSansRounded
+import dev.jotnar.skald.ui.theme.GoogleSans
+import dev.jotnar.skald.ui.offline.syncedText
+import dev.jotnar.skald.ui.offline.Tag
+import dev.jotnar.skald.ui.offline.StorageCard
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.LaunchedEffect
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +76,7 @@ class DownloadsViewModel(books: BookRepository, settings: SettingsStore) : Start
 fun DownloadsScreen(
     vm: DownloadsViewModel,
     downloads: Downloads,
+    rules: dev.jotnar.skald.data.downloads.OfflineRules,
     onBack: () -> Unit,
     onOpen: (DownloadGroup) -> Unit,
     bottomBar: @Composable () -> Unit,
@@ -72,16 +85,15 @@ fun DownloadsScreen(
     val context = LocalContext.current
     val player = LocalPlayer.current
     var confirmAll by remember { mutableStateOf(false) }
-    val total = groups.sumOf { it.bytes }
+    val state by rules.state.collectAsStateWithLifecycle()
+    var storage by remember { mutableStateOf<dev.jotnar.skald.data.downloads.Storage?>(null) }
+    LaunchedEffect(groups) { storage = downloads.storage() }
+    // Un archivo puede estar en un álbum y en una playlist: el total sale de la caché, no de sumar grupos.
+    val total = storage?.downloads ?: groups.sumOf { it.bytes }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text("Downloads")
-                        if (groups.isNotEmpty()) Text("${Formatter.formatShortFileSize(context, total)} on this phone", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
+                title = {},
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
                 actions = { if (groups.isNotEmpty()) IconButton(onClick = { confirmAll = true }) { Icon(Icons.Rounded.DeleteSweep, contentDescription = "Remove all downloads") } },
             )
@@ -89,16 +101,47 @@ fun DownloadsScreen(
         bottomBar = bottomBar,
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
-            if (groups.isEmpty()) Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(Icons.Rounded.DownloadForOffline, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Nothing downloaded yet", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
-                Text("Use the download button on an album, audiobook or episode to listen without a connection.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-            } else LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                item(key = "title") {
+                    Text("Downloads", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
+                }
+                item(key = "storage") { StorageCard(storage, header = false) }
+                if (groups.isEmpty()) item(key = "empty") {
+                    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Rounded.DownloadForOffline, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text("Nothing downloaded yet", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
+                        Text("Use the download button on an album, audiobook or episode, or keep a playlist offline, to listen without a connection.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+                // Lo que se mantiene solo: playlists guardadas y podcasts con descarga automática.
+                val keptLists = groups.filter { it.kind == "playlist" && it.openId in state.playlists }
+                val keptPods = state.podcasts.mapNotNull { (id, rule) ->
+                    val eps = groups.filter { it.kind == "episode" && it.openId == id }
+                    eps.firstOrNull()?.let { Triple(id, rule, eps) }
+                }
+                if (keptLists.isNotEmpty() || keptPods.isNotEmpty()) {
+                    item(key = "hkept") { Header("Kept offline") }
+                    items(keptLists, key = { it.group }) { g ->
+                        val synced = state.playlists[g.openId] ?: 0L
+                        val sub = if (g.complete) "Playlist · ${g.total} songs · ${syncedText(synced)}" else "Playlist · syncing ${g.done} of ${g.total}…"
+                        KeptRow(g.cover, Icons.AutoMirrored.Rounded.QueueMusic, g.title, sub, if (g.complete) "Synced" else null, MaterialTheme.colorScheme.primary,
+                            Modifier.animateItem(), onOpen = { onOpen(g) }) { player.play(g.tracks) }
+                    }
+                    items(keptPods, key = { "pod:" + it.first }) { (id, rule, eps) ->
+                        SpokenTheme(podcast = true) {
+                            val first = eps.first()
+                            KeptRow(first.cover, Icons.Rounded.Podcasts, first.subtitle,
+                                "Podcast · latest ${rule.keep} · ${Formatter.formatShortFileSize(context, eps.sumOf { it.bytes })}", "Auto", MaterialTheme.colorScheme.primary,
+                                Modifier.animateItem(), onOpen = { onOpen(first.copy(kind = "podcast", openId = id)) }) { onOpen(first.copy(kind = "podcast", openId = id)) }
+                        }
+                    }
+                }
                 listOf("album" to "Music", "book" to "Audiobooks", "episode" to "Podcast episodes").forEach { (kind, label) ->
                     val list = groups.filter { it.kind == kind }
                     if (list.isNotEmpty()) {
-                        item(key = "h$kind") { Text(label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp)) }
+                        item(key = "h$kind") { Header(label) }
                         items(list, key = { it.group }) { g ->
                             val row = @Composable {
                                 GroupRow(g, Modifier.animateItem(), onOpen = { onOpen(g) }) {
@@ -150,5 +193,32 @@ private fun GroupRow(g: DownloadGroup, modifier: Modifier, onOpen: () -> Unit, o
             }
         },
         trailingContent = { DownloadButton(g.group, "this ${if (g.kind == "episode") "episode" else g.kind}") {} },
-    ) { Text(g.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(g.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (g.auto) Tag("Auto", MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun Header(text: String) = Text(
+    text, fontFamily = GoogleSans, fontWeight = FontWeight(600), fontSize = 14.sp, color = MaterialTheme.colorScheme.primary,
+    modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 4.dp),
+)
+
+/** Fila de "Kept offline": portada, título con etiqueta y estado. */
+@Composable
+private fun KeptRow(cover: String?, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, tag: String?, tagColor: Color, modifier: Modifier, onOpen: () -> Unit, onPlay: () -> Unit) {
+    ListItem(
+        modifier = modifier.clickable(onClick = onPlay),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = { Cover(cover, Modifier.size(56.dp).clickable(onClick = onOpen), RoundedCornerShape(14.dp), icon) },
+        supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            tag?.let { Tag(it, tagColor) }
+        }
+    }
 }

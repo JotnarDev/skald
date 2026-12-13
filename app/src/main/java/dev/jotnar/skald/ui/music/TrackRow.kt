@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.music
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.padding
@@ -57,6 +60,8 @@ import dev.jotnar.skald.ui.components.Cover
 fun TrackRow(
     track: Track, playing: Boolean, isPlayingNow: Boolean, showCover: Boolean, onClick: () -> Unit, number: Int? = track.trackNo,
     onAlbum: ((String) -> Unit)? = null, onArtist: ((String) -> Unit)? = null,
+    /** Playlists guardadas sin conexión: true descargada (✓), false pendiente; null sin marca. */
+    offline: Boolean? = null,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     ListItem(
@@ -74,6 +79,13 @@ fun TrackRow(
         supportingContent = { Text(if (showCover) "${track.artist} · ${track.album}" else track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                when (offline) {
+                    true -> Icon(Icons.Rounded.DownloadDone, contentDescription = "Downloaded", tint = accent, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+                    false -> androidx.compose.material3.CircularProgressIndicator(
+                        Modifier.padding(end = 8.dp).size(18.dp).semantics { contentDescription = "Waiting to download" }, strokeWidth = 2.dp,
+                    )
+                    null -> {}
+                }
                 Text(formatDuration(track.durationMs), style = MaterialTheme.typography.bodySmall)
                 TrackMenu(track, onAlbum, onArtist)
             }

@@ -51,6 +51,8 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 
 **Offline**
 - Download albums, audiobooks and episodes and play them with no connection (Wi-Fi only by default)
+- Keep playlists offline (new songs download, removed ones go) and auto-download the latest podcast episodes, deleting them once heard
+- Lower streaming quality on mobile data (your server converts it), "Get ahead" caching of what plays next, and a cache with a size limit
 - Libraries stay browsable offline from the last copy the servers sent
 
 **Everywhere**

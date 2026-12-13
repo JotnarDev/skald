@@ -68,6 +68,7 @@ dependencies {
     implementation("androidx.navigation3:navigation3-runtime:1.2.2")
     implementation("androidx.navigation3:navigation3-ui:1.2.2")
     implementation("androidx.datastore:datastore-preferences:1.3.0")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("androidx.graphics:graphics-shapes:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")

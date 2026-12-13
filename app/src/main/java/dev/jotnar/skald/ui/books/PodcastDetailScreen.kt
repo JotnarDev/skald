@@ -2,6 +2,9 @@
 
 package dev.jotnar.skald.ui.books
 
+import androidx.compose.material.icons.outlined.DownloadForOffline
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -86,11 +89,22 @@ import java.util.Date
 fun PodcastDetailScreen(vm: PodcastDetailViewModel, onBack: () -> Unit, bottomBar: @Composable () -> Unit) = SpokenTheme(podcast = true) {
     val c = MaterialTheme.colorScheme
     var oldestFirst by rememberSaveable { mutableStateOf(false) }
+    var autoSheet by rememberSaveable { mutableStateOf(false) }
+    val offline = vm.offline
+    val rules by (offline?.rules?.state ?: kotlinx.coroutines.flow.MutableStateFlow(dev.jotnar.skald.data.downloads.OfflineState())).collectAsStateWithLifecycle()
     Scaffold(containerColor = c.surface, contentColor = c.onSurface, bottomBar = bottomBar) { padding ->
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
                 Spacer(Modifier.weight(1f))
+                val ready = vm.state as? Loadable.Ready
+                if (ready != null && offline != null) {
+                    val on = ready.value.podcast.id in rules.podcasts
+                    IconButton(onClick = { autoSheet = true }) {
+                        Icon(if (on) Icons.Rounded.DownloadForOffline else Icons.Outlined.DownloadForOffline,
+                            contentDescription = if (on) "Auto-download is on" else "Auto-download", tint = if (on) c.primary else c.onSurface)
+                    }
+                }
                 if (vm.state is Loadable.Ready) Box {
                     var open by remember { mutableStateOf(false) }
                     IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
@@ -111,6 +125,19 @@ fun PodcastDetailScreen(vm: PodcastDetailViewModel, onBack: () -> Unit, bottomBa
             }
         }
         vm.playError?.let { ErrorSnack(it) { vm.playError = null } }
+    }
+    val ready = vm.state as? Loadable.Ready
+    if (autoSheet && ready != null && offline != null) {
+        val d = ready.value
+        val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
+        val groups by (downloads?.groups ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())).collectAsStateWithLifecycle()
+        val mine = groups.filter { it.kind == "episode" && it.openId == d.podcast.id }
+        val wifiOnly by vm.settings.downloadWifiOnly.collectAsStateWithLifecycle(initialValue = true)
+        dev.jotnar.skald.ui.offline.AutoDownloadSheet(
+            title = d.podcast.title, rule = rules.podcasts[d.podcast.id], lastCheck = rules.lastCheck,
+            onDevice = mine.size, onDeviceBytes = android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, mine.sumOf { it.bytes }),
+            wifiOnly = wifiOnly, onChange = { offline.setPodcastRule(d.podcast.id, it) }, onDismiss = { autoSheet = false },
+        )
     }
 }
 

@@ -49,11 +49,11 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 ### 5. Offline y datos
 | Punto | Estado | Notas |
 |---|---|---|
-| Transcodificar con datos móviles | ❌ | |
-| Pre-caché de lo siguiente | ❌ | |
-| Descarga automática de episodios | ❌ | |
-| Colecciones "siempre offline" | ❌ | |
-| Límite de almacenamiento | ❌ | Solo "solo Wi-Fi" |
+| Transcodificar con datos móviles | ✅ | Calidad con Wi-Fi y con datos (Original–96 kbps); Navidrome convierte a MP3; las descargas siempre en original |
+| Pre-caché de lo siguiente | ✅ | "Get ahead": siguientes 3/5/10 canciones y 15/30/60 min de libro o podcast |
+| Descarga automática de episodios | ✅ | Últimos 1/3/5 por podcast, borrar los escuchados; unas veces al día (WorkManager) |
+| Colecciones "siempre offline" | ✅ | Playlists "Keep offline": bajan las nuevas, se quitan las borradas; sin duplicar canciones ya descargadas |
+| Límite de almacenamiento | ✅ | Caché de streaming con tope (512 MB–10 GB, lo más antiguo primero) y "Clear cache"; las descargas no se borran solas |
 
 ### 6. Interfaz y metadatos
 | Punto | Estado | Notas |
@@ -83,7 +83,12 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
    - [x] Marcadores con nota y lista
    - [x] Agitar para alargar el temporizador
    - [x] Historial de posiciones (20 por libro, "volver aquí")
-2. **Datos y offline**: transcodificar con datos, pre-caché, tope de almacenamiento, colecciones siempre offline, auto-descarga de episodios.
+2. **Datos y offline** ✅ (2026-12-13; solo playlists como colección offline, no álbumes ni artistas)
+   - [x] Calidad de streaming con Wi-Fi y con datos móviles
+   - [x] Guardar por adelantado lo siguiente ("Get ahead")
+   - [x] Caché con tope, barra de espacio y "Clear cache"
+   - [x] Playlists "Keep offline" sincronizadas
+   - [x] Descarga automática de episodios y borrar los escuchados
 3. **Música**: mix instantáneo, ReplayGain, LRCLIB, varios artistas + compositor, AMOLED, verificar gapless.
 4. **Colas de verdad**: cola de música y cola de voz independientes con su estado.
 5. **Audio avanzado**: EQ paramétrico + AutoEQ, perfiles por dispositivo, crossfade, bit-perfect USB.

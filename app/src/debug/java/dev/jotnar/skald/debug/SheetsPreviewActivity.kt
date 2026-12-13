@@ -1,5 +1,8 @@
 package dev.jotnar.skald.debug
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -34,11 +37,22 @@ class SheetsPreviewActivity : ComponentActivity() {
         val chapters = List(24) { Chapter(it, it * 1200.0, (it + 1) * 1200.0, "Chapter title ${it + 1}") }
         setContent {
             SkaldTheme(dark = true) {
+                val indigo = MaterialTheme.colorScheme
                 SpokenTheme(podcast = false) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                         Box(Modifier.fillMaxSize())
                         var sound by remember { mutableStateOf(Sound(1.25f, ownSpeed = true, silence = true, boost = false)) }
                         when (which) {
+                            "keep" -> MaterialTheme(colorScheme = indigo) {
+                                var on by remember { mutableStateOf(true) }
+                                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(top = 120.dp, start = 20.dp, end = 20.dp)) {
+                                    dev.jotnar.skald.ui.offline.KeepOfflineCard(on, dev.jotnar.skald.ui.offline.keepOfflineStatus(on, 41, 42, "1.2 GB", now - 2 * 3600_000L), { on = it })
+                                }
+                            }
+                            "auto" -> SpokenTheme(podcast = true) {
+                                var rule by remember { mutableStateOf<dev.jotnar.skald.data.downloads.PodcastRule?>(dev.jotnar.skald.data.downloads.PodcastRule(3)) }
+                                dev.jotnar.skald.ui.offline.AutoDownloadSheet("Late Night Science", rule, now - 40 * 60_000L, 3, "180 MB", true, { rule = it }, { finish() })
+                            }
                             "speed" -> SpeedSoundSheet(
                                 "The Salt Road", false, sound, 1f, 11 * 3600.0,
                                 onSpeed = { v, _ -> sound = sound.copy(speed = v) }, onSilence = { sound = sound.copy(silence = it) },

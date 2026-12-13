@@ -1,5 +1,21 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package dev.jotnar.skald.ui.main
 
+import dev.jotnar.skald.data.settings.DataPrefs
+import dev.jotnar.skald.data.downloads.Storage
+import dev.jotnar.skald.ui.offline.AheadDialog
+import dev.jotnar.skald.ui.offline.CacheLimitDialog
+import dev.jotnar.skald.ui.offline.QualityDialog
+import dev.jotnar.skald.ui.offline.StorageCard
+import dev.jotnar.skald.ui.offline.aheadText
+import dev.jotnar.skald.ui.offline.mbText
+import dev.jotnar.skald.ui.offline.qualityText
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.WifiLock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -143,6 +159,7 @@ fun SettingsScreen(
     val musicRoute = routes[dev.jotnar.skald.data.sources.AccountStore.MUSIC_ID]
     val absRoute = routes[dev.jotnar.skald.data.sources.AccountStore.ABS_ID]
     var sheet by remember { mutableStateOf<String?>(null) }
+    var dataDialog by remember { mutableStateOf<String?>(null) }
 
     Surface(color = c.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
@@ -257,18 +274,26 @@ fun SettingsScreen(
                 )
             }
 
-            // Descargas
-            val groups by graph.downloads.groups.collectAsStateWithLifecycle()
+            // Datos y almacenamiento (lienzo "Settings · data & storage", aprobado)
             val wifiOnly by graph.settings.downloadWifiOnly.collectAsStateWithLifecycle(initialValue = true)
+            val data by graph.settings.data.collectAsStateWithLifecycle(initialValue = DataPrefs())
+            val groups by graph.downloads.groups.collectAsStateWithLifecycle()
+            var storage by remember { mutableStateOf<Storage?>(null) }
+            LaunchedEffect(groups, data.cacheMb, dataDialog) { storage = graph.downloads.storage() }
             Column(Modifier.rise(parts[5].value, px)) {
-                Section("Downloads")
-                SettingRow(
-                    Icons.Outlined.DownloadForOffline, "Downloads",
-                    if (groups.isEmpty()) "Nothing downloaded yet"
-                    else "${groups.size} item${if (groups.size == 1) "" else "s"} · ${android.text.format.Formatter.formatShortFileSize(context, groups.sumOf { it.bytes })}",
-                    onClick = onDownloads,
-                )
-                SwitchRow(Icons.Outlined.Wifi, "Download on Wi-Fi only", "Wait for Wi-Fi before downloading", wifiOnly) { scope.launch { graph.settings.setDownloadWifiOnly(it) } }
+                Section("Data & storage")
+                StorageCard(storage, onClick = onDownloads)
+                SettingRow(Icons.Outlined.Wifi, "Streaming on Wi-Fi", "Music from your server", value = qualityText(data.wifiKbps), onClick = { dataDialog = "wifi" })
+                SettingRow(Icons.Outlined.SignalCellularAlt, "Streaming on mobile data",
+                    if (data.mobileKbps > 0) "Your server converts it on the fly" else "Music from your server",
+                    value = qualityText(data.mobileKbps), onClick = { dataDialog = "mobile" })
+                SettingRow(Icons.Outlined.FastForward, "Get ahead", "Saved while you listen, for tunnels and dead zones",
+                    value = aheadText(data.aheadSongs, data.aheadMinutes), onClick = { dataDialog = "ahead" })
+                SettingRow(Icons.Outlined.Storage, "Cache limit", "Oldest is cleared first; downloads never are", value = mbText(data.cacheMb), onClick = { dataDialog = "limit" })
+                SettingRow(Icons.Outlined.DeleteSweep, "Clear cache", "Downloads stay",
+                    value = storage?.let { android.text.format.Formatter.formatShortFileSize(context, it.cache) },
+                    onClick = { scope.launch { graph.downloads.clearCache(); storage = graph.downloads.storage() } })
+                SwitchRow(Icons.Outlined.WifiLock, "Download on Wi-Fi only", "Includes automatic downloads", wifiOnly) { scope.launch { graph.settings.setDownloadWifiOnly(it) } }
             }
 
             // Acerca de
@@ -281,6 +306,19 @@ fun SettingsScreen(
         }
     }
 
+    dataDialog?.let { which ->
+        val data by graph.settings.data.collectAsStateWithLifecycle(initialValue = DataPrefs())
+        val close = { dataDialog = null }
+        when (which) {
+            "wifi", "mobile" -> QualityDialog(which == "mobile", if (which == "mobile") data.mobileKbps else data.wifiKbps, close) { k ->
+                close(); scope.launch { graph.settings.setData { if (which == "mobile") it.copy(mobileKbps = k) else it.copy(wifiKbps = k) } }
+            }
+            "ahead" -> AheadDialog(data.aheadSongs, data.aheadMinutes, close) { songs, min ->
+                close(); scope.launch { graph.settings.setData { it.copy(aheadSongs = songs, aheadMinutes = min) } }
+            }
+            "limit" -> CacheLimitDialog(data.cacheMb, close) { mb -> close(); scope.launch { graph.settings.setData { it.copy(cacheMb = mb) } } }
+        }
+    }
     if (pickSpeed) {
         val speed by graph.settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1f)
         SpeedDialog(speed, onDismiss = { pickSpeed = false }) { v -> pickSpeed = false; scope.launch { graph.settings.setSpeechSpeed(v) } }

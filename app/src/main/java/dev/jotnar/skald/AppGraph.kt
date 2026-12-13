@@ -27,6 +27,7 @@ import dev.jotnar.skald.data.music.Album
 import dev.jotnar.skald.data.music.AlbumDetail
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import dev.jotnar.skald.data.cache.DiskCache
 import dev.jotnar.skald.data.history.ListeningHistory
@@ -63,7 +64,9 @@ class AppGraph(context: Context) {
         if (which == "music") history.clear() else books.pending.clear()
         // Las descargas de esa cuenta también se borran (son suyas y sus URLs dejan de valer).
         withContext(Dispatchers.Main) {
-            downloads.groups.value.filter { if (which == "music") it.kind == "album" else it.kind != "album" }.forEach { downloads.remove(it.group) }
+            val music = setOf("album", "playlist")
+            downloads.groups.value.filter { if (which == "music") it.kind in music else it.kind !in music }.forEach { downloads.remove(it.group) }
+            offlineRules.update { if (which == "music") it.copy(playlists = emptyMap()) else it.copy(podcasts = emptyMap()) }
         }
     })
 
@@ -87,10 +90,24 @@ class AppGraph(context: Context) {
         routes.watchNetwork(app)
     }
 
+    /** Playlists y podcasts que se mantienen sin conexión, y quien los pone al día. */
+    val offlineRules = dev.jotnar.skald.data.downloads.OfflineRules(File(app.filesDir, "offline-rules.json"), json, scope)
+    val offlineSync by lazy { dev.jotnar.skald.data.downloads.OfflineSync(offlineRules, { downloads }, music, books) }
+    val offline = dev.jotnar.skald.data.downloads.OfflineController(app, offlineRules, { downloads }, { settings.downloadWifiOnly.first() }, scope)
+
+    init {
+        // La tarea periódica existe solo si hay algo que mantener; respeta "Download on Wi-Fi only".
+        scope.launch {
+            kotlinx.coroutines.flow.combine(offlineRules.state, settings.downloadWifiOnly) { s, wifi -> (s.playlists.isNotEmpty() || s.podcasts.isNotEmpty()) to wifi }
+                .distinctUntilChanged().collect { (any, wifi) -> dev.jotnar.skald.data.downloads.OfflineWorker.schedule(app, any, wifi) }
+        }
+    }
+
     /** Descargas para escuchar sin conexión. Se crea en el hilo principal (los avisos de Media3 llegan ahí). */
     val downloads: Downloads by lazy {
         Downloads(app, OkHttpDataSource.Factory(mediaHttp), json, CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { d ->
             scope.launch { settings.downloadWifiOnly.collect { d.setWifiOnly(it) } }
+            scope.launch { settings.data.collect { p -> d.dataPrefs = p; d.setCacheLimit(p.cacheMb) } }
             books.offlineSession = d::offlineSession
             music.downloadedAlbum = { id ->
                 d.group(Downloads.albumGroup(id))?.takeIf { it.complete }?.let { g ->

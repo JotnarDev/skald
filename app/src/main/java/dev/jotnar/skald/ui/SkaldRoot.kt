@@ -204,7 +204,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 BookDetailScreen(vm, onBack = back, bottomBar = mini)
             }
             entry<PodcastKey> { key ->
-                val vm = viewModel(key = key.id) { PodcastDetailViewModel(graph.books, graph.settings, key.id) }
+                val vm = viewModel(key = key.id) { PodcastDetailViewModel(graph.books, graph.settings, key.id, graph.offline) }
                 PodcastDetailScreen(vm, onBack = back, bottomBar = mini)
             }
             entry<AlbumKey> { key ->
@@ -212,7 +212,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 AlbumScreen(vm, onBack = back, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }
             entry<PlaylistKey> { key ->
-                val vm = viewModel(key = "pl" + key.id) { dev.jotnar.skald.ui.playlists.PlaylistViewModel(graph.music, key.id) }
+                val vm = viewModel(key = "pl" + key.id) { dev.jotnar.skald.ui.playlists.PlaylistViewModel(graph.music, key.id, graph.offline) }
                 dev.jotnar.skald.ui.playlists.PlaylistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }
             entry<ArtistKey> { key ->
@@ -250,11 +250,12 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<DownloadsKey> {
                 val vm = viewModel(key = "downloads") { DownloadsViewModel(graph.books, graph.settings) }
                 DownloadsScreen(
-                    vm, graph.downloads, onBack = back,
+                    vm, graph.downloads, graph.offlineRules, onBack = back,
                     onOpen = { g ->
                         when (g.kind) {
                             "album" -> g.openId?.let { open(AlbumKey(it)) }
                             "book" -> g.openId?.let { open(BookKey(it)) }
+                            "playlist" -> g.openId?.let { open(PlaylistKey(it)) }
                             else -> g.openId?.let { open(PodcastKey(it)) }
                         }
                     },

@@ -1,5 +1,8 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package dev.jotnar.skald.ui.playlists
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
@@ -85,7 +88,7 @@ import dev.jotnar.skald.ui.player.LocalPlayer
 import dev.jotnar.skald.ui.theme.CoverTheme
 import kotlinx.coroutines.launch
 
-class PlaylistViewModel(private val repo: MusicRepository, private val id: String) : ViewModel() {
+class PlaylistViewModel(private val repo: MusicRepository, private val id: String, val offline: dev.jotnar.skald.data.downloads.OfflineController? = null) : ViewModel() {
     var state by mutableStateOf<Loadable<PlaylistDetail>>(Loadable.Loading); private set
     var deleted by mutableStateOf(false); private set
     /** Mensaje breve tras una edición ("Saved", "Couldn't save…"). */
@@ -93,7 +96,15 @@ class PlaylistViewModel(private val repo: MusicRepository, private val id: Strin
 
     init {
         load(first = true)
-        viewModelScope.launch { repo.playlistsChanged.collect { if (it == id && !deleted) load(first = false) } }
+        viewModelScope.launch {
+            repo.playlistsChanged.collect {
+                if (it == id && !deleted) {
+                    load(first = false)
+                    // Guardada sin conexión: que el teléfono siga a la lista nueva.
+                    offline?.takeIf { o -> id in o.rules.state.value.playlists }?.runNow()
+                }
+            }
+        }
     }
 
     fun load(first: Boolean = true) = viewModelScope.launch {
@@ -170,7 +181,7 @@ fun PlaylistScreen(vm: PlaylistViewModel, onBack: () -> Unit, onAlbum: (String) 
                 is Loadable.Ready -> {
                     val e = editing
                     if (e != null) EditList(e, padding) { editing = it }
-                    else PlaylistContent(s.value, padding, onAlbum, onArtist)
+                    else PlaylistContent(s.value, padding, onAlbum, onArtist, vm.offline)
                 }
             }
         }
@@ -186,8 +197,14 @@ fun PlaylistScreen(vm: PlaylistViewModel, onBack: () -> Unit, onAlbum: (String) 
 }
 
 @Composable
-private fun PlaylistContent(d: PlaylistDetail, padding: PaddingValues, onAlbum: (String) -> Unit, onArtist: (String) -> Unit) {
+private fun PlaylistContent(d: PlaylistDetail, padding: PaddingValues, onAlbum: (String) -> Unit, onArtist: (String) -> Unit, offline: dev.jotnar.skald.data.downloads.OfflineController?) {
     val player = LocalPlayer.current
+    val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val rules by (offline?.rules?.state ?: kotlinx.coroutines.flow.MutableStateFlow(dev.jotnar.skald.data.downloads.OfflineState())).collectAsStateWithLifecycle()
+    val kept = d.playlist.id in rules.playlists
+    val done by (downloads?.completed ?: kotlinx.coroutines.flow.MutableStateFlow(emptySet())).collectAsStateWithLifecycle()
+    val group = dev.jotnar.skald.ui.components.rememberDownload(dev.jotnar.skald.data.downloads.Downloads.playlistGroup(d.playlist.id))
     val m = MaterialTheme.motionScheme
     val px = with(LocalDensity.current) { 24.dp.toPx() }
     val head = entrance(0, m.slowSpatialSpec())
@@ -217,6 +234,15 @@ private fun PlaylistContent(d: PlaylistDetail, padding: PaddingValues, onAlbum: 
                         Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Shuffle")
                     }
                 }
+                if (offline != null && d.tracks.isNotEmpty()) dev.jotnar.skald.ui.offline.KeepOfflineCard(
+                    on = kept,
+                    status = dev.jotnar.skald.ui.offline.keepOfflineStatus(
+                        kept, d.tracks.count { it.id in done }, d.tracks.size,
+                        android.text.format.Formatter.formatShortFileSize(context, group?.bytes ?: 0L), rules.playlists[d.playlist.id] ?: 0L,
+                    ),
+                    onChange = { offline.keepPlaylist(d.playlist.id, it) },
+                    modifier = Modifier.padding(bottom = 8.dp).rise(rest.value, px),
+                )
                 if (d.tracks.isEmpty()) Text(
                     "No songs yet. Add songs from an album or the queue with ⋮ › Add to playlist.",
                     style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -227,7 +253,8 @@ private fun PlaylistContent(d: PlaylistDetail, padding: PaddingValues, onAlbum: 
         itemsIndexed(d.tracks, key = { i, t -> "$i:${t.id}" }) { i, t ->
             Box(Modifier.rise(rest.value, px)) {
                 TrackRow(t, playing = player.current?.id == t.id, isPlayingNow = player.isPlaying, showCover = true,
-                    onClick = { player.play(d.tracks, i) }, onAlbum = onAlbum, onArtist = onArtist)
+                    onClick = { player.play(d.tracks, i) }, onAlbum = onAlbum, onArtist = onArtist,
+                    offline = if (kept && t.uri.startsWith("http")) t.id in done else null)
             }
         }
     }

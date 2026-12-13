@@ -43,6 +43,19 @@ data class Listening(
 /** Cómo suena un libro o podcast: su velocidad ([ownSpeed] = propia, no la general) y el sonido. */
 data class Sound(val speed: Float = 1f, val ownSpeed: Boolean = false, val silence: Boolean = false, val boost: Boolean = false)
 
+/**
+ * Datos y almacenamiento (lienzo "Settings · data & storage", aprobado). Calidad en kbps (0 = original)
+ * con Wi-Fi y con datos móviles; "Get ahead": canciones siguientes y minutos de libro que se guardan
+ * por adelantado (0 = no); tope de la caché en MB.
+ */
+data class DataPrefs(
+    val wifiKbps: Int = 0,
+    val mobileKbps: Int = 0,
+    val aheadSongs: Int = 3,
+    val aheadMinutes: Int = 30,
+    val cacheMb: Int = 2048,
+)
+
 /** Qué bibliotecas de Audiobookshelf mostrar. */
 data class AbsShow(val books: Boolean = true, val podcasts: Boolean = true)
 
@@ -75,9 +88,26 @@ class SettingsStore(private val context: Context) {
         val boost = booleanPreferencesKey("voice_boost")
         val shake = booleanPreferencesKey("shake_extend")
         val shakeMinutes = intPreferencesKey("shake_minutes")
+        val wifiKbps = intPreferencesKey("wifi_kbps")
+        val mobileKbps = intPreferencesKey("mobile_kbps")
+        val aheadSongs = intPreferencesKey("ahead_songs")
+        val aheadMinutes = intPreferencesKey("ahead_minutes")
+        val cacheMb = intPreferencesKey("cache_mb")
         fun bookSpeed(id: String) = floatPreferencesKey("book_speed:$id")
         fun bookSilence(id: String) = booleanPreferencesKey("book_silence:$id")
         fun bookBoost(id: String) = booleanPreferencesKey("book_boost:$id")
+    }
+
+    val data: Flow<DataPrefs> = context.settingsStore.data.map {
+        DataPrefs(it[K.wifiKbps] ?: 0, it[K.mobileKbps] ?: 0, it[K.aheadSongs] ?: 3, it[K.aheadMinutes] ?: 30, it[K.cacheMb] ?: 2048)
+    }.distinctUntilChanged()
+
+    suspend fun setData(f: (DataPrefs) -> DataPrefs) {
+        context.settingsStore.edit {
+            val d = f(DataPrefs(it[K.wifiKbps] ?: 0, it[K.mobileKbps] ?: 0, it[K.aheadSongs] ?: 3, it[K.aheadMinutes] ?: 30, it[K.cacheMb] ?: 2048))
+            it[K.wifiKbps] = d.wifiKbps; it[K.mobileKbps] = d.mobileKbps; it[K.aheadSongs] = d.aheadSongs
+            it[K.aheadMinutes] = d.aheadMinutes; it[K.cacheMb] = d.cacheMb
+        }
     }
 
     val listening: Flow<Listening> = context.settingsStore.data.map {

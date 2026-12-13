@@ -127,7 +127,10 @@ class BookDetailViewModel(private val repo: BookRepository, settings: SettingsSt
     }
 }
 
-class PodcastDetailViewModel(private val repo: BookRepository, settings: SettingsStore, private val id: String) : StartsPlayback(repo, settings) {
+class PodcastDetailViewModel(
+    private val repo: BookRepository, val settings: SettingsStore, private val id: String,
+    val offline: dev.jotnar.skald.data.downloads.OfflineController? = null,
+) : StartsPlayback(repo, settings) {
     var state by mutableStateOf<Loadable<PodcastDetail>>(Loadable.Loading); private set
     init { load() }
     fun load() = viewModelScope.launch {
