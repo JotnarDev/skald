@@ -12,7 +12,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 | Varios servidores a la vez | 🟡 | Navidrome + Audiobookshelf + música del teléfono. Faltan Jellyfin/Plex, WebDAV/SMB y varias cuentas por tipo |
 | Perfiles / filtros de biblioteca | 🟡 | Pestañas Music/Books/Podcasts, chips All/Server/This phone, fuentes on/off. Falta "perfil" de un toque |
 | Red híbrida LAN/VPN | ✅ | Dirección de casa + de fuera con cambio automático (`ServerRoutes`) |
-| Certificados propios, mTLS, cabeceras | ❌ | |
+| Certificados propios, mTLS, cabeceras | ➖ | Descartado (fase 6): con Tailscale no hace falta |
 | Sincronización con el servidor | 🟡 | Progreso ABS cada 15 s + cola offline; favoritos y playlists al momento. Faltan ratings y cambios del servidor en vivo |
 
 ### 2. Colas
@@ -58,7 +58,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 ### 6. Interfaz y metadatos
 | Punto | Estado | Notas |
 |---|---|---|
-| Letras LRC | ✅ | Navidrome (sincronizadas e incrustadas que lea el servidor) + .lrc locales + LRCLIB opcional. Falta leer las incrustadas de archivos del teléfono |
+| Letras LRC | ✅ | Navidrome (sincronizadas e incrustadas que lea el servidor) + .lrc locales + incrustadas en archivos del teléfono (MP3 USLT, FLAC, M4A) + LRCLIB opcional |
 | Listas inteligentes | ❌ | |
 | Metadatos ricos | ✅ | Varios artistas por separado, compositor, género, bits y frecuencia, ReplayGain |
 | Radio / mix instantáneo | ✅ | Desde canción, álbum o artista (parecidas de Navidrome + mismo artista/género); "Keep it going" |
@@ -68,11 +68,11 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 | Punto | Estado | Notas |
 |---|---|---|
 | Android Auto | ✅ | Catálogo + voz |
-| Cast / multiroom | ❌ | |
+| Cast / multiroom | ➖ | Descartado (fase 6): solo funcionaría en casa y añade la librería cerrada de Google |
 | Wear OS | 🟡 | Controles de medios del sistema; sin app propia |
-| Scrobbling | 🟡 | Vía Navidrome (que reenvía a Last.fm/ListenBrainz) |
-| Automatización (Tasker) | 🟡 | Voz y reanudar por Bluetooth; faltan intents propios |
-| Copia de ajustes | ❌ | |
+| Scrobbling | ✅ | Vía Navidrome (que reenvía a Last.fm/ListenBrainz); directo descartado para no contar dos veces |
+| Automatización (Tasker) | 🟡 | Voz y reanudar por Bluetooth; intents propios descartados (fase 6) |
+| Copia de ajustes | ✅ | Exportar/importar a un archivo: ajustes, EQ, colas, servidores (sin contraseñas ni tokens) |
 
 ## Fases
 
@@ -105,5 +105,8 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
    - [x] Perfiles por salida de audio
    - [x] Crossfade (verificar de oído en el móvil)
    - [ ] Bit-perfect USB: aplazado hasta tener un DAC para probarlo
-6. **Conectividad y ecosistema**: certificados/mTLS/cabeceras, varias cuentas por tipo, Chromecast, intents para Tasker, exportar ajustes, ListenBrainz directo.
+6. **Conectividad y ecosistema** ➖ descartada (2026-12-13): no hace falta con un Navidrome y un Audiobookshelf por Tailscale.
+   - [x] Exportar e importar ajustes (lo único que se hizo)
+   - Descartado: certificados/mTLS/cabeceras, varias cuentas por tipo, Chromecast, intents para Tasker, ListenBrainz directo
+   - Sueltos hechos a la vez: aviso "Sign in again" si Audiobookshelf cierra la sesión; letras incrustadas en archivos del teléfono
 7. **Grandes**: Jellyfin/Plex, WebDAV/SMB, listas inteligentes, app Wear OS. DSD fuera de alcance.

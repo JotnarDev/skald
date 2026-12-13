@@ -78,6 +78,9 @@ class SpokenQueue(private val file: File, private val json: Json, private val sc
         else s.copy(upNext = s.upNext.toMutableList().apply { add(to, removeAt(from)) })
     }
 
+    /** Copia importada. */
+    fun replace(saved: SpokenQueueState) = change { saved }
+
     fun setAutoNext(on: Boolean) = change { it.copy(autoNext = on) }
 
     /** El siguiente para empezar (y lo quita de Up next), o null. */

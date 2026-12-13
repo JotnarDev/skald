@@ -38,6 +38,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.ui.unit.dp
 import dev.jotnar.skald.data.books.Progress
 
@@ -139,4 +140,24 @@ fun relativeDate(ms: Long): String {
 fun hm(sec: Double): String {
     val m = (sec / 60).toInt()
     return if (m >= 60) "${m / 60} h ${m % 60} m" else "$m min"
+}
+
+/**
+ * Audiobookshelf ya no acepta la sesión (el refresh token caducó o se cerró desde el servidor): en vez
+ * de fallar en silencio, se pide volver a entrar. Se ve encima de Inicio, Audiobooks y Podcasts.
+ */
+@androidx.compose.runtime.Composable
+fun SignInAgainCard(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.material3.Surface(onClick = onSignIn, shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), color = c.errorContainer, contentColor = c.onErrorContainer,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth()) {
+        androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.Login, null)
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                androidx.compose.material3.Text("Audiobookshelf signed you out", style = MaterialTheme.typography.titleSmall)
+                androidx.compose.material3.Text("Your progress is kept on this phone until you sign in again.", style = MaterialTheme.typography.bodySmall)
+            }
+            androidx.compose.material3.Text("Sign in", style = MaterialTheme.typography.labelLarge)
+        }
+    }
 }

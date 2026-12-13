@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.BlurLinear
@@ -370,6 +372,68 @@ fun SettingsScreen(
             }
 
             // Acerca de
+            // Copia de ajustes (lienzo "Backup · export / import", aprobado)
+            Column(Modifier.rise(parts[6].value, px)) {
+                val backup = remember { dev.jotnar.skald.data.backup.BackupService(graph) }
+                var importText by remember { mutableStateOf<String?>(null) }
+                val exporter = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                    uri ?: return@rememberLauncherForActivityResult
+                    scope.launch {
+                        val ok = runCatching {
+                            val text = backup.export()
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } }
+                        }.isSuccess
+                        Toast.makeText(context, if (ok) "Settings exported" else "Couldn't save the file", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                val importer = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+                    uri ?: return@rememberLauncherForActivityResult
+                    scope.launch {
+                        importText = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+                        }
+                        if (importText == null) Toast.makeText(context, "Couldn't read the file", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                Section("Backup")
+                SettingRow(Icons.Outlined.FileUpload, "Export settings", "Save a file with your settings", onClick = {
+                    exporter.launch("skald-settings-${java.time.LocalDate.now()}.json")
+                })
+                SettingRow(Icons.Outlined.FileDownload, "Import settings", "From a file exported by Skald", onClick = {
+                    importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                })
+                Text(
+                    "Includes server addresses and user names, the equalizer and sound by device, your settings and queues. Never passwords or tokens, and no downloads.",
+                    fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 60.dp, end = 20.dp, bottom = 4.dp),
+                )
+                importText?.let { text ->
+                    AlertDialog(
+                        onDismissRequest = { importText = null },
+                        title = { Text("Import these settings?") },
+                        text = { Text("They replace your current settings, equalizer and queues. Your accounts and downloads stay as they are.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                importText = null
+                                scope.launch {
+                                    val missing = backup.import(text)
+                                    Toast.makeText(
+                                        context,
+                                        when {
+                                            missing == null -> "That isn't a Skald settings file"
+                                            missing.isEmpty() -> "Settings imported"
+                                            else -> "Settings imported. Connect ${missing.joinToString(" and ")} to sign in"
+                                        },
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            }) { Text("Import") }
+                        },
+                        dismissButton = { TextButton(onClick = { importText = null }) { Text("Cancel") } },
+                    )
+                }
+            }
+
             Column(Modifier.rise(parts[6].value, px)) {
                 Section("About")
                 SettingRow(Icons.Outlined.Info, "Skald", "Version ${BuildConfig.VERSION_NAME} · github.com/JotnarDev/skald")

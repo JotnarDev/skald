@@ -66,6 +66,7 @@ import androidx.compose.runtime.produceState
 import dev.jotnar.skald.ui.player.MiniPlayer
 import dev.jotnar.skald.ui.player.NowPlayingScreen
 import dev.jotnar.skald.ui.welcome.WelcomeScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -146,6 +147,14 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<MainKey> {
                 val library = viewModel { LibraryViewModel(graph.music) }
                 val absConnected = absLibrary != null && sources.audiobookshelf
+                // Audiobookshelf rechazó la sesión: aviso "Sign in again" encima de Inicio, Audiobooks y Podcasts.
+                val signedOut by graph.books.signedOut.collectAsStateWithLifecycle()
+                val signInAgain: @Composable (@Composable () -> Unit) -> Unit = { content ->
+                    androidx.compose.foundation.layout.Column {
+                        if (signedOut && absConnected) dev.jotnar.skald.ui.books.SignInAgainCard({ backStack.add(ConnectKey(ServerKind.Audiobookshelf, setup = false)) })
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { content() }
+                    }
+                }
                 val offline by graph.cache.offline.collectAsStateWithLifecycle()
                 val homeVm = viewModel(key = "home") { HomeViewModel(graph.music, graph.books, graph.history, graph.settings) }
                 val musicAcct by graph.accounts.musicServer.collectAsStateWithLifecycle(initialValue = null)
@@ -167,7 +176,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     showBooks = absShow.books,
                     showPodcasts = absShow.podcasts,
                     miniPlayer = mini,
-                    home = { padding, selectTab ->
+                    home = { padding, selectTab -> signInAgain {
                         HomeScreen(
                             vm = homeVm,
                             sources = HomeSources(server = server != null && sources.server, local = sources.local, abs = absConnected),
@@ -180,7 +189,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                             onDownloads = { backStack.add(DownloadsKey) },
                             contentPadding = padding,
                         )
-                    },
+                    } },
                     music = { padding ->
                         MusicScreen(
                             vm = library,
@@ -194,10 +203,10 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         )
                     },
                     books = { padding ->
-                        BooksScreen(booksVm, absConnected, onBook = { open(BookKey(it)) }, contentPadding = padding)
+                        signInAgain { BooksScreen(booksVm, absConnected, onBook = { open(BookKey(it)) }, contentPadding = padding) }
                     },
                     podcasts = { padding ->
-                        PodcastsScreen(podcastsVm, absConnected, onPodcast = { open(PodcastKey(it)) }, contentPadding = padding)
+                        signInAgain { PodcastsScreen(podcastsVm, absConnected, onPodcast = { open(PodcastKey(it)) }, contentPadding = padding) }
                     },
                 )
             }
@@ -290,7 +299,10 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 )
             }
             entry<ConnectKey> { key ->
-                val vm = viewModel(key = key.kind.name) { ConnectViewModel(key.kind, graph.accountService, graph.accounts, graph.routes) }
+                val vm = viewModel(key = key.kind.name) { ConnectViewModel(key.kind, graph.accountService, graph.accounts, graph.routes) { k ->
+                    graph.settings.importedServer(if (k == ServerKind.Music) "music" else "abs").first()
+                        ?.let { runCatching { graph.json.decodeFromString(dev.jotnar.skald.data.backup.ServerRef.serializer(), it) }.getOrNull() }
+                } }
                 val finish: () -> Unit = {
                     if (key.setup) nextSetupStep(current = key, sources)
                     else { backStack.removeAt(backStack.lastIndex) }

@@ -39,6 +39,7 @@ class ConnectViewModel(
     private val service: AccountService,
     accounts: AccountStore,
     private val routes: ServerRoutes,
+    private val imported: (suspend (ServerKind) -> dev.jotnar.skald.data.backup.ServerRef?)? = null,
 ) : ViewModel() {
     /** Dirección de casa (la principal). */
     var url by mutableStateOf("")
@@ -80,6 +81,10 @@ class ConnectViewModel(
                     url = it.url.trimEnd('/'); away = it.awayUrl?.trimEnd('/').orEmpty()
                     username = it.username; editing = true
                 }
+            }
+            // Sin cuenta, pero con una copia importada: dirección y usuario de la copia (la contraseña la escribe el usuario).
+            if (!editing) imported?.invoke(kind)?.let { r ->
+                url = r.url.trimEnd('/'); away = r.awayUrl?.trimEnd('/').orEmpty(); username = r.username; useApiKey = r.useApiKey
             }
             savedUser = username; savedApiKey = useApiKey
         }

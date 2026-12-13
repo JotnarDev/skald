@@ -41,11 +41,14 @@ class BookRepository(
     private val cache: DiskCache,
     val pending: PendingProgress,
 ) {
+    /** Audiobookshelf rechazó la sesión (el refresh token ya no vale): la UI pide volver a entrar. */
+    val signedOut = MutableStateFlow(false)
+
     /** Autenticación de la cuenta conectada; también la usa el cliente de portadas y audio. */
     val auth: StateFlow<Pair<okhttp3.HttpUrl, AbsAuth>?> = accounts.audiobookshelfCore.map { a ->
         a ?: return@map null
         val base = a.url.toHttpUrl()
-        val auth = AbsAuth({ refresh -> absClient.refresh(base, refresh) }, accounts.tokenStore(a.id))
+        val auth = AbsAuth({ refresh -> absClient.refresh(base, refresh) }, accounts.tokenStore(a.id)) { out -> if (signedOut.value != out) signedOut.value = out }
         base to auth
     }.stateIn(scope, SharingStarted.Eagerly, null)
 

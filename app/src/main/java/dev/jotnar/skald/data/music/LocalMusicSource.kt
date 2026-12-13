@@ -82,21 +82,32 @@ class LocalMusicSource(private val context: Context, private val options: suspen
      * carpeta. Solo con permiso de carpeta (los archivos de texto no se pueden leer con el de audio).
      */
     suspend fun lyrics(id: Long): Lyrics? = withContext(Dispatchers.IO) {
+        sideLyrics(id) ?: embeddedLyrics(id)
+    }
+
+    /** La letra guardada dentro del propio archivo (basta el permiso de audio). */
+    private fun embeddedLyrics(id: Long): Lyrics? = runCatching {
+        resolver.openFileDescriptor(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id), "r")?.use { fd ->
+            java.io.FileInputStream(fd.fileDescriptor).channel.use { ch -> EmbeddedLyrics.read(ChannelBytes(ch)) }
+        }
+    }.getOrNull()?.let { text -> Lrc.parse(text) }
+
+    private suspend fun sideLyrics(id: Long): Lyrics? {
         val o = options()
-        if (!o.lyrics) return@withContext null
-        val tree = o.tree?.let(Uri::parse) ?: return@withContext null
+        if (!o.lyrics) return null
+        val tree = o.tree?.let(Uri::parse) ?: return null
         val cols = arrayOf(MediaStore.Audio.Media.RELATIVE_PATH, MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.VOLUME_NAME)
         val (rel, name, volume) = resolver.query(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id), cols, null, null, null)?.use { c ->
             if (c.moveToFirst()) Triple(c.getString(0).orEmpty(), c.getString(1).orEmpty(), c.getString(2).orEmpty()) else null
-        } ?: return@withContext null
+        } ?: return null
         val vol = if (volume == MediaStore.VOLUME_EXTERNAL_PRIMARY || volume.isEmpty()) "primary" else volume.uppercase()
         val base = name.substringBeforeLast('.')
         for (ext in listOf("lrc", "txt")) {
             val doc = DocumentsContract.buildDocumentUriUsingTree(tree, "$vol:$rel$base.$ext")
             val text = runCatching { resolver.openInputStream(doc)?.use { it.readBytes().decodeToString() } }.getOrNull() ?: continue
-            Lrc.parse(text)?.let { return@withContext it }
+            Lrc.parse(text)?.let { return it }
         }
-        null
+        return null
     }
 
     suspend fun artist(id: Long): ArtistDetail? {

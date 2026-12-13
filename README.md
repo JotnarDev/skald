@@ -52,7 +52,8 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 **Offline**
 - Download albums, audiobooks and episodes and play them with no connection (Wi-Fi only by default)
 - Instant mix from a song, album or artist that keeps going, volume levelling (ReplayGain: track, album or auto), each artist and the composer in song details
-- Lyrics from your server or phone, and optionally from LRCLIB when there are none; pure black theme for OLED screens
+- Lyrics from your server or phone (.lrc files or embedded in MP3, FLAC and M4A), and optionally from LRCLIB when there are none; pure black theme for OLED screens
+- Export and import your settings, equalizer and queues to a file (never passwords or tokens)
 - Two queues: switch between your music and a book or podcast and each picks up where it was (song, second, shuffle, repeat); an Up next list for episodes and books that can play the next one on its own
 - Parametric equalizer with AutoEq headphone profiles (searched only when you ask) or your own ParametricEQ.txt; each output (Bluetooth, wired, USB, speaker) keeps its own EQ, levelling and crossfade; crossfade that leaves albums gapless
 - Keep playlists offline (new songs download, removed ones go) and auto-download the latest podcast episodes, deleting them once heard

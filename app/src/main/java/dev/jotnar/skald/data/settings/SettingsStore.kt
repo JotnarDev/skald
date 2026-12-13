@@ -262,4 +262,33 @@ class SettingsStore(private val context: Context) {
     suspend fun resetOnboarding() {
         context.settingsStore.edit { it[K.onboarded] = false }
     }
+
+    // --- Copia de ajustes (Backup) ---
+
+    /** Ajustes que solo valen en este móvil: no se exportan ni se importan. */
+    private val deviceOnly = setOf("device_id", "onboarded", "local_folder", "local_tree")
+
+    /** Todos los ajustes como (clave → valor), sin los de este móvil. */
+    suspend fun exportPrefs(): Map<String, Any> =
+        context.settingsStore.data.first().asMap().mapKeys { it.key.name }.filterKeys { it !in deviceOnly && !it.startsWith("imported_") }
+
+    suspend fun importPrefs(values: Map<String, Any>) {
+        context.settingsStore.edit { p ->
+            for ((k, v) in values) {
+                if (k in deviceOnly || k.startsWith("imported_")) continue
+                when (v) {
+                    is Boolean -> p[booleanPreferencesKey(k)] = v
+                    is Int -> p[intPreferencesKey(k)] = v
+                    is Float -> p[floatPreferencesKey(k)] = v
+                    is String -> p[stringPreferencesKey(k)] = v
+                }
+            }
+        }
+    }
+
+    /** Dirección y usuario de un servidor de una copia importada, para rellenar "Connect" (nunca la contraseña). */
+    fun importedServer(kind: String): Flow<String?> = context.settingsStore.data.map { it[stringPreferencesKey("imported_$kind")] }
+    suspend fun setImportedServer(kind: String, json: String?) {
+        context.settingsStore.edit { if (json == null) it.remove(stringPreferencesKey("imported_$kind")) else it[stringPreferencesKey("imported_$kind")] = json }
+    }
 }

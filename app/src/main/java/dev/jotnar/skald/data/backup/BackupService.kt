@@ -1,0 +1,43 @@
+package dev.jotnar.skald.data.backup
+
+import dev.jotnar.skald.AppGraph
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.first
+
+/** Exporta e importa [BackupFile] usando los almacenes de la app. */
+class BackupService(private val graph: AppGraph) {
+    private val json get() = graph.json
+
+    suspend fun export(): String {
+        val m = graph.accounts.musicServer.first()
+        val a = graph.accounts.audiobookshelf.first()
+        val file = BackupFile(
+            exportedAt = System.currentTimeMillis(),
+            settings = BackupFile.encodeSettings(graph.settings.exportPrefs()),
+            music = m?.let { ServerRef(it.url, it.awayUrl, it.username, it.useApiKey) },
+            audiobookshelf = a?.let { ServerRef(it.url, it.awayUrl, it.username) },
+            eq = graph.eq.state.value,
+            spoken = graph.spoken.state.value,
+            lastMusic = graph.history.load(),
+        )
+        return Json(json) { prettyPrint = true }.encodeToString(BackupFile.serializer(), file)
+    }
+
+    /** Aplica la copia. Devuelve los servidores que quedan por conectar (para decirlo), o null si el archivo no vale. */
+    suspend fun import(text: String): List<String>? {
+        val file = BackupFile.parse(json, text) ?: return null
+        graph.settings.importPrefs(BackupFile.decodeSettings(file.settings))
+        file.eq?.let(graph.eq::replace)
+        file.spoken?.let(graph.spoken::replace)
+        file.lastMusic?.let { graph.history.save(it) }
+        val missing = mutableListOf<String>()
+        // Los servidores no se conectan solos (falta la contraseña): se apuntan para rellenar "Connect".
+        if (file.music != null && graph.accounts.musicServer.first() == null) {
+            graph.settings.setImportedServer("music", json.encodeToString(ServerRef.serializer(), file.music)); missing += "your music server"
+        }
+        if (file.audiobookshelf != null && graph.accounts.audiobookshelf.first() == null) {
+            graph.settings.setImportedServer("abs", json.encodeToString(ServerRef.serializer(), file.audiobookshelf)); missing += "Audiobookshelf"
+        }
+        return missing
+    }
+}

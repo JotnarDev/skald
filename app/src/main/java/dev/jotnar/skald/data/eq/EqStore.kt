@@ -57,6 +57,9 @@ class EqStore(private val file: File, private val json: Json, private val scope:
         }
     }
 
+    /** Copia importada: reemplaza todo menos la salida actual. */
+    fun replace(saved: EqState) = change { now -> saved.copy(current = now.current) }
+
     fun setEnabled(on: Boolean) = change { it.copy(enabled = on) }
     fun select(id: String) = change { it.copy(selected = id, enabled = true) }
 

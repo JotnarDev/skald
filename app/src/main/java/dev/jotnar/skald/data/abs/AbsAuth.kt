@@ -22,6 +22,8 @@ interface AbsTokenStore {
 class AbsAuth(
     private val refresher: suspend (refreshToken: String) -> AbsTokens?,
     private val store: AbsTokenStore,
+    /** true: el servidor ya no acepta la sesión y hay que volver a entrar; false: vuelve a responder. */
+    private val onSignedOut: (Boolean) -> Unit = {},
 ) : Interceptor, Authenticator {
     private val mutex = Mutex()
     /** Tras un refresco fallido (p. ej. 429) no se reintenta durante un minuto: cada portada lo pediría otra vez. */
@@ -32,7 +34,7 @@ class AbsAuth(
         val token = runBlocking { store.load()?.access }
         val request = chain.request()
         if (token == null || request.header("Authorization") != null) return chain.proceed(request)
-        return chain.proceed(request.withBearer(token))
+        return chain.proceed(request.withBearer(token)).also { if (it.code != 401) onSignedOut(false) }
     }
 
     override fun authenticate(route: Route?, response: Response): Request? {
@@ -43,19 +45,21 @@ class AbsAuth(
                 val current = store.load() ?: return@withLock null
                 // Otra petición ya renovó el token mientras esperábamos.
                 if (current.access != failed) return@withLock current.access
-                val refresh = current.refresh ?: return@withLock null
+                // Token de servidores antiguos (sin refresh): si lo rechaza, solo queda volver a entrar.
+                val refresh = current.refresh ?: return@withLock null.also { onSignedOut(true) }
                 if (System.currentTimeMillis() < coolUntil) lastError?.let { throw it } ?: return@withLock null
                 try {
                     refresher(refresh)?.also { store.save(it) }?.access.also {
                         if (it == null) {
+                            onSignedOut(true)
                             coolUntil = System.currentTimeMillis() + COOLDOWN_MS
-                            android.util.Log.w("Skald", "Audiobookshelf: the server rejected the refresh token; sign in again")
+                            runCatching { android.util.Log.w("Skald", "Audiobookshelf: the server rejected the refresh token; sign in again") }
                         }
                     }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     lastError = e
-                    android.util.Log.w("Skald", "Audiobookshelf: token refresh failed (${e.javaClass.simpleName})")
+                    runCatching { android.util.Log.w("Skald", "Audiobookshelf: token refresh failed (${e.javaClass.simpleName})") }
                     coolUntil = System.currentTimeMillis() + COOLDOWN_MS
                     throw e
                 }

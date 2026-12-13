@@ -86,4 +86,25 @@ class AbsTest {
         assertEquals("Bearer new", server.takeRequest().headers["Authorization"])
         assertEquals(AbsTokens("new", "ref2", "u1", "joe"), store.t)
     }
+
+    /** Si el servidor rechaza el refresh token, se avisa de volver a entrar; y se quita cuando responde otra vez. */
+    @Test fun rejectedRefreshAsksToSignInAgain() {
+        val store = object : AbsTokenStore {
+            var t: AbsTokens? = AbsTokens("old", "ref1", "u1", "joe")
+            override suspend fun load() = t
+            override suspend fun save(tokens: AbsTokens) { t = tokens }
+        }
+        var signedOut: Boolean? = null
+        val base = server.url("/")
+        val auth = AbsAuth({ r -> client.refresh(base, r) }, store) { signedOut = it }
+        val http = OkHttpClient.Builder().addInterceptor(auth).authenticator(auth).build()
+        respond("expired", 401)   // petición
+        respond("nope", 401)      // /auth/refresh rechazado
+        http.newCall(Request.Builder().url(server.url("/api/me")).build()).execute().close()
+        assertEquals(true, signedOut)
+        store.t = AbsTokens("fresh", "ref9", "u1", "joe") // volvió a entrar
+        respond("""{"ok":true}""")
+        http.newCall(Request.Builder().url(server.url("/api/me")).build()).execute().close()
+        assertEquals(false, signedOut)
+    }
 }
