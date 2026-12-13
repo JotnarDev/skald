@@ -44,9 +44,11 @@ fun SkaldTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    // Los colores del fondo de pantalla solo existen desde Android 12; antes (teles) se usan los de Skald.
+    val canWallpaper = wallpaper && android.os.Build.VERSION.SDK_INT >= 31
     val scheme = when {
-        wallpaper && dark -> dynamicDarkColorScheme(context)
-        wallpaper -> dynamicLightColorScheme(context)
+        canWallpaper && dark -> dynamicDarkColorScheme(context)
+        canWallpaper -> dynamicLightColorScheme(context)
         dark -> SkaldDark
         else -> SkaldLight
     }.let { if (dark && pureBlack) it.pureBlack() else it }

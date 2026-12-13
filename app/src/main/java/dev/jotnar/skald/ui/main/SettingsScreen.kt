@@ -327,7 +327,7 @@ fun SettingsScreen(
             val cover by graph.settings.coverColors.collectAsStateWithLifecycle(initialValue = true)
             Column(Modifier.rise(parts[4].value, px)) {
                 Section("Appearance")
-                SwitchRow(Icons.Outlined.Wallpaper, "Wallpaper colours", "Use your wallpaper colours instead of Skald's", wallpaper) { scope.launch { graph.settings.setWallpaperColors(it) } }
+                if (android.os.Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Outlined.Wallpaper, "Wallpaper colours", "Use your wallpaper colours instead of Skald's", wallpaper) { scope.launch { graph.settings.setWallpaperColors(it) } }
                 SwitchRow(Icons.Outlined.Palette, "Colours from cover art", "The player, albums and artists take the colours of the cover", cover) { scope.launch { graph.settings.setCoverColors(it) } }
                 SwitchRow(Icons.Outlined.Contrast, "Pure black", "Black background for OLED screens", musicPrefs.pureBlack) { on -> setMusic { it.copy(pureBlack = on) } }
                 // Logos de artistas (TheAudioDB): si se sube uno que faltaba, se vuelve a buscar sin esperar 30 días.

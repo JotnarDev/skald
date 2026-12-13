@@ -78,7 +78,7 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 
 ## Getting started
 
-1. Install the app (see [Build](#build)) and open it: the welcome screen asks which sources you use.
+1. Download the APK for your device from [Releases](https://github.com/JotnarDev/skald/releases) (or see [Build](#build)) and open it: the welcome screen asks which sources you use.
 2. Connect your music server and/or Audiobookshelf with your own account, and allow access to the
    music on your phone if you want it in the library.
 
@@ -135,10 +135,11 @@ Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 ## Build
 
 Requires JDK 17+ and the Android SDK (platform 37.2). The Gradle daemon itself runs on JDK 25
-(`gradle/gradle-daemon-jvm.properties`); Gradle downloads it automatically if it isn't installed. The app runs on Android 12 (API 31) or newer.
+(`gradle/gradle-daemon-jvm.properties`); Gradle downloads it automatically if it isn't installed. The app runs on Android 9 (API 28) or newer; wallpaper colours need Android 12.
 
 ```bash
-./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk (optimized; use this one on a phone)
+./gradlew assembleRelease      # app/build/outputs/apk/release/app-<abi>-release.apk (optimized: arm64-v8a for phones and tablets,
+                               # armeabi-v7a for TV sticks, universal for anything else)
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk (for development: much slower)
 ./gradlew testDebugUnitTest    # unit tests (JVM, no device needed)
 ```

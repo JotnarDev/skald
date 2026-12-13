@@ -12,10 +12,10 @@ android {
 
     defaultConfig {
         applicationId = "dev.jotnar.skald"
-        minSdk = 31
+        minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -27,6 +27,17 @@ android {
             // Uso personal: firmada con la clave de depuración (~/.android/debug.keystore)
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    // Un APK por tipo de procesador para las releases de GitHub: arm64 (móviles y tablets),
+    // armv7 (sticks de tele, que usan Android de 32 bits) y uno universal para todo lo demás.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            isUniversalApk = true
         }
     }
 

@@ -200,8 +200,12 @@ class SleepTimer(
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
     private fun buzz() = runCatching {
-        context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-            ?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK))
+        // Android 9-11 (teles): sin VibratorManager ni efectos predefinidos.
+        val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+            else @Suppress("DEPRECATION") context.getSystemService(android.os.Vibrator::class.java)
+        val effect = if (android.os.Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
+            else VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE)
+        vibrator?.vibrate(effect)
     }
 
     /** "Al acabar la canción": ExoPlayer pausa solo al final del elemento; entonces se apaga el modo. */

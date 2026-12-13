@@ -118,5 +118,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
      reproductor a dos paneles (Up next / Lyrics / Details; en libros Chapters / Bookmarks / Up next) y barra de reproducción ancha
    - [x] Android TV (2026-12-13): la misma app con los diseños de tablet, en el menú de inicio de la tele (banner),
      sin pantalla táctil obligatoria; foco del mando visible (marco y la portada crece)
+   - [x] Android 9 o superior (antes 12) para que funcione en sticks de tele antiguos; probado en un emulador Android TV 9
+   - [x] Releases en GitHub (v0.2.0): un APK para móvil y tablet (arm64), otro para tele (32 bits) y uno universal
    - [ ] Probar en una tele de verdad (el stick Xiaomi) y en una tablet real
    - [ ] PC Linux y Windows: decidir tecnología (Compose Multiplatform o Rust) antes de empezar
