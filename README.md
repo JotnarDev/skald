@@ -20,19 +20,24 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 - Credentials encrypted with the Android Keystore; never stored in plain text, in saved queues or in downloads
 
 **Music**
-- Albums, artists (with images and similar artists) and playlists; shuffle everything
+- Albums (sort by added, name, artist or year; grid or list), artists, playlists and favourites; shuffle everything
+- Artist pages with the band's logo from [TheAudioDB](https://www.theaudiodb.com) (the name in the app font
+  when there is none), a Cover Flow carousel of albums, top songs and similar artists; favourite an artist
 - Synced lyrics (OpenSubsonic), plays reported to the server ("now playing" and scrobbles)
 - Playlists from your server: play, create, add songs, reorder, rename, delete; save the queue as a playlist.
   Other users' public playlists can be played but not edited
 
 **Audiobooks and podcasts**
 - Chapters, playback speed, −10 s / +30 s buttons (also in the notification and on Bluetooth)
+- Audiobooks filtered by All · In progress · Not started · Finished and sorted by recent, added, title or author;
+  mark a book as finished (or not) from its page
+- Podcasts: latest episodes across your shows, an Unplayed filter and Play latest on each show
 - Listening sessions and progress synced with Audiobookshelf; progress made offline is sent when the server is back
 
 **Listening**
 - Media3 playback: background, notification, lock screen, Bluetooth headsets
-- Home screen that picks up where you left off: Continue listening (filter by Music, Books or Podcasts),
-  recently played and added albums, new episodes, downloads
+- Home screen that picks up where you left off: Continue listening, recently played and added albums,
+  new episodes, downloads
 - Sleep timer: minutes (with fade-out), end of song or end of chapter
 - Editable queue: drag to reorder, swipe to remove, play next, add to queue
 - One search for everything (servers and phone, accent-insensitive)
@@ -65,7 +70,11 @@ Android Auto settings on your phone: tap *Version* about 10 times to unlock deve
 between the small, bar and card layouts.
 
 Skald only uses the servers' public APIs. The only changes it makes on your servers are the ones you
-ask for: listening progress and plays, and playlist edits.
+ask for: listening progress and plays, playlist edits, favourites, and marking a book as finished.
+
+**Artist logos** come from TheAudioDB. If an artist has none, you can upload one there (transparent PNG,
+light colour, about 800×310, on the artist that matches its MusicBrainz entry). Once it is approved, tap
+*Settings › Appearance › Artist logos › Look again* so Skald searches again without waiting 30 days.
 
 ## Roadmap
 
@@ -88,6 +97,11 @@ ask for: listening progress and plays, and playlist edits.
   lyrics and chapters, predictive back gesture
 - Optimized release build (R8) as the build to install: noticeably smoother than the debug build
 - The player's wavy progress bar now goes flat when playback is paused from outside the app
+- Full redesign from the approved design canvas, animated with Material 3 Expressive motion: setup and
+  accounts, player and lyrics, settings, Home, music library, artist pages, audiobooks and podcasts
+- Artist logos (TheAudioDB) that collapse into the top bar on scroll, and a Cover Flow album carousel
+- Audiobookshelf sign-in is gentler on the server: after a failed token refresh Skald waits a minute
+  instead of retrying on every request
 
 **Next ideas:** equalizer.
 
@@ -95,7 +109,8 @@ Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Build
 
-Requires JDK 17+ and the Android SDK (platform 37.2). The app runs on Android 12 (API 31) or newer.
+Requires JDK 17+ and the Android SDK (platform 37.2). The Gradle daemon itself runs on JDK 25
+(`gradle/gradle-daemon-jvm.properties`); Gradle downloads it automatically if it isn't installed. The app runs on Android 12 (API 31) or newer.
 
 ```bash
 ./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk (optimized; use this one on a phone)
