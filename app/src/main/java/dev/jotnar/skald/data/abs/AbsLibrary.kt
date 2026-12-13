@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.abs
 
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
 import dev.jotnar.skald.data.books.Book
 import dev.jotnar.skald.data.books.BookDetail
 import dev.jotnar.skald.data.books.Chapter
@@ -53,6 +55,12 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
     }
 
     fun coverUrl(itemId: String, width: Int = 600) = url("api/items/$itemId/cover", "width" to "$width").toString()
+
+    /** Marcador en el libro (POST /api/me/item/:id/bookmark), solo al tocar "Bookmark". */
+    suspend fun addBookmark(itemId: String, timeSec: Int, title: String) {
+        val body = buildJsonObject { put("time", timeSec); put("title", title) }.toString()
+        post<Unit>(null, "api/me/item/$itemId/bookmark", body)
+    }
 
     suspend fun libraries(): List<ALibrary> = get(ALibraries.serializer(), "api/libraries")?.libraries.orEmpty().sortedBy { it.displayOrder }
 

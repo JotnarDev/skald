@@ -83,3 +83,6 @@ fun String.matches(q: String): Boolean {
     fun n(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
     return n(this).contains(n(q))
 }
+
+/** Detalles de la canción que suena (pantalla "Details" y corazón del reproductor). */
+data class SongInfo(val starred: Boolean, val format: String?, val bitRate: Int?, val year: Int?)

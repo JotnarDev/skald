@@ -1,83 +1,125 @@
 package dev.jotnar.skald.ui.player
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Forward30
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.jotnar.skald.data.books.Chapter
 import dev.jotnar.skald.ui.books.spokenDuration
 import dev.jotnar.skald.ui.components.Cover
+import dev.jotnar.skald.ui.components.entrance
+import dev.jotnar.skald.ui.components.rise
+import dev.jotnar.skald.ui.music.EqualizerBars
 import dev.jotnar.skald.ui.music.formatDuration
+import dev.jotnar.skald.ui.theme.GoogleSans
+import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import dev.jotnar.skald.ui.theme.SpokenTheme
+import kotlinx.coroutines.launch
 
 val SPEEDS = listOf(0.8f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 
 fun speedLabel(s: Float) = (if (s % 1f == 0f) "%.1f" else "%s").format(if (s % 1f == 0f) s else s.toString().trimEnd('0')) + "×"
 
+/** "11 h 32 m" / "18 m". */
+private fun hm(sec: Double): String {
+    val m = (sec / 60).toInt()
+    return if (m >= 60) "${m / 60} h ${m % 60} m" else "$m m"
+}
+
 /**
- * Reproductor de audio hablado (ámbar para libros, verde azulado para podcasts): la barra ondulada
- * sigue al capítulo actual, debajo el tiempo que queda del libro, saltos de 10/30 s, capítulo
- * anterior/siguiente, velocidad y lista de capítulos.
+ * Reproductor de audio hablado (lienzo "Now playing · audiobook", aprobado): ámbar para libros, verde
+ * azulado para podcasts. Portada de libro, capítulo actual en una píldora, barra ondulada del capítulo,
+ * lo que queda del libro, saltos de 10/30 s y abajo Speed / Sleep / Chapters / Bookmark. Los capítulos
+ * se abren en una hoja que sube desde abajo.
+ * [onBookmark] guarda un marcador en Audiobookshelf (null en podcasts).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpokenPlayer(chapters: List<Chapter>, onClose: () -> Unit, onChapters: () -> Unit, onSpeed: (Float) -> Unit) {
+fun SpokenPlayer(
+    chapters: List<Chapter>,
+    onClose: () -> Unit,
+    onSpeed: (Float) -> Unit,
+    onOpenItem: (() -> Unit)?,
+    onBookmark: (suspend (timeSec: Int, title: String) -> Unit)?,
+) {
     val player = LocalPlayer.current
-    val now = player.current ?: run { onClose(); return }
+    val now = player.current ?: run { LaunchedEffect(Unit) { onClose() }; return }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     SpokenTheme(podcast = now.isPodcast) {
         val c = MaterialTheme.colorScheme
         val m = MaterialTheme.motionScheme
+        val px = with(LocalDensity.current) { 16.dp.toPx() }
+        val parts = List(5) { entrance(60L + it * 60L, m.defaultSpatialSpec()) }
         val pos by player.rememberGlobalSec(250)
         val total = now.totalSec.takeIf { it > 0 } ?: (player.durationMs / 1000.0)
         val chapterIndex = chapters.indexOfLast { it.startSec <= pos + 0.5 }
@@ -85,76 +127,121 @@ fun SpokenPlayer(chapters: List<Chapter>, onClose: () -> Unit, onChapters: () ->
         val segStart = chapter?.startSec ?: 0.0
         val segEnd = chapter?.endSec ?: total
         var showSpeed by remember { mutableStateOf(false) }
+        var showSleep by remember { mutableStateOf(false) }
+        var showChapters by remember { mutableStateOf(false) }
+        var menu by remember { mutableStateOf(false) }
+        var drag by remember { mutableStateOf<Float?>(null) }
+        val sleepLabel = rememberSleepLabel()
 
         Surface(color = c.surface, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close") }
-                    Text(if (now.isPodcast) "Podcast" else "Audiobook", style = MaterialTheme.typography.labelLarge, color = c.primary, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                    if (chapters.isNotEmpty()) IconButton(onClick = onChapters) { Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, contentDescription = "Chapters") }
-                }
-                Spacer(Modifier.weight(1f))
-                val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.88f, m.slowSpatialSpec(), label = "cover")
-                Cover(now.cover, Modifier.fillMaxWidth(0.86f).aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(28.dp, RoundedCornerShape(32.dp)), RoundedCornerShape(32.dp))
-                Spacer(Modifier.weight(1f))
-                Text(now.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
-                Text(now.artist, style = MaterialTheme.typography.titleMedium, color = c.primary, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
-                AnimatedContent(chapter, transitionSpec = { fadeIn(m.defaultEffectsSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "ch", modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { ch ->
-                    if (ch != null) Text("${ch.title} · ${chapterIndex + 1} of ${chapters.size}", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-
-                // Progreso del capítulo (o del episodio entero si no hay capítulos).
-                val fraction = if (segEnd > segStart) ((pos - segStart) / (segEnd - segStart)).toFloat().coerceIn(0f, 1f) else 0f
-                val amplitude by animateFloatAsState(if (player.isPlaying) 1f else 0f, m.slowEffectsSpec(), label = "amp")
-                Box(
-                    Modifier.fillMaxWidth().height(32.dp).padding(top = 8.dp).pointerInput(segStart, segEnd) {
-                        detectTapGestures { o -> player.seekGlobal(segStart + (o.x / size.width) * (segEnd - segStart)) }
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Al pausar se crea de nuevo, plana y quieta (ver NowPlayingScreen).
-                    val waving = player.isPlaying
-                    androidx.compose.runtime.key(waving) {
-                        LinearWavyProgressIndicator(progress = { fraction }, amplitude = { if (waving) amplitude else 0f }, wavelength = 36.dp,
-                            waveSpeed = if (waving) 36.dp else 0.dp, modifier = Modifier.fillMaxWidth().height(14.dp))
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+                PlayerHeader(if (now.isPodcast) "Podcast" else "Audiobook", if (now.isPodcast) now.artist else now.title, onClose) {
+                    if (onOpenItem != null) Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (now.isPodcast) "Go to podcast" else "Go to book") },
+                                leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                                onClick = { menu = false; onOpenItem() },
+                            )
+                        }
                     }
                 }
-                Row(Modifier.fillMaxWidth()) {
-                    Text(formatDuration(((pos - segStart) * 1000).toLong().coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-                    Spacer(Modifier.weight(1f))
-                    Text("-" + formatDuration(((segEnd - pos) * 1000).toLong().coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-                }
-                if (total > 0) Text(
-                    "${spokenDuration((total - pos).coerceAtLeast(0.0))} left" + (if (player.speed != 1f) " at ${speedLabel(player.speed)}" else "") + " · ${((pos / total) * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
-                )
 
-                val corner by animateDpAsState(if (player.isPlaying) 28.dp else 44.dp, m.fastSpatialSpec(), label = "corner")
-                Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { chapters.getOrNull(if (pos - segStart > 3) chapterIndex else chapterIndex - 1)?.let { player.seekGlobal(it.startSec) } ?: player.seekGlobal(0.0) }) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous chapter")
-                    }
-                    FilledTonalIconButton(onClick = { player.skip(-10) }, modifier = Modifier.size(60.dp)) { Icon(Icons.Rounded.Replay10, contentDescription = "Back 10 seconds", Modifier.size(30.dp)) }
-                    Surface(onClick = player::toggle, shape = RoundedCornerShape(corner), color = c.primary, contentColor = c.onPrimary, modifier = Modifier.size(width = 104.dp, height = 88.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            AnimatedContent(player.isPlaying, transitionSpec = { scaleIn(m.fastSpatialSpec()) + fadeIn() togetherWith fadeOut() }, label = "pp") { playing ->
-                                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (playing) "Pause" else "Play", Modifier.size(40.dp))
+                // Portada: libro vertical (236 × 320); podcast cuadrado. Respira con el play.
+                val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.92f, m.slowSpatialSpec(), label = "cover")
+                val coverMod = if (now.isPodcast) Modifier.size(280.dp) else Modifier.size(236.dp, 320.dp)
+                Box(Modifier.padding(top = 12.dp).weight(1f, fill = false), contentAlignment = Alignment.Center) {
+                    Cover(now.cover, coverMod.graphicsLayer { scaleX = scale; scaleY = scale }.shadow(20.dp, RoundedCornerShape(24.dp)), RoundedCornerShape(24.dp))
+                }
+
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp).rise(parts[0].value, px), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        now.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(600)),
+                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(now.artist, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    AnimatedVisibility(chapter != null, enter = fadeIn(m.defaultEffectsSpec()) + scaleIn(m.fastSpatialSpec(), 0.8f), exit = fadeOut()) {
+                        val chip = c.primary.copy(alpha = 0.12f).compositeOver(c.surface)
+                        Surface(
+                            onClick = { showChapters = true }, shape = RoundedCornerShape(18.dp), color = chip, contentColor = c.primary,
+                            modifier = Modifier.padding(top = 12.dp).height(36.dp),
+                        ) {
+                            Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, contentDescription = null, Modifier.size(18.dp))
+                                AnimatedContent(chapterIndex, transitionSpec = { fadeIn(m.defaultEffectsSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "ch") { i ->
+                                    Text(
+                                        "Ch. ${i + 1} · ${chapters.getOrNull(i)?.title.orEmpty()}",
+                                        fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(start = 6.dp),
+                                    )
+                                }
                             }
                         }
                     }
-                    FilledTonalIconButton(onClick = { player.skip(30) }, modifier = Modifier.size(60.dp)) { Icon(Icons.Rounded.Forward30, contentDescription = "Forward 30 seconds", Modifier.size(30.dp)) }
-                    IconButton(onClick = { chapters.getOrNull(chapterIndex + 1)?.let { player.seekGlobal(it.startSec) } }, enabled = chapterIndex + 1 < chapters.size) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = "Next chapter")
+                }
+
+                // Progreso del capítulo (o del episodio entero si no hay capítulos).
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp).rise(parts[1].value, px), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val fraction = if (segEnd > segStart) ((pos - segStart) / (segEnd - segStart)).toFloat() else 0f
+                    WaveSeek(
+                        progress = fraction, playing = player.isPlaying,
+                        onSeek = { player.seekGlobal(segStart + it * (segEnd - segStart)) },
+                        onDrag = { drag = it },
+                    )
+                    val at = drag?.let { segStart + it * (segEnd - segStart) } ?: pos
+                    SeekTimes(
+                        formatDuration(((at - segStart) * 1000).toLong().coerceAtLeast(0)),
+                        "-" + formatDuration(((segEnd - at) * 1000).toLong().coerceAtLeast(0)),
+                    )
+                    if (total > 0) Text(
+                        "${hm((total - pos).coerceAtLeast(0.0))} left in ${if (now.isPodcast) "episode" else "book"}",
+                        fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+
+                Spacer(Modifier.weight(0.5f))
+                Row(Modifier.fillMaxWidth().rise(parts[2].value, px), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    SkipButton(
+                        Icons.Rounded.SkipPrevious, "Previous chapter",
+                        { chapters.getOrNull(if (pos - segStart > 3) chapterIndex else chapterIndex - 1)?.let { player.seekGlobal(it.startSec) } ?: player.seekGlobal(0.0) },
+                        tint = c.onSurfaceVariant, box = 48.dp, iconSize = 30.dp,
+                    )
+                    SkipButton(Icons.Rounded.Replay10, "Back 10 seconds", { player.skip(-10) }, tint = c.onPrimaryContainer)
+                    PlayButton(player.isPlaying, player::toggle, icon = 44.dp)
+                    SkipButton(Icons.Rounded.Forward30, "Forward 30 seconds", { player.skip(30) }, tint = c.onPrimaryContainer)
+                    SkipButton(
+                        Icons.Rounded.SkipNext, "Next chapter",
+                        { chapters.getOrNull(chapterIndex + 1)?.let { player.seekGlobal(it.startSec) } },
+                        tint = c.onSurfaceVariant, box = 48.dp, iconSize = 30.dp, enabled = chapterIndex + 1 < chapters.size,
+                    )
+                }
+                player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
+                Spacer(Modifier.weight(0.5f))
+
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).rise(parts[3].value, px), horizontalArrangement = Arrangement.SpaceAround) {
+                    val pill = c.surfaceContainerHighest
+                    ActionPill("Speed", { showSpeed = true }, c.primary, pill) {
+                        Text(speedLabel(player.speed), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(650))
+                    }
+                    ActionPill(sleepLabel ?: "Sleep", { showSleep = true }, if (sleepLabel != null) c.primary else c.onSurfaceVariant, pill) {
+                        Icon(Icons.Outlined.Bedtime, contentDescription = null)
+                    }
+                    if (chapters.isNotEmpty()) ActionPill("Chapters", { showChapters = true }, c.onSurfaceVariant, pill) {
+                        Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, contentDescription = null)
+                    }
+                    if (onBookmark != null) ActionPill("Bookmark", {
+                        val at = pos.toInt()
+                        val title = chapter?.title ?: "Bookmark"
+                        scope.launch {
+                            runCatching { onBookmark(at, title) }
+                                .onSuccess { Toast.makeText(context, "Bookmark added at ${formatDuration(at * 1000L)}", Toast.LENGTH_SHORT).show() }
+                                .onFailure { Toast.makeText(context, "Couldn't add the bookmark", Toast.LENGTH_SHORT).show() }
+                        }
+                    }, c.onSurfaceVariant, pill) {
+                        Icon(Icons.Outlined.BookmarkAdd, contentDescription = null)
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    TextButton(onClick = { showSpeed = true }) {
-                        Icon(Icons.Rounded.Speed, contentDescription = null); Spacer(Modifier.size(8.dp)); Text("Speed ${speedLabel(player.speed)}")
-                    }
-                    SleepTimerButton(chapterEnd = chapter?.endSec, spoken = true)
-                }
-                player.error?.let { Text("Playback error: $it", color = c.error, style = MaterialTheme.typography.bodySmall) }
-                Spacer(Modifier.height(8.dp))
             }
         }
 
@@ -166,6 +253,73 @@ fun SpokenPlayer(chapters: List<Chapter>, onClose: () -> Unit, onChapters: () ->
                 }
             }
             Spacer(Modifier.height(24.dp))
+        }
+        if (showSleep) SleepTimerSheet(chapterEnd = chapter?.endSec, spoken = true, onDismiss = { showSleep = false })
+        if (showChapters) ChaptersSheet(chapters, total, onDismiss = { showChapters = false })
+    }
+}
+
+/**
+ * Hoja de capítulos (lienzo "Chapters sheet", aprobado): sube con resorte y se cierra arrastrando.
+ * Los ya escuchados con una marca, el actual resaltado con barras animadas y lo que le queda, el resto
+ * numerados. Tocar uno salta a su inicio.
+ */
+@Composable
+fun ChaptersSheet(chapters: List<Chapter>, totalSec: Double, onDismiss: () -> Unit) {
+    val player = LocalPlayer.current
+    val c = MaterialTheme.colorScheme
+    val pos by player.rememberGlobalSec(500)
+    val current = chapters.indexOfLast { it.startSec <= pos + 0.5 }
+    val list = rememberLazyListState()
+    LaunchedEffect(Unit) { if (current > 3) list.scrollToItem(current - 3) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.surfaceContainer,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Row(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Chapters", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(600)))
+                Text("${chapters.size} chapters · ${hm(totalSec)}", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
+            }
+            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close") }
+        }
+        LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f).padding(horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            itemsIndexed(chapters) { i, ch ->
+                val done = i < current
+                val active = i == current
+                val bg = if (active) c.primary.copy(alpha = 0.16f).compositeOver(c.surfaceContainer) else Color.Transparent
+                Row(
+                    Modifier.fillMaxWidth().height(52.dp).background(bg, RoundedCornerShape(16.dp))
+                        .clickable { player.seekGlobal(ch.startSec); onDismiss() }.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            active -> EqualizerBars(c.primary, player.isPlaying)
+                            done -> Icon(Icons.Rounded.Check, contentDescription = "Listened", tint = c.outline, modifier = Modifier.size(20.dp))
+                            else -> Text("${i + 1}", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, color = c.onSurfaceVariant)
+                        }
+                    }
+                    Text(
+                        ch.title, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp,
+                        fontWeight = FontWeight(if (active) 600 else 450),
+                        color = when { active -> c.primary; done -> c.outline; else -> c.onSurface },
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
+                    )
+                    Text(
+                        if (active) "${spokenDuration((ch.endSec - pos).coerceAtLeast(0.0))} left" else formatDuration(((ch.endSec - ch.startSec) * 1000).toLong()),
+                        fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = if (active) c.primary else c.onSurfaceVariant,
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }

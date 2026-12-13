@@ -33,24 +33,27 @@ import kotlinx.coroutines.delay
 
 private val MINUTES = listOf(5, 10, 15, 30, 45, 60, 90)
 
+/** Texto del temporizador activo (cuenta atrás, "End of song"…) o null si está apagado. */
+@Composable
+fun rememberSleepLabel(): String? {
+    val player = LocalPlayer.current
+    val state = player.sleep
+    val label by produceState(state?.let { sleepLabel(it, player) }, state) {
+        while (state != null) { value = sleepLabel(state, player); delay(500) }
+        value = null
+    }
+    return label
+}
+
 /**
- * Botón del temporizador para dormir: luna, y con el temporizador activo la cuenta atrás.
- * [chapterEnd]: fin del capítulo actual (segundo del libro), para "End of chapter".
+ * Hoja del temporizador para dormir. [chapterEnd]: fin del capítulo actual (segundo del libro), para
+ * "End of chapter".
  */
 @Composable
-fun SleepTimerButton(chapterEnd: Double?, spoken: Boolean) {
+fun SleepTimerSheet(chapterEnd: Double?, spoken: Boolean, onDismiss: () -> Unit) {
     val player = LocalPlayer.current
-    var open by remember { mutableStateOf(false) }
     val state = player.sleep
-    val label by produceState(sleepLabel(state, player), state) {
-        while (true) { value = sleepLabel(state, player); delay(500) }
-    }
-    TextButton(onClick = { open = true }) {
-        Icon(Icons.Rounded.Bedtime, contentDescription = null)
-        Spacer(Modifier.size(8.dp))
-        AnimatedContent(label, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "sleep") { Text(it) }
-    }
-    if (open) ModalBottomSheet(onDismissRequest = { open = false }) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Text("Sleep timer", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
         Text(
             "Playback fades out and pauses. It keeps counting even if you close Skald.",
@@ -59,14 +62,14 @@ fun SleepTimerButton(chapterEnd: Double?, spoken: Boolean) {
         )
         FlowRow(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MINUTES.forEach { m ->
-                FilterChip(selected = false, onClick = { player.sleepIn(m); open = false }, label = { Text(if (m < 60) "$m min" else if (m == 60) "1 h" else "${m / 60} h ${m % 60} min") })
+                FilterChip(selected = false, onClick = { player.sleepIn(m); onDismiss() }, label = { Text(if (m < 60) "$m min" else if (m == 60) "1 h" else "${m / 60} h ${m % 60} min") })
             }
             if (spoken && chapterEnd != null) FilterChip(
-                selected = state is SleepState.EndOfChapter, onClick = { player.sleepAtChapterEnd(chapterEnd); open = false }, label = { Text("End of chapter") },
+                selected = state is SleepState.EndOfChapter, onClick = { player.sleepAtChapterEnd(chapterEnd); onDismiss() }, label = { Text("End of chapter") },
             )
-            if (!spoken) FilterChip(selected = state == SleepState.EndOfTrack, onClick = { player.sleepAtEndOfTrack(); open = false }, label = { Text("End of song") })
+            if (!spoken) FilterChip(selected = state == SleepState.EndOfTrack, onClick = { player.sleepAtEndOfTrack(); onDismiss() }, label = { Text("End of song") })
             if (state != null) AssistChip(
-                onClick = { player.cancelSleep(); open = false }, label = { Text("Turn off") },
+                onClick = { player.cancelSleep(); onDismiss() }, label = { Text("Turn off") },
                 leadingIcon = { Icon(Icons.Rounded.BedtimeOff, null, Modifier.size(18.dp)) },
             )
         }
@@ -74,8 +77,7 @@ fun SleepTimerButton(chapterEnd: Double?, spoken: Boolean) {
     }
 }
 
-private fun sleepLabel(s: SleepState?, player: PlayerConnection): String = when (s) {
-    null -> "Sleep"
+private fun sleepLabel(s: SleepState, player: PlayerConnection): String = when (s) {
     is SleepState.Minutes -> formatDuration((s.endsAt - System.currentTimeMillis()).coerceAtLeast(0))
     SleepState.EndOfTrack -> "End of song"
     is SleepState.EndOfChapter -> {

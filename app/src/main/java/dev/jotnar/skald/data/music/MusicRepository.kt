@@ -203,6 +203,14 @@ class MusicRepository(
         if (originOf(trackId) == Origin.Server) runCatching { server()?.lyrics(rawId(trackId)) }.getOrNull()
         else runCatching { rawId(trackId).toLongOrNull()?.let { local.lyrics(it) } }.getOrNull()
 
+    /** null para canciones del teléfono o si el servidor no responde. */
+    suspend fun songInfo(trackId: String): SongInfo? =
+        if (originOf(trackId) == Origin.Server) runCatching { server()?.song(rawId(trackId)) }.getOrNull() else null
+
+    suspend fun setStarred(trackId: String, on: Boolean) {
+        if (originOf(trackId) == Origin.Server) server()?.setStarred(rawId(trackId), on)
+    }
+
     suspend fun scrobble(trackId: String, submission: Boolean) {
         if (originOf(trackId) == Origin.Server) runCatching { server()?.scrobble(rawId(trackId), submission) }
     }

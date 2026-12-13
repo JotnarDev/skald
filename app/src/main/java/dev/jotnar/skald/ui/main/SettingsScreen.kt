@@ -1,13 +1,28 @@
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,35 +30,39 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.AutoStories
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.DownloadForOffline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.rounded.Forward30
+import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.DownloadForOffline
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material3.FilterChip
-import dev.jotnar.skald.ui.player.SPEEDS
-import dev.jotnar.skald.ui.player.speedLabel
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,157 +70,185 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jotnar.skald.AppGraph
 import dev.jotnar.skald.BuildConfig
+import dev.jotnar.skald.data.settings.LocalOptions
 import dev.jotnar.skald.data.settings.Sources
 import dev.jotnar.skald.data.sources.AccountHealth
+import dev.jotnar.skald.ui.components.entrance
+import dev.jotnar.skald.ui.components.rise
+import dev.jotnar.skald.ui.player.SPEEDS
+import dev.jotnar.skald.ui.player.speedLabel
+import dev.jotnar.skald.ui.setup.morphCorner
+import dev.jotnar.skald.ui.setup.pressScale
+import dev.jotnar.skald.ui.theme.GoogleSans
+import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import dev.jotnar.skald.ui.theme.LocalSkaldColors
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** Ajustes: fuentes y cuentas (con su estado en vivo), reproducción, aspecto y modo sin conexión. */
+/**
+ * Ajustes (lienzo "Settings & accounts", aprobado): fuentes en tarjetas agrupadas con su estado en
+ * vivo (tocar una abre sus opciones: editar, encender/apagar, cerrar sesión), reproducción,
+ * sincronización, aspecto, descargas y "acerca de". Las secciones entran escalonadas.
+ */
 @Composable
 fun SettingsScreen(
     graph: AppGraph,
     onBack: () -> Unit,
     onConnectMusic: () -> Unit,
     onConnectAbs: () -> Unit,
+    onLocalOptions: () -> Unit,
     onDownloads: () -> Unit,
     onReplayWelcome: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val c = MaterialTheme.colorScheme
+    val m = MaterialTheme.motionScheme
+    val px = with(LocalDensity.current) { 16.dp.toPx() }
+    val parts = List(8) { entrance(40L + it * 60L, m.defaultSpatialSpec()) }
     val sources by graph.settings.sources.collectAsStateWithLifecycle(initialValue = Sources())
+    val local by graph.settings.localOptions.collectAsStateWithLifecycle(initialValue = LocalOptions())
     val music by graph.accounts.musicServer.collectAsStateWithLifecycle(initialValue = null)
     val abs by graph.accounts.audiobookshelf.collectAsStateWithLifecycle(initialValue = null)
     var musicHealth by remember { mutableStateOf<AccountHealth>(AccountHealth.Checking) }
     var absHealth by remember { mutableStateOf<AccountHealth>(AccountHealth.Checking) }
     var confirmSignOut by remember { mutableStateOf<String?>(null) }
+    var pickSpeed by remember { mutableStateOf(false) }
     LaunchedEffect(music) { music?.let { musicHealth = AccountHealth.Checking; musicHealth = graph.accountService.checkMusicServer(it) } }
     LaunchedEffect(abs) { abs?.let { absHealth = AccountHealth.Checking; absHealth = graph.accountService.checkAudiobookshelf(it) } }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    fun setSources(s: Sources) { scope.launch { graph.settings.setSources(s) } }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-                },
-                scrollBehavior = scroll,
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            Header("Sources")
-            SourceRow(
-                Icons.Rounded.Dns, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer,
-                "Music server",
-                music?.let { "${it.username.ifEmpty { "API key" }} · ${host(it.url)} · ${it.serverType} ${it.serverVersion}" }
-                    ?: "Not connected · tap to connect",
-                health = music?.let { musicHealth },
-                checked = sources.server,
-                onToggle = { scope.launch { graph.settings.setSources(sources.copy(server = it)) } },
-                onClick = onConnectMusic,
-                onSignOut = music?.let { { confirmSignOut = "music" } },
-            )
-            SourceRow(
-                Icons.Rounded.Smartphone, MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer,
-                "Music on this phone", "Songs saved on this device",
-                health = null,
-                checked = sources.local,
-                onToggle = { scope.launch { graph.settings.setSources(sources.copy(local = it)) } },
-                onClick = null, onSignOut = null,
-            )
-            SourceRow(
-                Icons.Rounded.AutoStories, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer,
-                "Audiobookshelf",
-                abs?.let { "${it.username} · ${host(it.url)} · v${it.serverVersion}" } ?: "Not connected · tap to connect",
-                health = abs?.let { absHealth },
-                checked = sources.audiobookshelf,
-                onToggle = { scope.launch { graph.settings.setSources(sources.copy(audiobookshelf = it)) } },
-                onClick = onConnectAbs,
-                onSignOut = abs?.let { { confirmSignOut = "abs" } },
+    Surface(color = c.background, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            Row(Modifier.height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+            }
+            Text(
+                "Settings", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp).rise(parts[0].value, px),
             )
 
-            Header("Playback")
-            val speed by graph.settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1f)
-            var pickSpeed by remember { mutableStateOf(false) }
-            ListItem(
-                modifier = Modifier.clickable { pickSpeed = true },
-                leadingContent = { Icon(Icons.Rounded.Speed, null) },
-                supportingContent = { Text("Audiobooks and podcasts · music always plays at 1×") },
-                trailingContent = { Text(speedLabel(speed), style = MaterialTheme.typography.labelLarge) },
-            ) { Text("Speech speed") }
-            ListItem(
-                leadingContent = { Icon(Icons.Rounded.Replay10, null) },
-                supportingContent = { Text("Back 10 s · forward 30 s, also in the notification") },
-            ) { Text("Skip buttons") }
-            if (pickSpeed) SpeedDialog(speed, onDismiss = { pickSpeed = false }) { v ->
-                pickSpeed = false
-                scope.launch { graph.settings.setSpeechSpeed(v) }
+            // Fuentes
+            Section("Sources", Modifier.rise(parts[1].value, px))
+            Column(Modifier.rise(parts[1].value, px), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SourceCard(
+                    Icons.Outlined.LibraryMusic, c.primaryContainer, c.onPrimaryContainer,
+                    title = music?.serverType?.replaceFirstChar { it.uppercase() } ?: "Music server",
+                    line1 = music?.let { "${it.username.ifEmpty { "API key" }} · v${it.serverVersion.substringBefore(' ')}" } ?: "Not connected",
+                    line2 = music?.let { host(it.url) },
+                    problem = (musicHealth as? AccountHealth.Problem)?.message.takeIf { music != null && sources.server },
+                    status = { HealthStatus(if (music == null) null else musicHealth, on = sources.server) },
+                    top = 24.dp, bottom = 6.dp,
+                    onClickDirect = if (music == null) onConnectMusic else null,
+                ) { close ->
+                    MenuItem(Icons.Outlined.Edit, "Edit connection") { close(); onConnectMusic() }
+                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.server) "Turn off" else "Turn on") { close(); setSources(sources.copy(server = !sources.server)) }
+                    MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); confirmSignOut = "music" }
+                }
+                SourceCard(
+                    Icons.Outlined.AutoStories, c.tertiaryContainer, c.onTertiaryContainer,
+                    title = "Audiobookshelf",
+                    line1 = abs?.let { "${it.username} · v${it.serverVersion}" } ?: "Not connected",
+                    line2 = abs?.let { host(it.url) },
+                    problem = (absHealth as? AccountHealth.Problem)?.message.takeIf { abs != null && sources.audiobookshelf },
+                    status = { HealthStatus(if (abs == null) null else absHealth, on = sources.audiobookshelf) },
+                    top = 6.dp, bottom = 6.dp,
+                    onClickDirect = if (abs == null) onConnectAbs else null,
+                ) { close ->
+                    MenuItem(Icons.Outlined.Edit, "Edit connection and libraries") { close(); onConnectAbs() }
+                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.audiobookshelf) "Turn off" else "Turn on") { close(); setSources(sources.copy(audiobookshelf = !sources.audiobookshelf)) }
+                    MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); confirmSignOut = "abs" }
+                }
+                val extra = LocalSkaldColors.current
+                SourceCard(
+                    Icons.Outlined.Smartphone, extra.phoneContainer, extra.onPhoneContainer,
+                    title = "This phone", line1 = "Local music", line2 = folderLabel(local), problem = null,
+                    status = { Text(if (sources.local) "On" else "Off", fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant) },
+                    top = 6.dp, bottom = 24.dp, onClickDirect = null,
+                ) { close ->
+                    MenuItem(Icons.Outlined.Folder, "Folder and options") { close(); onLocalOptions() }
+                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.local) "Turn off" else "Turn on") { close(); setSources(sources.copy(local = !sources.local)) }
+                }
             }
 
-            Header("Appearance")
+            // Reproducción
+            val speed by graph.settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1f)
+            Column(Modifier.rise(parts[2].value, px)) {
+                Section("Playback")
+                SettingRow(Icons.Rounded.Replay10, "Skip back", "For audiobooks and podcasts", value = "10 s")
+                SettingRow(Icons.Rounded.Forward30, "Skip forward", "For audiobooks and podcasts", value = "30 s")
+                SettingRow(Icons.Outlined.Speed, "Default speed", "Audiobooks and podcasts", value = speedLabel(speed), onClick = { pickSpeed = true })
+            }
+
+            // Sincronización
+            val offline by graph.cache.offline.collectAsStateWithLifecycle()
+            var waiting by remember { mutableIntStateOf(0) }
+            LaunchedEffect(offline) { waiting = graph.books.pending.all().size }
+            Column(Modifier.rise(parts[3].value, px)) {
+                Section("Sync")
+                SettingRow(Icons.Outlined.Sync, "Progress sync", "Saved to Audiobookshelf while you listen", value = "Every 15 s")
+                SettingRow(
+                    Icons.Outlined.CloudOff, "When offline",
+                    "Keep progress here and sync later" + if (waiting > 0) " · $waiting waiting" else "",
+                    value = "On",
+                )
+                SettingRow(
+                    Icons.Outlined.CloudDone, if (offline.isEmpty()) "Saved library" else "Offline",
+                    if (offline.isEmpty()) "Your libraries are saved on this phone, so you can browse them without a connection."
+                    else "Showing the saved copy of ${offline.joinToString { if (it == "music") "music" else "audiobooks and podcasts" }}.",
+                )
+            }
+
+            // Aspecto
             val wallpaper by graph.settings.wallpaperColors.collectAsStateWithLifecycle(initialValue = false)
             val cover by graph.settings.coverColors.collectAsStateWithLifecycle(initialValue = true)
-            ListItem(
-                modifier = Modifier.clickable { scope.launch { graph.settings.setWallpaperColors(!wallpaper) } },
-                leadingContent = { Icon(Icons.Rounded.Wallpaper, null) },
-                supportingContent = { Text("Use your wallpaper colours instead of Skald's") },
-                trailingContent = { Switch(checked = wallpaper, onCheckedChange = { scope.launch { graph.settings.setWallpaperColors(it) } }) },
-            ) { Text("Wallpaper colours") }
-            ListItem(
-                modifier = Modifier.clickable { scope.launch { graph.settings.setCoverColors(!cover) } },
-                leadingContent = { Icon(Icons.Rounded.Palette, null) },
-                supportingContent = { Text("The player, albums and artists take the colours of the cover") },
-                trailingContent = { Switch(checked = cover, onCheckedChange = { scope.launch { graph.settings.setCoverColors(it) } }) },
-            ) { Text("Colours from cover art") }
+            Column(Modifier.rise(parts[4].value, px)) {
+                Section("Appearance")
+                SwitchRow(Icons.Outlined.Wallpaper, "Wallpaper colours", "Use your wallpaper colours instead of Skald's", wallpaper) { scope.launch { graph.settings.setWallpaperColors(it) } }
+                SwitchRow(Icons.Outlined.Palette, "Colours from cover art", "The player, albums and artists take the colours of the cover", cover) { scope.launch { graph.settings.setCoverColors(it) } }
+            }
 
-            Header("Downloads")
+            // Descargas
             val groups by graph.downloads.groups.collectAsStateWithLifecycle()
-            val context = androidx.compose.ui.platform.LocalContext.current
-            ListItem(
-                modifier = Modifier.clickable(onClick = onDownloads),
-                leadingContent = { Icon(Icons.Rounded.DownloadForOffline, null) },
-                supportingContent = {
-                    Text(if (groups.isEmpty()) "Nothing downloaded yet"
-                    else "${groups.size} item${if (groups.size == 1) "" else "s"} · ${android.text.format.Formatter.formatShortFileSize(context, groups.sumOf { it.bytes })}")
-                },
-            ) { Text("Downloads") }
             val wifiOnly by graph.settings.downloadWifiOnly.collectAsStateWithLifecycle(initialValue = true)
-            ListItem(
-                modifier = Modifier.clickable { scope.launch { graph.settings.setDownloadWifiOnly(!wifiOnly) } },
-                leadingContent = { Icon(Icons.Rounded.Wifi, null) },
-                supportingContent = { Text("Wait for Wi-Fi before downloading") },
-                trailingContent = { Switch(checked = wifiOnly, onCheckedChange = { scope.launch { graph.settings.setDownloadWifiOnly(it) } }) },
-            ) { Text("Download on Wi-Fi only") }
+            val context = LocalContext.current
+            Column(Modifier.rise(parts[5].value, px)) {
+                Section("Downloads")
+                SettingRow(
+                    Icons.Outlined.DownloadForOffline, "Downloads",
+                    if (groups.isEmpty()) "Nothing downloaded yet"
+                    else "${groups.size} item${if (groups.size == 1) "" else "s"} · ${android.text.format.Formatter.formatShortFileSize(context, groups.sumOf { it.bytes })}",
+                    onClick = onDownloads,
+                )
+                SwitchRow(Icons.Outlined.Wifi, "Download on Wi-Fi only", "Wait for Wi-Fi before downloading", wifiOnly) { scope.launch { graph.settings.setDownloadWifiOnly(it) } }
+            }
 
-            Header("Offline")
-            val offline by graph.cache.offline.collectAsStateWithLifecycle()
-            var waiting by remember { mutableStateOf(0) }
-            LaunchedEffect(offline) { waiting = graph.books.pending.all().size }
-            ListItem(
-                leadingContent = { Icon(if (offline.isEmpty()) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff, null) },
-                supportingContent = {
-                    Text(
-                        (if (offline.isEmpty()) "Your libraries are saved on this phone, so you can browse them without a connection."
-                        else "Showing the saved copy of: ${offline.joinToString { if (it == "music") "music" else "audiobooks and podcasts" }}.") +
-                            if (waiting > 0) " $waiting listening position${if (waiting == 1) "" else "s"} will sync when Audiobookshelf is back." else ""
-                    )
-                },
-            ) { Text(if (offline.isEmpty()) "Saved library" else "Offline") }
-
-            Header("About")
-            ListItem(supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} · github.com/JotnarDev/skald") }) { Text("Skald") }
-            OutlinedButton(onClick = onReplayWelcome, modifier = Modifier.padding(16.dp)) { Text("Show welcome again") }
+            // Acerca de
+            Column(Modifier.rise(parts[6].value, px)) {
+                Section("About")
+                SettingRow(Icons.Outlined.Info, "Skald", "Version ${BuildConfig.VERSION_NAME} · github.com/JotnarDev/skald")
+                SettingRow(Icons.Outlined.Replay, "Show welcome again", "Choose your sources again; accounts stay signed in", onClick = onReplayWelcome)
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 
+    if (pickSpeed) {
+        val speed by graph.settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1f)
+        SpeedDialog(speed, onDismiss = { pickSpeed = false }) { v -> pickSpeed = false; scope.launch { graph.settings.setSpeechSpeed(v) } }
+    }
     confirmSignOut?.let { which ->
         AlertDialog(
             onDismissRequest = { confirmSignOut = null },
@@ -221,9 +268,9 @@ fun SettingsScreen(
 @Composable
 private fun SpeedDialog(current: Float, onDismiss: () -> Unit, onPick: (Float) -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Speech speed") },
+    title = { Text("Default speed") },
     text = {
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SPEEDS.forEach { v -> FilterChip(selected = v == current, onClick = { onPick(v) }, label = { Text(speedLabel(v)) }) }
         }
     },
@@ -232,46 +279,108 @@ private fun SpeedDialog(current: Float, onDismiss: () -> Unit, onPick: (Float) -
 
 private fun host(url: String) = url.toHttpUrlOrNull()?.let { if (it.port == 80 || it.port == 443) it.host else "${it.host}:${it.port}" } ?: url
 
-@Composable
-private fun Header(text: String) = Text(
-    text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
-)
+private fun folderLabel(o: LocalOptions): String {
+    val f = o.folder.trimEnd('/')
+    return if (f.isEmpty()) "All folders" else "Internal storage/$f"
+}
 
 @Composable
-private fun SourceRow(
-    icon: ImageVector, container: Color, onContainer: Color,
-    title: String, subtitle: String, health: AccountHealth?,
-    checked: Boolean, onToggle: (Boolean) -> Unit,
-    onClick: (() -> Unit)?, onSignOut: (() -> Unit)?,
-) {
+private fun Section(text: String, modifier: Modifier = Modifier) = Text(
+    text, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(600), color = MaterialTheme.colorScheme.primary,
+    modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+)
+
+/** Estado de una cuenta: punto y texto (Online, Checking…, Problem, Off, Connect). */
+@Composable
+private fun HealthStatus(health: AccountHealth?, on: Boolean) {
+    val c = MaterialTheme.colorScheme
     val ok = LocalSkaldColors.current.success
-    val dot by animateColorAsState(
-        when (health) {
-            AccountHealth.Online -> ok
-            is AccountHealth.Problem -> MaterialTheme.colorScheme.error
-            else -> MaterialTheme.colorScheme.outline
-        }, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "health",
-    )
-    ListItem(
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-        leadingContent = {
-            Box(Modifier.size(40.dp).background(container, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = onContainer)
-                if (health != null) Box(Modifier.align(Alignment.BottomEnd).size(12.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(2.dp).background(dot, CircleShape))
-            }
-        },
-        supportingContent = {
-            Column {
-                Text(subtitle)
-                (health as? AccountHealth.Problem)?.let { Text(it.message, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        trailingContent = {
-            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                if (onSignOut != null) IconButton(onClick = onSignOut) { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "Sign out") }
-                Switch(checked = checked, onCheckedChange = onToggle)
-            }
-        },
-    ) { Text(title) }
+    val (label, color) = when {
+        health == null -> "Connect" to c.primary
+        !on -> "Off" to c.onSurfaceVariant
+        health == AccountHealth.Online -> "Online" to ok
+        health is AccountHealth.Problem -> "Problem" to c.error
+        else -> "Checking" to c.onSurfaceVariant
+    }
+    val tint by animateColorAsState(color, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "health")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (health != null && on) Box(Modifier.padding(end = 4.dp).size(8.dp).background(tint, CircleShape))
+        AnimatedContent(label, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "status") {
+            Text(it, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = tint)
+        }
+    }
 }
+
+/**
+ * Tarjeta de una fuente (grupo con esquinas grandes fuera y pequeñas entre tarjetas). Se encoge y
+ * redondea al pulsar; tocarla abre su menú, o [onClickDirect] si no hay cuenta todavía.
+ */
+@Composable
+private fun SourceCard(
+    icon: ImageVector, container: Color, onContainer: Color,
+    title: String, line1: String, line2: String?, problem: String?,
+    status: @Composable () -> Unit,
+    top: Dp, bottom: Dp,
+    onClickDirect: (() -> Unit)?,
+    menu: @Composable (close: () -> Unit) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by pressScale(source)
+    val t = morphCorner(top, pressed)
+    val b = morphCorner(bottom, pressed)
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.padding(horizontal = 16.dp)) {
+        Surface(
+            onClick = { onClickDirect?.invoke() ?: run { open = true } },
+            shape = RoundedCornerShape(t, t, b, b), color = c.surfaceContainer, interactionSource = source,
+            modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale },
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(48.dp).background(container, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = onContainer)
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                    Text(title, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(line1, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    line2?.let { Text(it, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 15.sp, color = c.outline, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    problem?.let { Text(it, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 15.sp, color = c.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                }
+                status()
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
+    }
+}
+
+@Composable
+private fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit) =
+    DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(icon, null) }, onClick = onClick)
+
+/** Fila de ajuste: icono, título y explicación, y a la derecha su valor o un control. */
+@Composable
+private fun SettingRow(
+    icon: ImageVector, title: String, subtitle: String,
+    value: String? = null, onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = c.onSurfaceVariant)
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            Text(title, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 20.sp)
+            Text(subtitle, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.onSurfaceVariant)
+        }
+        value?.let { Text(it, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, color = c.onSurfaceVariant) }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun SwitchRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) =
+    SettingRow(icon, title, subtitle, onClick = { onChange(!checked) }) { Switch(checked = checked, onCheckedChange = onChange) }

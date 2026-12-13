@@ -53,7 +53,6 @@ import dev.jotnar.skald.ui.books.PodcastDetailScreen
 import dev.jotnar.skald.ui.books.PodcastDetailViewModel
 import dev.jotnar.skald.ui.books.PodcastsScreen
 import dev.jotnar.skald.ui.books.PodcastsViewModel
-import dev.jotnar.skald.ui.player.ChaptersScreen
 import dev.jotnar.skald.ui.player.LocalPlayer
 import dev.jotnar.skald.ui.player.LyricsScreen
 import dev.jotnar.skald.ui.player.QueueScreen
@@ -75,14 +74,14 @@ import kotlinx.serialization.Serializable
 /** [setup] = parte de la configuración inicial: muestra "Skip for now" y sigue al siguiente paso. */
 /** [step]/[total]: paso de la configuración inicial ("Step 1 of 2"); 0 fuera de ella. */
 @Serializable data class ConnectKey(val kind: ServerKind, val setup: Boolean, val step: Int = 0, val total: Int = 0) : NavKey
-@Serializable data object LocalSetupKey : NavKey
+/** Música del teléfono: paso de la configuración inicial ([setup]) o desde Ajustes. */
+@Serializable data class LocalSetupKey(val setup: Boolean = true) : NavKey
 @Serializable data class AlbumKey(val id: String) : NavKey
 @Serializable data class ArtistKey(val id: String) : NavKey
 @Serializable data object NowPlayingKey : NavKey
 @Serializable data object LyricsKey : NavKey
 @Serializable data class BookKey(val id: String) : NavKey
 @Serializable data class PodcastKey(val id: String) : NavKey
-@Serializable data object ChaptersKey : NavKey
 @Serializable data object QueueKey : NavKey
 @Serializable data object SearchKey : NavKey
 @Serializable data object DownloadsKey : NavKey
@@ -105,7 +104,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     fun setupSteps(chosen: Sources): List<NavKey> {
         val connects = listOfNotNull(ServerKind.Music.takeIf { chosen.server }, ServerKind.Audiobookshelf.takeIf { chosen.audiobookshelf })
         return connects.mapIndexed { i, k -> ConnectKey(k, setup = true, step = i + 1, total = connects.size) } +
-            listOfNotNull(LocalSetupKey.takeIf { chosen.local })
+            listOfNotNull(LocalSetupKey().takeIf { chosen.local })
     }
     fun nextSetupStep(current: NavKey?, chosen: Sources) {
         val steps = setupSteps(chosen)
@@ -115,7 +114,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
 
     fun open(key: NavKey) {
         // Desde el reproductor, ir a un álbum/artista cierra antes el reproductor.
-        while (backStack.lastOrNull().let { it is NowPlayingKey || it is LyricsKey || it is ChaptersKey || it is QueueKey }) backStack.removeAt(backStack.lastIndex)
+        while (backStack.lastOrNull().let { it is NowPlayingKey || it is LyricsKey || it is QueueKey }) backStack.removeAt(backStack.lastIndex)
         backStack.add(key)
     }
     val mini: @Composable () -> Unit = { MiniPlayer(onOpen = { backStack.add(NowPlayingKey) }) }
@@ -197,7 +196,6 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 val vm = viewModel(key = key.id) { PodcastDetailViewModel(graph.books, graph.settings, key.id) }
                 PodcastDetailScreen(vm, onBack = back, bottomBar = mini)
             }
-            entry<ChaptersKey>(metadata = slideUp) { ChaptersScreen(rememberChapters(graph), onClose = back) }
             entry<AlbumKey> { key ->
                 val vm = viewModel(key = key.id) { AlbumViewModel(graph.music, key.id) }
                 AlbumScreen(vm, onBack = back, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
@@ -211,12 +209,15 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 ArtistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }
             entry<NowPlayingKey>(metadata = slideUp) {
-                if (LocalPlayer.current.current?.isSpoken == true) SpokenPlayer(
+                val playing = LocalPlayer.current.current
+                if (playing?.isSpoken == true) SpokenPlayer(
                     chapters = rememberChapters(graph),
                     onClose = back,
-                    onChapters = { backStack.add(ChaptersKey) },
                     onSpeed = { speed -> player.changeSpeed(speed); scope.launch { graph.settings.setSpeechSpeed(speed) } },
+                    onOpenItem = playing.absItemId?.let { id -> { open(if (playing.isPodcast) PodcastKey(id) else BookKey(id)) } },
+                    onBookmark = if (playing.isPodcast) null else playing.absItemId?.let { id -> { sec: Int, title: String -> graph.books.addBookmark(id, sec, title) } },
                 ) else NowPlayingScreen(
+                    repo = graph.music,
                     onClose = back,
                     onLyrics = { backStack.add(LyricsKey) },
                     onQueue = { backStack.add(QueueKey) },
@@ -259,6 +260,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     onConnectMusic = { backStack.add(ConnectKey(ServerKind.Music, setup = false)) },
                     onConnectAbs = { backStack.add(ConnectKey(ServerKind.Audiobookshelf, setup = false)) },
                     onDownloads = { backStack.add(DownloadsKey) },
+                    onLocalOptions = { backStack.add(LocalSetupKey(setup = false)) },
                     onReplayWelcome = {
                         scope.launch { graph.settings.resetOnboarding() }
                         backStack.resetTo(WelcomeKey)
@@ -279,13 +281,14 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     onDone = finish,
                 )
             }
-            entry<LocalSetupKey> {
+            entry<LocalSetupKey> { key ->
                 val options by graph.settings.localOptions.collectAsStateWithLifecycle(initialValue = LocalOptions())
                 LocalSetupScreen(
                     options = options,
                     onChange = { scope.launch { graph.settings.setLocalOptions(it) } },
                     onBack = back,
-                    onFinish = { nextSetupStep(current = LocalSetupKey, sources) },
+                    finishLabel = if (key.setup) "Finish" else "Done",
+                    onFinish = { if (key.setup) nextSetupStep(current = key, sources) else back() },
                 )
             }
         },

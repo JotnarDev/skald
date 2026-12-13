@@ -139,6 +139,16 @@ class SubsonicMusicSource(
         return Lyrics(best.synced, best.line.map { LyricLine(if (best.synced) it.start else null, it.value) })
     }
 
+    /** Datos de una canción (favorita, formato, bitrate). */
+    suspend fun song(id: String): SongInfo? = get("getSong", "song", SSong.serializer(), "id" to id)?.let {
+        SongInfo(starred = it.starred != null, format = it.suffix, bitRate = it.bitRate, year = it.year)
+    }
+
+    /** Marca o desmarca como favorita (solo cuando el usuario toca el corazón). */
+    suspend fun setStarred(id: String, on: Boolean) {
+        client.call(base, auth, if (on) "star" else "unstar", listOf("id" to id), formPost)
+    }
+
     /** Navidrome: submission=false marca "sonando ahora"; true cuenta la reproducción. */
     suspend fun scrobble(trackId: String, submission: Boolean) {
         client.call(base, auth, "scrobble", listOf("id" to trackId, "submission" to "$submission"), formPost)

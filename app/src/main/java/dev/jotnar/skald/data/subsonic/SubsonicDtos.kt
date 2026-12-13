@@ -40,6 +40,10 @@ import kotlinx.serialization.Serializable
     val duration: Int = 0,
     val coverArt: String? = null,
     val suffix: String? = null,
+    /** Fecha en que se marcó como favorita (null = no lo es). */
+    val starred: String? = null,
+    val bitRate: Int? = null,
+    val year: Int? = null,
 )
 @Serializable data class SSongs(val song: List<SSong> = emptyList())
 @Serializable data class SSearch3(val artist: List<SArtist> = emptyList(), val album: List<SAlbum> = emptyList(), val song: List<SSong> = emptyList())

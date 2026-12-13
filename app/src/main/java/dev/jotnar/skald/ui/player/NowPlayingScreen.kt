@@ -1,15 +1,17 @@
 package dev.jotnar.skald.ui.player
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,182 +21,288 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import dev.jotnar.skald.data.music.LOCAL
+import dev.jotnar.skald.data.music.MusicRepository
+import dev.jotnar.skald.data.music.SongInfo
 import dev.jotnar.skald.ui.components.Cover
+import dev.jotnar.skald.ui.components.entrance
+import dev.jotnar.skald.ui.components.rise
 import dev.jotnar.skald.ui.music.formatDuration
 import dev.jotnar.skald.ui.theme.CoverTheme
+import dev.jotnar.skald.ui.theme.GoogleSans
+import dev.jotnar.skald.ui.theme.GoogleSansRounded
+import kotlinx.coroutines.launch
 
 /**
- * Pantalla completa del reproductor de música: colores sacados de la portada, la portada "respira"
- * (se encoge al pausar), barra de progreso ondulada que se aplana en pausa, botón de play que cambia
- * de forma y acceso a la letra.
+ * Reproductor de música (lienzo "Now playing · music", aprobado): colores de la portada, portada que
+ * "respira" y se desliza al cambiar de canción, favorita, aleatorio y repetir, barra ondulada,
+ * controles grandes y Lyrics / Queue / Details abajo. El temporizador y "ir al álbum/artista" están
+ * en el menú de la cabecera.
  */
 @Composable
-fun NowPlayingScreen(onClose: () -> Unit, onLyrics: () -> Unit, onQueue: () -> Unit, onArtist: (String) -> Unit, onAlbum: (String) -> Unit) {
+fun NowPlayingScreen(
+    repo: MusicRepository,
+    onClose: () -> Unit,
+    onLyrics: () -> Unit,
+    onQueue: () -> Unit,
+    onArtist: (String) -> Unit,
+    onAlbum: (String) -> Unit,
+) {
     val player = LocalPlayer.current
     val now = player.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     CoverTheme(now?.cover) {
         val c = MaterialTheme.colorScheme
         val m = MaterialTheme.motionScheme
+        val px = with(LocalDensity.current) { 16.dp.toPx() }
+        val parts = List(4) { entrance(60L + it * 60L, m.defaultSpatialSpec()) }
         Surface(color = c.surface, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
-            if (now == null) { onClose(); return@Surface }
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close") }
-                    Text(
-                        now.album, style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).clickable(enabled = now.albumId != null) { now.albumId?.let(onAlbum) },
-                    )
-                    Spacer(Modifier.size(48.dp))
+            if (now == null) { LaunchedEffect(Unit) { onClose() }; return@Surface }
+            val fromServer = !now.id.startsWith(LOCAL)
+            var info by remember(now.id) { mutableStateOf<SongInfo?>(null) }
+            var starred by remember(now.id) { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(now.id) { info = repo.songInfo(now.id); starred = info?.starred }
+            var menu by remember { mutableStateOf(false) }
+            var sleep by remember { mutableStateOf(false) }
+            var details by remember { mutableStateOf(false) }
+            var addTo by remember { mutableStateOf(false) }
+            val sleepLabel = rememberSleepLabel()
+
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                PlayerHeader("Playing from album", now.album, onClose) {
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            now.albumId?.let { id -> DropdownMenuItem(text = { Text("Go to album") }, leadingIcon = { Icon(Icons.Outlined.Album, null) }, onClick = { menu = false; onAlbum(id) }) }
+                            now.artistId?.let { id -> DropdownMenuItem(text = { Text("Go to artist") }, leadingIcon = { Icon(Icons.Outlined.Person, null) }, onClick = { menu = false; onArtist(id) }) }
+                            if (fromServer) DropdownMenuItem(text = { Text("Add to playlist") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) }, onClick = { menu = false; addTo = true })
+                            DropdownMenuItem(
+                                text = { Text(sleepLabel?.let { "Sleep timer · $it" } ?: "Sleep timer") },
+                                leadingIcon = { Icon(Icons.Outlined.Bedtime, null) },
+                                onClick = { menu = false; sleep = true },
+                            )
+                        }
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.86f, m.slowSpatialSpec(), label = "cover")
-                AnimatedContent(now.cover, transitionSpec = { (fadeIn(m.defaultEffectsSpec()) + scaleIn(m.defaultSpatialSpec(), 0.92f)) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "art") { url ->
+
+                // Portada: crece al sonar, se encoge al pausar; al cambiar de canción se desliza de lado.
+                val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.9f, m.slowSpatialSpec(), label = "cover")
+                AnimatedContent(
+                    now.id to now.cover,
+                    transitionSpec = {
+                        (slideInHorizontally(m.defaultSpatialSpec()) { it / 3 } + fadeIn(m.defaultEffectsSpec())) togetherWith
+                            (slideOutHorizontally(m.defaultSpatialSpec()) { -it / 3 } + fadeOut(m.fastEffectsSpec()))
+                    },
+                    label = "art",
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
+                ) { (_, url) ->
                     Cover(
                         url,
-                        Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(32.dp, RoundedCornerShape(36.dp)),
-                        RoundedCornerShape(36.dp),
+                        Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(24.dp, RoundedCornerShape(32.dp)),
+                        RoundedCornerShape(32.dp),
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                AnimatedContent(now, transitionSpec = { fadeIn(m.defaultEffectsSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "meta", modifier = Modifier.fillMaxWidth()) { n ->
-                    Column {
-                        Text(n.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            n.artist, style = MaterialTheme.typography.titleMedium, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp).clickable(enabled = n.artistId != null) { n.artistId?.let(onArtist) },
+
+                Row(Modifier.padding(start = 24.dp, end = 16.dp, top = 28.dp).rise(parts[0].value, px), verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedContent(now, transitionSpec = { fadeIn(m.defaultEffectsSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "meta", modifier = Modifier.weight(1f)) { n ->
+                        Column {
+                            Text(
+                                n.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(600)),
+                                maxLines = 1, modifier = Modifier.basicMarquee(),
+                            )
+                            Text(
+                                n.artist, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 21.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clickable(enabled = n.artistId != null) { n.artistId?.let(onArtist) },
+                            )
+                        }
+                    }
+                    if (fromServer) Heart(starred) { on ->
+                        starred = on
+                        scope.launch {
+                            runCatching { repo.setStarred(now.id, on) }.onFailure {
+                                starred = !on
+                                Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                    IconButton(onClick = player::toggleShuffle) {
+                        Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (player.shuffle) c.primary else c.onSurfaceVariant)
+                    }
+                    IconButton(onClick = player::cycleRepeat) {
+                        Icon(
+                            if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                            contentDescription = "Repeat",
+                            tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) c.primary else c.onSurfaceVariant,
                         )
                     }
                 }
-                SeekBar(Modifier.padding(top = 20.dp))
-                Controls(Modifier.padding(vertical = 16.dp))
-                Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    // Solo el servidor da letras por ahora (las .lrc del teléfono llegarán más adelante).
-                    if (now.id.startsWith(dev.jotnar.skald.data.music.SRV)) TextButton(onClick = onLyrics) {
-                        Icon(Icons.Rounded.Lyrics, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Lyrics")
-                    }
-                    SleepTimerButton(chapterEnd = null, spoken = false)
-                    TextButton(onClick = onQueue) {
-                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Queue")
-                    }
-                }
-                player.error?.let { Text("Playback error: $it", color = c.error, style = MaterialTheme.typography.bodySmall) }
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-    }
-}
 
-@Composable
-private fun SeekBar(modifier: Modifier) {
-    val player = LocalPlayer.current
-    val position by player.rememberPosition(200)
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val duration = player.durationMs
-    val progress = dragging ?: if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    val amplitude by animateFloatAsState(if (player.isPlaying && dragging == null) 1f else 0f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "amp")
-    Column(modifier.fillMaxWidth()) {
-        Box(
-            Modifier.fillMaxWidth().height(32.dp)
-                .pointerInput(duration) {
-                    detectTapGestures { o -> if (duration > 0) player.seekTo((o.x / size.width * duration).toLong()) }
-                }
-                .pointerInput(duration) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { o -> dragging = (o.x / size.width).coerceIn(0f, 1f) },
-                        onDragEnd = { dragging?.let { player.seekTo((it * duration).toLong()) }; dragging = null },
-                        onDragCancel = { dragging = null },
-                    ) { change, _ -> dragging = (change.position.x / size.width).coerceIn(0f, 1f) }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            // La barra de Material solo vuelve a leer la amplitud cuando cambia el progreso: en pausa el
-            // progreso no cambia y la onda seguía moviéndose. Al pausar se crea de nuevo (ya plana y quieta).
-            val waving = player.isPlaying && dragging == null
-            androidx.compose.runtime.key(waving) {
-                LinearWavyProgressIndicator(
-                    progress = { progress },
-                    amplitude = { if (waving) amplitude else 0f },
-                    wavelength = 36.dp,
-                    waveSpeed = if (waving) 36.dp else 0.dp,
-                    modifier = Modifier.fillMaxWidth().height(14.dp),
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth()) {
-            Text(formatDuration(((dragging?.times(duration))?.toLong()) ?: position), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            Text(formatDuration(duration), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
+                MusicSeek(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp).rise(parts[1].value, px))
 
-@Composable
-private fun Controls(modifier: Modifier) {
-    val player = LocalPlayer.current
-    val c = MaterialTheme.colorScheme
-    val m = MaterialTheme.motionScheme
-    // Expresivo: el botón grande es un círculo en pausa y un cuadrado redondeado mientras suena.
-    val corner by animateDpAsState(if (player.isPlaying) 28.dp else 44.dp, m.fastSpatialSpec(), label = "corner")
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = player::toggleShuffle) {
-            Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (player.shuffle) c.primary else c.onSurfaceVariant)
-        }
-        FilledTonalIconButton(onClick = player::previous, modifier = Modifier.size(60.dp)) { Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", Modifier.size(30.dp)) }
-        Surface(onClick = player::toggle, shape = RoundedCornerShape(corner), color = c.primary, contentColor = c.onPrimary, modifier = Modifier.size(width = 104.dp, height = 88.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                AnimatedContent(player.isPlaying, transitionSpec = { scaleIn(m.fastSpatialSpec()) + fadeIn() togetherWith fadeOut() }, label = "pp") { playing ->
-                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (playing) "Pause" else "Play", Modifier.size(40.dp))
+                Spacer(Modifier.weight(1f))
+                Row(
+                    Modifier.fillMaxWidth().rise(parts[2].value, px),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SkipButton(Icons.Rounded.SkipPrevious, "Previous", player::previous, tint = c.onPrimaryContainer)
+                    PlayButton(player.isPlaying, player::toggle)
+                    SkipButton(Icons.Rounded.SkipNext, "Next", player::next, tint = c.onPrimaryContainer, enabled = player.hasNext)
+                }
+                player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) }
+                Spacer(Modifier.weight(1f))
+
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).rise(parts[3].value, px), horizontalArrangement = Arrangement.SpaceAround) {
+                    val pill = c.surfaceContainerHighest
+                    ActionPill("Lyrics", onLyrics, c.onSurfaceVariant, pill) { Icon(Icons.Outlined.Lyrics, contentDescription = null) }
+                    ActionPill("Queue", onQueue, c.onSurfaceVariant, pill) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) }
+                    ActionPill("Details", { details = true }, c.onSurfaceVariant, pill) { Icon(Icons.Outlined.Info, contentDescription = null) }
                 }
             }
-        }
-        FilledTonalIconButton(onClick = player::next, enabled = player.hasNext, modifier = Modifier.size(60.dp)) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next", Modifier.size(30.dp)) }
-        IconButton(onClick = player::cycleRepeat, colors = IconButtonDefaults.iconButtonColors()) {
-            Icon(
-                if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                contentDescription = "Repeat",
-                tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) c.primary else c.onSurfaceVariant,
+
+            if (sleep) SleepTimerSheet(chapterEnd = null, spoken = false, onDismiss = { sleep = false })
+            if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(now.id)) { addTo = false }
+            if (details) DetailsSheet(
+                now = now, info = info, fromServer = fromServer, durationMs = player.durationMs,
+                onAlbum = now.albumId?.let { id -> { details = false; onAlbum(id) } },
+                onArtist = now.artistId?.let { id -> { details = false; onArtist(id) } },
+                onDismiss = { details = false },
             )
         }
     }
 }
+
+/** Corazón de favorita: rebota al tocarlo. null = todavía no se sabe (o el servidor no respondió). */
+@Composable
+private fun Heart(starred: Boolean?, onChange: (Boolean) -> Unit) {
+    val bounce = remember { Animatable(1f) }
+    val m = MaterialTheme.motionScheme
+    LaunchedEffect(starred) { if (starred == true) { bounce.snapTo(0.6f); bounce.animateTo(1f, m.fastSpatialSpec()) } }
+    IconButton(onClick = { onChange(starred != true) }, enabled = starred != null) {
+        Icon(
+            if (starred == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            contentDescription = if (starred == true) "Remove from favourites" else "Add to favourites",
+            tint = if (starred == true) FavoriteRed else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.graphicsLayer { scaleX = bounce.value; scaleY = bounce.value },
+        )
+    }
+}
+
+@Composable
+private fun MusicSeek(modifier: Modifier) {
+    val player = LocalPlayer.current
+    val position by player.rememberPosition(200)
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val duration = player.durationMs
+    Column(modifier) {
+        WaveSeek(
+            progress = if (duration > 0) position.toFloat() / duration else 0f,
+            playing = player.isPlaying,
+            onSeek = { if (duration > 0) player.seekTo((it * duration).toLong()) },
+            onDrag = { drag = it },
+        )
+        SeekTimes(formatDuration(drag?.let { (it * duration).toLong() } ?: position), formatDuration(duration))
+    }
+}
+
+/** "Details": datos de la canción y accesos al álbum, al artista y a una lista. */
+@Composable
+private fun DetailsSheet(
+    now: NowPlaying, info: SongInfo?, fromServer: Boolean, durationMs: Long,
+    onAlbum: (() -> Unit)?, onArtist: (() -> Unit)?, onDismiss: () -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    var addTo by remember { mutableStateOf(false) }
+    if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(now.id)) { addTo = false }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(now.cover, Modifier.size(64.dp), RoundedCornerShape(16.dp))
+            Column(Modifier.padding(start = 16.dp)) {
+                Text(now.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(now.artist, color = c.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        Column(Modifier.padding(top = 12.dp)) {
+            val rows = listOfNotNull(
+                "Album" to now.album,
+                info?.year?.let { "Year" to "$it" },
+                "Length" to formatDuration(durationMs),
+                listOfNotNull(info?.format?.uppercase(), info?.bitRate?.let { "$it kbps" }).takeIf { it.isNotEmpty() }?.let { "Format" to it.joinToString(" · ") },
+                "Source" to if (fromServer) "Music server" else "This phone",
+            )
+            rows.forEach { (k, v) ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                    Text(k, color = c.onSurfaceVariant, modifier = Modifier.width(96.dp))
+                    Text(v, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        onAlbum?.let { DetailAction(Icons.Outlined.Album, "Go to album", it) }
+        onArtist?.let { DetailAction(Icons.Outlined.Person, "Go to artist", it) }
+        if (fromServer) DetailAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist") { addTo = true }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun DetailAction(icon: ImageVector, label: String, onClick: () -> Unit) = ListItem(
+    headlineContent = { Text(label) },
+    leadingContent = { Icon(icon, null) },
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp),
+)

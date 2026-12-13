@@ -59,7 +59,7 @@ import dev.jotnar.skald.ui.theme.LocalSkaldColors
  * audio si falta y termina la configuración.
  */
 @Composable
-fun LocalSetupScreen(options: LocalOptions, onChange: (LocalOptions) -> Unit, onBack: (() -> Unit)?, onFinish: () -> Unit) {
+fun LocalSetupScreen(options: LocalOptions, onChange: (LocalOptions) -> Unit, onBack: (() -> Unit)?, onFinish: () -> Unit, finishLabel: String = "Finish") {
     val c = MaterialTheme.colorScheme
     val m = MaterialTheme.motionScheme
     val context = LocalContext.current
@@ -119,7 +119,7 @@ fun LocalSetupScreen(options: LocalOptions, onChange: (LocalOptions) -> Unit, on
             PillButton(
                 onClick = finish, accent = c.primary, onAccent = c.onPrimary,
                 modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 12.dp).rise(parts[6].value, px),
-            ) { Text("Finish", style = pillLabel(17)) }
+            ) { Text(finishLabel, style = pillLabel(17)) }
         }
     }
 }
