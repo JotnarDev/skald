@@ -3,6 +3,8 @@ package dev.jotnar.skald
 import kotlinx.coroutines.flow.first
 import android.content.Context
 import dev.jotnar.skald.core.net.AbsMediaAuth
+import dev.jotnar.skald.core.net.ServerRoutes
+import dev.jotnar.skald.data.sources.AddressMode
 import dev.jotnar.skald.core.net.SubsonicMediaAuth
 import dev.jotnar.skald.data.books.BookRepository
 import dev.jotnar.skald.core.secure.CredentialStore
@@ -36,10 +38,13 @@ class AppGraph(context: Context) {
     private val app = context.applicationContext
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
-    val http: OkHttpClient = OkHttpClient.Builder()
+    private val rawHttp: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
+    /** Dirección de casa o de fuera (Tailscale) para cada servidor, según cuál responda. */
+    val routes = ServerRoutes(rawHttp, scope)
+    val http: OkHttpClient = rawHttp.newBuilder().addInterceptor(routes).build()
     val credentials = CredentialStore(app)
     val settings = SettingsStore(app)
     val accounts = AccountStore(app, json, credentials)
@@ -52,7 +57,7 @@ class AppGraph(context: Context) {
     val logos = dev.jotnar.skald.data.music.ArtistLogos(http, json, File(app.filesDir, "artist-logos.json"))
     val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app) { settings.localOptions.first() }, scope, cache, settings.localOptions)
 
-    val accountService = AccountService(accounts, subsonic, abs, onSignedOut = { which ->
+    val accountService = AccountService(accounts, subsonic, abs, routes, onSignedOut = { which ->
         cache.clear()
         if (which == "music") history.clear() else books.pending.clear()
         // Las descargas de esa cuenta también se borran (son suyas y sus URLs dejan de valer).
@@ -65,12 +70,20 @@ class AppGraph(context: Context) {
 
     /** Cliente para portadas y audio: firma las peticiones a los servidores conectados (y solo a ellos). */
     val mediaHttp: OkHttpClient = run {
-        val absAuth = AbsMediaAuth { books.auth.value }
-        http.newBuilder()
+        val absAuth = AbsMediaAuth { books.auth.value?.let { (home, auth) -> routes.hostsOf(home) to auth } }
+        // La firma va antes que el cambio de dirección: así compara con la dirección de casa.
+        rawHttp.newBuilder()
             .addInterceptor(SubsonicMediaAuth { music.server.value })
             .addInterceptor(absAuth)
+            .addInterceptor(routes)
             .authenticator(absAuth)
             .build()
+    }
+
+    init {
+        scope.launch { accounts.musicServer.collect { a -> routes.set(AccountStore.MUSIC_ID, a?.url, a?.awayUrl, a?.addressMode ?: AddressMode.Auto) } }
+        scope.launch { accounts.audiobookshelf.collect { a -> routes.set(AccountStore.ABS_ID, a?.url, a?.awayUrl, a?.addressMode ?: AddressMode.Auto) } }
+        routes.watchNetwork(app)
     }
 
     /** Descargas para escuchar sin conexión. Se crea en el hilo principal (los avisos de Media3 llegan ahí). */

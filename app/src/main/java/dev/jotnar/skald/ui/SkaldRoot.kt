@@ -279,7 +279,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 )
             }
             entry<ConnectKey> { key ->
-                val vm = viewModel(key = key.kind.name) { ConnectViewModel(key.kind, graph.accountService, graph.accounts) }
+                val vm = viewModel(key = key.kind.name) { ConnectViewModel(key.kind, graph.accountService, graph.accounts, graph.routes) }
                 val finish: () -> Unit = {
                     if (key.setup) nextSetupStep(current = key, sources)
                     else { backStack.removeAt(backStack.lastIndex) }

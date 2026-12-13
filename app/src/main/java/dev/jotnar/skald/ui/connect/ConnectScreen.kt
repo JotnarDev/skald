@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.connect
 
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.outlined.VpnLock
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -159,17 +162,18 @@ fun ConnectScreen(
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp).rise(parts[1].value, px),
                 )
 
-                OutlinedTextField(
-                    value = vm.url,
-                    onValueChange = { vm.url = it; vm.edited() },
-                    label = { Text("Server URL") },
-                    placeholder = { Text(if (music) "http://192.168.1.10:4533" else "http://192.168.1.10:13378") },
-                    singleLine = true,
-                    enabled = !working,
-                    shape = SkaldShapes.field,
-                    colors = fieldColors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp).rise(parts[2].value, px),
+                val port = if (music) 4533 else 13378
+                AddressField(
+                    value = vm.url, onChange = { vm.url = it; vm.edited() },
+                    label = "Home address", placeholder = "http://192.168.1.10:$port", icon = Icons.Outlined.Home,
+                    probe = vm.homeProbe, enabled = !working, colors = fieldColors,
+                    modifier = Modifier.padding(top = 20.dp).rise(parts[2].value, px),
+                )
+                AddressField(
+                    value = vm.away, onChange = { vm.away = it; vm.edited() },
+                    label = "Away address · optional", placeholder = "http://100.64.0.1:$port", icon = Icons.Outlined.VpnLock,
+                    probe = vm.awayProbe, enabled = !working, colors = fieldColors,
+                    modifier = Modifier.padding(top = 20.dp).rise(parts[2].value, px),
                 )
                 if (music) {
                     MethodToggle(
@@ -286,6 +290,42 @@ fun ConnectScreen(
             dismissButton = { TextButton(onClick = vm::dismissCleartext) { Text("Cancel") } },
         )
     }
+}
+
+/**
+ * Una dirección del servidor: icono (casa o VPN) y, a la derecha, si responde y cuánto tarda. Se
+ * prueba sola al dejar de escribir.
+ */
+@Composable
+private fun AddressField(
+    value: String, onChange: (String) -> Unit, label: String, placeholder: String, icon: ImageVector,
+    probe: dev.jotnar.skald.core.net.Probe?, enabled: Boolean, colors: androidx.compose.material3.TextFieldColors, modifier: Modifier,
+) {
+    val c = MaterialTheme.colorScheme
+    val ok = LocalSkaldColors.current.success
+    OutlinedTextField(
+        value = value, onValueChange = onChange,
+        label = { Text(label) }, placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        trailingIcon = {
+            AnimatedContent(probe, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith fadeOut() }, label = "probe") { p ->
+                when {
+                    p == null -> Spacer(Modifier.width(1.dp))
+                    p.ok -> Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = "Reachable", tint = ok, modifier = Modifier.size(18.dp))
+                        Text("${p.ms} ms", fontFamily = GoogleSans, fontSize = 12.sp, color = ok, modifier = Modifier.padding(start = 4.dp))
+                    }
+                    else -> Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = c.outline, modifier = Modifier.size(18.dp))
+                        Text("No reply", fontFamily = GoogleSans, fontSize = 12.sp, color = c.outline, modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+            }
+        },
+        singleLine = true, enabled = enabled, shape = SkaldShapes.field, colors = colors,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** Texto → indicador de carga → marca (Motion: "Connect / test server", resorte rápido). */

@@ -160,6 +160,22 @@ dev.jotnar.skald
   fecha de última escucha.
 - Favoritos de música: `star`/`unstar`; listas: `getPlaylists`/`getPlaylist`.
 
+### 7.1 Dos direcciones por servidor (`core/net/ServerRoutes.kt`)
+
+Cada cuenta guarda `url` (casa, red local) y `awayUrl` opcional (fuera, p. ej. Tailscale), más
+`addressMode` (Auto / Home / Away). `ServerRoutes` es el **último interceptor de aplicación** de todos los
+clientes OkHttp: reescribe las peticiones dirigidas a `url` hacia la dirección en uso. Por eso cachés,
+descargas, colas, portadas y la firma Subsonic / el Bearer de ABS siguen viendo siempre la dirección de
+casa y nada se duplica al cambiar.
+
+- Comprueba las dos (GET a la raíz, conexión nueva, 2,5 s) al arrancar, al cambiar la red por defecto
+  (`registerDefaultNetworkCallback`: Wi-Fi ↔ datos, VPN) y desde *Check now*.
+- Automático: casa si responde; si no, fuera. Si una petición falla por red, vuelve a comprobar (una sola
+  vez aunque fallen muchas a la vez) y la repite por la otra.
+- Los repositorios escuchan `musicServerCore` / `audiobookshelfCore` (la cuenta sin dirección de fuera ni
+  modo), así cambiar de dirección no recrea bibliotecas ni sesiones.
+- Editar solo las direcciones no pide la contraseña (`AccountService.saveAddresses`).
+
 ## 8. UI y movimiento
 
 - Compose + Material 3 Expressive (`MaterialExpressiveTheme`, `MotionScheme.expressive()`), Navigation 3.

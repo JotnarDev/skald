@@ -8,7 +8,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.jotnar.skald.core.net.ConnectError
+import dev.jotnar.skald.core.net.Probe
+import dev.jotnar.skald.core.net.ServerRoutes
 import dev.jotnar.skald.core.net.ServerUrl
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import dev.jotnar.skald.data.sources.AccountService
 import dev.jotnar.skald.data.sources.AccountStore
 import kotlinx.coroutines.delay
@@ -27,12 +33,24 @@ sealed interface ConnectState {
     data class Connected(val summary: String) : ConnectState
 }
 
+@OptIn(FlowPreview::class)
 class ConnectViewModel(
     val kind: ServerKind,
     private val service: AccountService,
     accounts: AccountStore,
+    private val routes: ServerRoutes,
 ) : ViewModel() {
+    /** Dirección de casa (la principal). */
     var url by mutableStateOf("")
+    /** Dirección de fuera (p. ej. Tailscale), opcional. */
+    var away by mutableStateOf("")
+    /** Si responde cada dirección (null = sin probar todavía o vacía). */
+    var homeProbe by mutableStateOf<Probe?>(null)
+        private set
+    var awayProbe by mutableStateOf<Probe?>(null)
+        private set
+    private var savedUser = ""
+    private var savedApiKey = false
     var username by mutableStateOf("")
     /** Contraseña o API key. Solo vive en memoria hasta guardarla cifrada. */
     val secret = TextFieldState()
@@ -55,21 +73,34 @@ class ConnectViewModel(
         viewModelScope.launch {
             when (kind) {
                 ServerKind.Music -> accounts.musicServer.first()?.let {
-                    url = it.url.trimEnd('/'); username = it.username; useApiKey = it.useApiKey; editing = true
+                    url = it.url.trimEnd('/'); away = it.awayUrl?.trimEnd('/').orEmpty()
+                    username = it.username; useApiKey = it.useApiKey; editing = true
                 }
                 ServerKind.Audiobookshelf -> accounts.audiobookshelf.first()?.let {
-                    url = it.url.trimEnd('/'); username = it.username; editing = true
+                    url = it.url.trimEnd('/'); away = it.awayUrl?.trimEnd('/').orEmpty()
+                    username = it.username; editing = true
                 }
             }
+            savedUser = username; savedApiKey = useApiKey
+        }
+        // Cada dirección se prueba sola un momento después de dejar de escribir (solo llama a la raíz).
+        viewModelScope.launch {
+            snapshotFlow { url }.debounce(700).collectLatest { homeProbe = null; homeProbe = ServerUrl.normalize(it)?.let { u -> routes.probe(u) } }
+        }
+        viewModelScope.launch {
+            snapshotFlow { away }.debounce(700).collectLatest { awayProbe = null; awayProbe = it.takeIf { a -> a.isNotBlank() }?.let(ServerUrl::normalize)?.let { u -> routes.probe(u) } }
         }
     }
+
+    /** Cuenta guardada en la que solo cambiaron las direcciones: se guarda sin volver a iniciar sesión. */
+    private val addressesOnly get() = editing && secret.text.isEmpty() && username == savedUser && useApiKey == savedApiKey
 
     val canSubmit get() = url.isNotBlank() && secret.text.isNotEmpty() && (useApiKey || username.isNotBlank()) &&
         state !is ConnectState.Working && state !is ConnectState.Connected
 
     /** "Continue": ya probado, o la cuenta guardada sin cambios, o datos completos para conectar. */
     val canContinue get() = state is ConnectState.Connected || canSubmit ||
-        (editing && !dirty && secret.text.isEmpty() && state !is ConnectState.Working)
+        (editing && (!dirty || addressesOnly) && url.isNotBlank() && secret.text.isEmpty() && state !is ConnectState.Working)
 
     fun edited() {
         dirty = true
@@ -86,32 +117,46 @@ class ConnectViewModel(
         when {
             state is ConnectState.Connected -> onDone()
             !canSubmit && editing && !dirty -> onDone()
+            !canSubmit && addressesOnly -> saveAddresses(onDone)
             else -> connect(onDone = onDone)
         }
     }
 
-    fun confirmCleartext() = connect(cleartextConfirmed = true, onDone = pendingDone)
+    fun confirmCleartext() {
+        if (pendingSave) pendingDone?.let { saveAddresses(it, cleartextConfirmed = true) } else connect(cleartextConfirmed = true, onDone = pendingDone)
+    }
+
+    /** Http sin cifrar hacia una dirección pública, en cualquiera de las dos. */
+    private fun publicCleartext(): String? =
+        listOfNotNull(ServerUrl.normalize(url), away.takeIf { it.isNotBlank() }?.let(ServerUrl::normalize))
+            .firstOrNull { ServerUrl.needsCleartextWarning(it) }?.host
+
+    private var pendingSave = false
 
     private fun connect(cleartextConfirmed: Boolean = false, onDone: (() -> Unit)?) {
         pendingDone = onDone
         proceeding = onDone != null
         val base = ServerUrl.normalize(url)
         if (base == null) { fail(ConnectError.InvalidUrl().message!!); return }
-        if (!cleartextConfirmed && ServerUrl.needsCleartextWarning(base)) {
-            state = ConnectState.ConfirmCleartext(base.host); return
-        }
+        pendingSave = false
+        if (away.isNotBlank() && ServerUrl.normalize(away) == null) { fail(ConnectError.InvalidUrl().message!!); return }
+        if (!cleartextConfirmed) publicCleartext()?.let { state = ConnectState.ConfirmCleartext(it); return }
         state = ConnectState.Working
         viewModelScope.launch {
             try {
                 val summary = when (kind) {
                     ServerKind.Music -> {
-                        val a = service.connectMusicServer(url, username, secret.text.toString(), useApiKey)
+                        val a = service.connectMusicServer(url, username, secret.text.toString(), useApiKey, away)
                         listOfNotNull(
                             a.serverType.replaceFirstChar { it.uppercase() } + " " + a.serverVersion,
-                            "OpenSubsonic".takeIf { a.extensions.isNotEmpty() },
+                            "OpenSubsonic".takeIf { a.extensions.isNotEmpty() && away.isBlank() },
+                            usingLabel(),
                         ).joinToString(" · ")
                     }
-                    ServerKind.Audiobookshelf -> "Audiobookshelf " + service.connectAudiobookshelf(url, username, secret.text.toString()).serverVersion
+                    ServerKind.Audiobookshelf -> listOfNotNull(
+                        "Audiobookshelf " + service.connectAudiobookshelf(url, username, secret.text.toString(), away).serverVersion,
+                        usingLabel(),
+                    ).joinToString(" · ")
                 }
                 secret.clearText()
                 editing = true; dirty = false
@@ -125,6 +170,34 @@ class ConnectViewModel(
                 fail(e.message ?: "Couldn't connect")
             } catch (e: Exception) {
                 fail("Couldn't connect: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** Con dos direcciones, cuál respondió para conectar. */
+    private fun usingLabel(): String? = when {
+        away.isBlank() -> null
+        homeProbe?.ok == false && awayProbe?.ok == true -> "using away address"
+        else -> "using home address"
+    }
+
+    private fun saveAddresses(onDone: () -> Unit, cleartextConfirmed: Boolean = false) {
+        val base = ServerUrl.normalize(url)
+        if (base == null || (away.isNotBlank() && ServerUrl.normalize(away) == null)) { fail(ConnectError.InvalidUrl().message!!); return }
+        pendingDone = onDone; pendingSave = true
+        if (!cleartextConfirmed) publicCleartext()?.let { state = ConnectState.ConfirmCleartext(it); return }
+        proceeding = true
+        state = ConnectState.Working
+        viewModelScope.launch {
+            try {
+                service.saveAddresses(kind == ServerKind.Music, url, away)
+                dirty = false
+                state = ConnectState.Connected(listOfNotNull("Addresses saved", usingLabel()).joinToString(" · "))
+                delay(700)
+                proceeding = false
+                onDone()
+            } catch (e: ConnectError) {
+                fail(e.message ?: "Couldn't connect")
             }
         }
     }

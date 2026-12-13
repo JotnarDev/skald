@@ -17,6 +17,10 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 - Music from a Subsonic/OpenSubsonic server and/or the music on your phone, in one library
 - Audiobooks and podcasts from Audiobookshelf
 - Sign in with username and password, or with an API key where the server supports it
+- Two addresses per server, one account: a **home** address (your local network) and an optional **away**
+  address (for example Tailscale or a VPN). Skald checks both when it starts and whenever the network
+  changes (Wi-Fi ↔ mobile data, VPN on or off), uses the home one when it answers and switches on its own
+  if a request can't get through. You can also pin one in *Settings › Sources › (server) › Connection*
 - Credentials encrypted with the Android Keystore; never stored in plain text, in saved queues or in downloads
 
 **Music**
@@ -62,6 +66,10 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 2. Connect your music server and/or Audiobookshelf with your own account, and allow access to the
    music on your phone if you want it in the library.
 
+**Two addresses:** when you connect a server, put the address you use at home in *Home address* and the
+one that works from anywhere (for example your Tailscale address) in *Away address*. Covers, queues,
+downloads and the offline copy are shared between both, so nothing is downloaded twice when Skald switches.
+
 **Android Auto** only lists apps from the Play Store. To see Skald in the car, enable it once in the
 Android Auto settings on your phone: tap *Version* about 10 times to unlock developer mode, then in
 ⋮ › *Developer settings* turn on *Unknown sources*.
@@ -100,6 +108,7 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Full redesign from the approved design canvas, animated with Material 3 Expressive motion: setup and
   accounts, player and lyrics, settings, Home, music library, artist pages, audiobooks and podcasts
 - Artist logos (TheAudioDB) that collapse into the top bar on scroll, and a Cover Flow album carousel
+- One account, two addresses (home + away/Tailscale) with automatic switching
 - Audiobookshelf sign-in is gentler on the server: after a failed token refresh Skald waits a minute
   instead of retrying on every request
 

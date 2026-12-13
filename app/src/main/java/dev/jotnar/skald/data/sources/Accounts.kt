@@ -8,6 +8,7 @@ import dev.jotnar.skald.core.secure.CredentialStore
 import dev.jotnar.skald.data.abs.AbsTokenStore
 import dev.jotnar.skald.data.abs.AbsTokens
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -26,6 +27,9 @@ data class MusicServerAccount(
     val serverType: String,
     val serverVersion: String,
     val extensions: Set<String>,
+    /** Segunda dirección (p. ej. Tailscale) para cuando [url], la de casa, no responde. */
+    val awayUrl: String? = null,
+    val addressMode: AddressMode = AddressMode.Auto,
 )
 
 /** Cuenta de Audiobookshelf. Los tokens van en [CredentialStore]. */
@@ -36,7 +40,14 @@ data class AbsAccount(
     val username: String,
     val userId: String,
     val serverVersion: String,
+    /** Segunda dirección (p. ej. Tailscale) para cuando [url], la de casa, no responde. */
+    val awayUrl: String? = null,
+    val addressMode: AddressMode = AddressMode.Auto,
 )
+
+/** Qué dirección usar: la que responda (prefiriendo la de casa) o una fija. */
+@Serializable
+enum class AddressMode { Auto, Home, Away }
 
 /** Cuentas conectadas. Por ahora una de cada tipo; el modelo admite más (ids distintos) para el futuro. */
 class AccountStore(private val context: Context, private val json: Json, private val credentials: CredentialStore) {
@@ -50,6 +61,13 @@ class AccountStore(private val context: Context, private val json: Json, private
         p[absKey]?.let { runCatching { json.decodeFromString<AbsAccount>(it) }.getOrNull() }
     }
 
+    /**
+     * La cuenta sin la dirección de fuera ni el modo: lo que necesitan los repositorios. Cambiar de
+     * dirección lo resuelve [dev.jotnar.skald.core.net.ServerRoutes] sin recrear bibliotecas ni sesiones.
+     */
+    val musicServerCore: Flow<MusicServerAccount?> = musicServer.map { it?.copy(awayUrl = null, addressMode = AddressMode.Auto) }.distinctUntilChanged()
+    val audiobookshelfCore: Flow<AbsAccount?> = audiobookshelf.map { it?.copy(awayUrl = null, addressMode = AddressMode.Auto) }.distinctUntilChanged()
+
     suspend fun saveMusicServer(account: MusicServerAccount, secret: String) {
         credentials.put(CredentialStore.secret(account.id, SECRET), secret)
         context.accountsStore.edit { it[musicKey] = json.encodeToString(MusicServerAccount.serializer(), account) }
@@ -57,6 +75,17 @@ class AccountStore(private val context: Context, private val json: Json, private
 
     suspend fun musicSecret(account: MusicServerAccount): String? =
         credentials.get(CredentialStore.secret(account.id, SECRET))
+
+    /** Cambia datos de la cuenta que no son secretos (direcciones, modo). */
+    suspend fun updateMusicServer(f: (MusicServerAccount) -> MusicServerAccount) {
+        val a = musicServer.first() ?: return
+        context.accountsStore.edit { it[musicKey] = json.encodeToString(MusicServerAccount.serializer(), f(a)) }
+    }
+
+    suspend fun updateAudiobookshelf(f: (AbsAccount) -> AbsAccount) {
+        val a = audiobookshelf.first() ?: return
+        context.accountsStore.edit { it[absKey] = json.encodeToString(AbsAccount.serializer(), f(a)) }
+    }
 
     suspend fun removeMusicServer() {
         musicServer.first()?.let { credentials.remove(CredentialStore.secret(it.id, SECRET)) }

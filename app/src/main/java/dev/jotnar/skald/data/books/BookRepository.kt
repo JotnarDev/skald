@@ -42,14 +42,14 @@ class BookRepository(
     val pending: PendingProgress,
 ) {
     /** Autenticación de la cuenta conectada; también la usa el cliente de portadas y audio. */
-    val auth: StateFlow<Pair<String, AbsAuth>?> = accounts.audiobookshelf.map { a ->
+    val auth: StateFlow<Pair<okhttp3.HttpUrl, AbsAuth>?> = accounts.audiobookshelfCore.map { a ->
         a ?: return@map null
         val base = a.url.toHttpUrl()
         val auth = AbsAuth({ refresh -> absClient.refresh(base, refresh) }, accounts.tokenStore(a.id))
-        base.host + ":" + base.port to auth
+        base to auth
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
-    val library: StateFlow<AbsLibrary?> = accounts.audiobookshelf.map { a ->
+    val library: StateFlow<AbsLibrary?> = accounts.audiobookshelfCore.map { a ->
         a ?: return@map null
         val auth = auth.first { it != null }!!.second
         val device = ADeviceInfo(deviceId(), clientVersion = BuildConfig.VERSION_NAME, manufacturer = Build.MANUFACTURER, model = Build.MODEL, sdkVersion = Build.VERSION.SDK_INT)

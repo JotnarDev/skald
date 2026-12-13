@@ -51,7 +51,7 @@ class MusicRepository(
     }
 
     /** Fuente del servidor conectado (null si no hay cuenta). */
-    val server: StateFlow<SubsonicMusicSource?> = accountsRef.musicServer.map { a ->
+    val server: StateFlow<SubsonicMusicSource?> = accountsRef.musicServerCore.map { a ->
         a ?: return@map null
         val secret = accountsRef.musicSecret(a) ?: return@map null
         val auth = if (a.useApiKey) SubsonicAuth.ApiKey(secret) else SubsonicAuth.Password(a.username, secret, a.legacyAuth)

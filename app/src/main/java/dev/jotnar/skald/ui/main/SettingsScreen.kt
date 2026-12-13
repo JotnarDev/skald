@@ -132,6 +132,10 @@ fun SettingsScreen(
     LaunchedEffect(music) { music?.let { musicHealth = AccountHealth.Checking; musicHealth = graph.accountService.checkMusicServer(it) } }
     LaunchedEffect(abs) { abs?.let { absHealth = AccountHealth.Checking; absHealth = graph.accountService.checkAudiobookshelf(it) } }
     fun setSources(s: Sources) { scope.launch { graph.settings.setSources(s) } }
+    val routes by graph.routes.routes.collectAsStateWithLifecycle()
+    val musicRoute = routes[dev.jotnar.skald.data.sources.AccountStore.MUSIC_ID]
+    val absRoute = routes[dev.jotnar.skald.data.sources.AccountStore.ABS_ID]
+    var sheet by remember { mutableStateOf<String?>(null) }
 
     Surface(color = c.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
@@ -150,30 +154,24 @@ fun SettingsScreen(
                     Icons.Outlined.LibraryMusic, c.primaryContainer, c.onPrimaryContainer,
                     title = music?.serverType?.replaceFirstChar { it.uppercase() } ?: "Music server",
                     line1 = music?.let { "${it.username.ifEmpty { "API key" }} · v${it.serverVersion.substringBefore(' ')}" } ?: "Not connected",
-                    line2 = music?.let { host(it.url) },
+                    line2 = music?.let { routeLine(musicRoute, host(it.url)).first },
+                    line2Icon = routeLine(musicRoute, "").second,
                     problem = (musicHealth as? AccountHealth.Problem)?.message.takeIf { music != null && sources.server },
                     status = { HealthStatus(if (music == null) null else musicHealth, on = sources.server) },
                     top = 24.dp, bottom = 6.dp,
-                    onClickDirect = if (music == null) onConnectMusic else null,
-                ) { close ->
-                    MenuItem(Icons.Outlined.Edit, "Edit connection") { close(); onConnectMusic() }
-                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.server) "Turn off" else "Turn on") { close(); setSources(sources.copy(server = !sources.server)) }
-                    MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); confirmSignOut = "music" }
-                }
+                    onClickDirect = if (music == null) onConnectMusic else ({ sheet = "music" }),
+                ) { }
                 SourceCard(
                     Icons.Outlined.AutoStories, c.tertiaryContainer, c.onTertiaryContainer,
                     title = "Audiobookshelf",
                     line1 = abs?.let { "${it.username} · v${it.serverVersion}" } ?: "Not connected",
-                    line2 = abs?.let { host(it.url) },
+                    line2 = abs?.let { routeLine(absRoute, host(it.url)).first },
+                    line2Icon = routeLine(absRoute, "").second,
                     problem = (absHealth as? AccountHealth.Problem)?.message.takeIf { abs != null && sources.audiobookshelf },
                     status = { HealthStatus(if (abs == null) null else absHealth, on = sources.audiobookshelf) },
                     top = 6.dp, bottom = 6.dp,
-                    onClickDirect = if (abs == null) onConnectAbs else null,
-                ) { close ->
-                    MenuItem(Icons.Outlined.Edit, "Edit connection and libraries") { close(); onConnectAbs() }
-                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.audiobookshelf) "Turn off" else "Turn on") { close(); setSources(sources.copy(audiobookshelf = !sources.audiobookshelf)) }
-                    MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); confirmSignOut = "abs" }
-                }
+                    onClickDirect = if (abs == null) onConnectAbs else ({ sheet = "abs" }),
+                ) { }
                 val extra = LocalSkaldColors.current
                 SourceCard(
                     Icons.Outlined.Smartphone, extra.phoneContainer, extra.onPhoneContainer,
@@ -268,6 +266,30 @@ fun SettingsScreen(
         val speed by graph.settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1f)
         SpeedDialog(speed, onDismiss = { pickSpeed = false }) { v -> pickSpeed = false; scope.launch { graph.settings.setSpeechSpeed(v) } }
     }
+    sheet?.let { which ->
+        val isMusic = which == "music"
+        val acct = if (isMusic) music else abs
+        if (acct == null) { sheet = null; return@let }
+        ConnectionSheet(
+            icon = if (isMusic) Icons.Outlined.LibraryMusic else Icons.Outlined.AutoStories,
+            container = if (isMusic) c.primaryContainer else c.tertiaryContainer,
+            onContainer = if (isMusic) c.onPrimaryContainer else c.onTertiaryContainer,
+            subtitle = if (isMusic) "${music?.serverType?.replaceFirstChar { it.uppercase() } ?: "Music server"} · ${music?.username?.ifEmpty { "API key" }}" else "Audiobookshelf · ${abs?.username}",
+            route = if (isMusic) musicRoute else absRoute,
+            onMode = { mode -> scope.launch { graph.accountService.setAddressMode(isMusic, mode) } },
+            onCheck = { scope.launch { graph.routes.check(if (isMusic) dev.jotnar.skald.data.sources.AccountStore.MUSIC_ID else dev.jotnar.skald.data.sources.AccountStore.ABS_ID) } },
+            onEdit = { sheet = null; if (isMusic) onConnectMusic() else onConnectAbs() },
+            onDismiss = { sheet = null },
+        ) { close ->
+            if (isMusic) {
+                MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.server) "Turn off" else "Turn on") { close(); setSources(sources.copy(server = !sources.server)) }
+                MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); sheet = null; confirmSignOut = "music" }
+            } else {
+                MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.audiobookshelf) "Turn off" else "Turn on") { close(); setSources(sources.copy(audiobookshelf = !sources.audiobookshelf)) }
+                MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); sheet = null; confirmSignOut = "abs" }
+            }
+        }
+    }
     confirmSignOut?.let { which ->
         AlertDialog(
             onDismissRequest = { confirmSignOut = null },
@@ -338,6 +360,7 @@ private fun HealthStatus(health: AccountHealth?, on: Boolean) {
 private fun SourceCard(
     icon: ImageVector, container: Color, onContainer: Color,
     title: String, line1: String, line2: String?, problem: String?,
+    line2Icon: ImageVector? = null,
     status: @Composable () -> Unit,
     top: Dp, bottom: Dp,
     onClickDirect: (() -> Unit)?,
@@ -363,7 +386,14 @@ private fun SourceCard(
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(title, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(line1, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    line2?.let { Text(it, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 15.sp, color = c.outline, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    line2?.let {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            line2Icon?.let { i -> Icon(i, contentDescription = null, tint = c.outline, modifier = Modifier.padding(end = 4.dp).size(14.dp)) }
+                            AnimatedContent(it, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "route") { t ->
+                                Text(t, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 15.sp, color = c.outline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
                     problem?.let { Text(it, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 15.sp, color = c.error, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
                 status()
