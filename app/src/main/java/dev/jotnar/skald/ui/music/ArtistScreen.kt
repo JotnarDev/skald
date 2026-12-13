@@ -1,17 +1,25 @@
 package dev.jotnar.skald.ui.music
 
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,117 +28,205 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import dev.jotnar.skald.data.music.ArtistDetail
 import dev.jotnar.skald.ui.components.Cover
+import dev.jotnar.skald.ui.components.entrance
+import dev.jotnar.skald.ui.components.rise
+import dev.jotnar.skald.ui.player.FavoriteRed
 import dev.jotnar.skald.ui.player.LocalPlayer
+import dev.jotnar.skald.ui.setup.pressScale
 import dev.jotnar.skald.ui.theme.CoverTheme
+import dev.jotnar.skald.ui.theme.GoogleSans
+import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import kotlinx.coroutines.launch
 
 /**
- * Artista: imagen cuadrada a todo el ancho que se funde con el fondo (sirve igual para grupos que
- * para solistas), nombre encima, canciones populares, álbumes y artistas similares.
+ * Artista (lienzo "Artist", aprobado): imagen de 400 dp que se funde con el fondo y se desplaza más
+ * despacio al hacer scroll; encima, el logo del grupo si existe (si no, el nombre con la fuente de
+ * la app). Play y Shuffle, canciones más escuchadas, álbumes y artistas similares.
  */
 @Composable
 fun ArtistScreen(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit, onArtist: (String) -> Unit, bottomBar: @Composable () -> Unit) {
     val detail = (vm.state as? Loadable.Ready)?.value
+    val context = LocalContext.current
+    LaunchedEffect(vm.starError) {
+        if (vm.starError) { Toast.makeText(context, "Couldn't save the favourite", Toast.LENGTH_SHORT).show(); vm.starError = false }
+    }
     CoverTheme(detail?.image, dark = true) {
-        Scaffold(containerColor = MaterialTheme.colorScheme.surface, bottomBar = bottomBar) { padding ->
+        val c = MaterialTheme.colorScheme
+        Scaffold(containerColor = c.surface, contentColor = c.onSurface, bottomBar = bottomBar) { padding ->
+            val list = rememberLazyListState()
             Box(Modifier.fillMaxSize()) {
                 when (val s = vm.state) {
                     Loadable.Loading -> CenteredLoading()
                     is Loadable.Failed -> ErrorMessage(s.message, vm::load)
-                    is Loadable.Ready -> ArtistContent(vm, s.value, padding, onAlbum, onArtist)
+                    is Loadable.Ready -> ArtistContent(vm, s.value, padding, list, onAlbum, onArtist)
                 }
-                FilledTonalIconButton(
-                    onClick = onBack,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
-                    modifier = Modifier.statusBarsPadding().padding(8.dp),
-                ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+                // Barra superior: fija, con una sombra suave para que se lea sobre fotos claras.
+                Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent))))
+                Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                    Spacer(Modifier.weight(1f))
+                    if (detail != null && vm.canStar) {
+                        val scale by animateFloatAsState(if (vm.starred) 1f else 0.9f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "heart")
+                        IconButton(onClick = vm::toggleStar) {
+                            Icon(
+                                if (vm.starred) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = if (vm.starred) "Remove from favourites" else "Add to favourites",
+                                tint = if (vm.starred) FavoriteRed else Color.White,
+                                modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+                            )
+                        }
+                    }
+                    if (detail != null) ArtistMenu(vm, detail)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ArtistContent(vm: ArtistViewModel, d: ArtistDetail, padding: PaddingValues, onAlbum: (String) -> Unit, onArtist: (String) -> Unit) {
+private fun ArtistMenu(vm: ArtistViewModel, d: ArtistDetail) {
     val player = LocalPlayer.current
     val scope = rememberCoroutineScope()
-    val bg = MaterialTheme.colorScheme.surface
-    LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize()) {
-        item {
-            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                Cover(d.image, Modifier.fillMaxSize(), RoundedCornerShape(0.dp), Icons.Rounded.Person)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to bg)))
-                Text(
-                    d.artist.name, style = MaterialTheme.typography.displayMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 24.dp, vertical = 8.dp),
-                )
-            }
-            Text(
-                listOfNotNull(
-                    if (d.albums.size == 1) "1 album" else "${d.albums.size} albums",
-                    d.topTracks.takeIf { it.isNotEmpty() }?.let { "popular songs" },
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp),
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = Color.White) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Play top songs next") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
+                enabled = d.topTracks.isNotEmpty(), onClick = { open = false; player.playNext(d.topTracks) },
             )
-            Row(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { player.play(d.topTracks) }, enabled = d.topTracks.isNotEmpty(), modifier = Modifier.height(52.dp)) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Play")
+            DropdownMenuItem(
+                text = { Text("Add all songs to queue") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
+                onClick = { open = false; scope.launch { player.addToQueue(vm.allTracks(d)) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArtistContent(
+    vm: ArtistViewModel, d: ArtistDetail, padding: PaddingValues, list: androidx.compose.foundation.lazy.LazyListState,
+    onAlbum: (String) -> Unit, onArtist: (String) -> Unit,
+) {
+    val player = LocalPlayer.current
+    val scope = rememberCoroutineScope()
+    val c = MaterialTheme.colorScheme
+    val m = MaterialTheme.motionScheme
+    val px = with(LocalDensity.current) { 24.dp.toPx() }
+    val parts = List(5) { entrance(80L + it * 60L, m.defaultSpatialSpec()) }
+    val songs = d.albums.sumOf { it.songCount }
+    LazyColumn(state = list, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize()) {
+        item(key = "hero") {
+            Box(Modifier.fillMaxWidth().height(400.dp).clipToBounds()) {
+                // Parallax: la foto sube a la mitad de velocidad.
+                Cover(
+                    d.image,
+                    Modifier.fillMaxSize().graphicsLayer {
+                        if (list.firstVisibleItemIndex == 0) translationY = list.firstVisibleItemScrollOffset * 0.5f
+                    },
+                    RoundedCornerShape(0.dp), Icons.Rounded.Person,
+                )
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(220.dp)
+                        .background(Brush.verticalGradient(0f to Color.Transparent, 0.55f to c.surface.copy(alpha = 0.75f), 1f to c.surface)),
+                )
+                Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 8.dp).rise(parts[0].value, px)) {
+                    ArtistName(d.artist.name, vm.logo)
+                    Text(
+                        listOfNotNull(
+                            if (d.albums.size == 1) "1 album" else "${d.albums.size} albums",
+                            songs.takeIf { it > 0 }?.let { if (it == 1) "1 song" else "$it songs" },
+                        ).joinToString(" · "),
+                        fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
-                FilledTonalButton(onClick = { scope.launch { player.play(vm.allTracks(d), shuffled = true) } }, modifier = Modifier.height(52.dp)) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Shuffle")
+            }
+        }
+        item(key = "actions") {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).rise(parts[1].value, px), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HeroButton(Icons.Rounded.PlayArrow, "Play", c.primary, c.onPrimary, 28, enabled = d.topTracks.isNotEmpty()) { player.play(d.topTracks) }
+                HeroButton(Icons.Rounded.Shuffle, "Shuffle", c.secondaryContainer, c.onSecondaryContainer, 16) {
+                    scope.launch { player.play(vm.allTracks(d), shuffled = true) }
                 }
             }
         }
         if (d.topTracks.isNotEmpty()) {
-            item { SectionTitle("Popular") }
+            item(key = "topTitle") { SectionTitle("Top songs", Modifier.rise(parts[2].value, px)) }
             itemsIndexed(d.topTracks.take(5), key = { _, t -> "top" + t.id }) { i, t ->
-                TrackRow(t, player.current?.id == t.id, player.isPlaying, showCover = true, onClick = { player.play(d.topTracks, i) }, onAlbum = onAlbum)
+                SongRow(
+                    t, formatDuration(t.durationMs), player.current?.id == t.id, player.isPlaying,
+                    onClick = { player.play(d.topTracks, i) }, onAlbum = onAlbum, modifier = Modifier.rise(parts[2].value, px),
+                )
             }
         }
         if (d.albums.isNotEmpty()) {
-            item {
-                SectionTitle("Albums")
-                LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(d.albums, key = { it.id }) { a -> AlbumTile(a, width = 150.dp) { onAlbum(a.id) } }
+            item(key = "albums") {
+                Column(Modifier.rise(parts[3].value, px)) {
+                    SectionTitle("Albums")
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(d.albums, key = { it.id }) { a -> AlbumTile(a, width = 150.dp) { onAlbum(a.id) } }
+                    }
                 }
             }
         }
         if (d.similar.isNotEmpty()) {
-            item {
-                SectionTitle("Similar artists")
-                LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    items(d.similar, key = { "sim" + it.id }) { a ->
-                        Column(Modifier.width(96.dp).clickable { onArtist(a.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Cover(a.cover, Modifier.size(96.dp), CircleShape, Icons.Rounded.Person)
-                            Text(a.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, textAlign = TextAlign.Center,
-                                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            item(key = "similar") {
+                Column(Modifier.rise(parts[4].value, px)) {
+                    SectionTitle("Similar artists")
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        items(d.similar, key = { "sim" + it.id }) { a ->
+                            Column(Modifier.width(96.dp).clickable { onArtist(a.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Cover(a.cover, Modifier.size(96.dp), CircleShape, Icons.Rounded.Person)
+                                Text(a.name, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 2,
+                                    textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                            }
                         }
                     }
                 }
@@ -139,8 +235,43 @@ private fun ArtistContent(vm: ArtistViewModel, d: ArtistDetail, padding: Padding
     }
 }
 
+/**
+ * El nombre del artista: su logo (PNG transparente) si TheAudioDB lo tiene, alineado a la
+ * izquierda y como mucho de 96 dp de alto; si no hay o no carga, el nombre en Google Sans redondeada.
+ */
 @Composable
-private fun SectionTitle(text: String) = Text(
-    text, style = MaterialTheme.typography.titleLarge,
-    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp).graphicsLayer { },
+private fun ArtistName(name: String, logo: String?) {
+    var failed by remember(logo) { mutableStateOf(false) }
+    AnimatedContent(logo?.takeIf { !failed }, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "logo") { url ->
+        if (url != null) AsyncImage(
+            model = url, contentDescription = name, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+            onError = { failed = true },
+            modifier = Modifier.fillMaxWidth(0.85f).heightIn(max = 96.dp),
+        ) else Text(
+            name, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight(650)),
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun HeroButton(icon: ImageVector, label: String, container: Color, content: Color, radius: Int, enabled: Boolean = true, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val scale by pressScale(source)
+    val bg by animateColorAsState(if (enabled) container else container.copy(alpha = 0.4f), label = "btn")
+    Surface(
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(radius.dp), color = bg, contentColor = content, interactionSource = source,
+        modifier = Modifier.height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+    ) {
+        Row(Modifier.padding(horizontal = if (radius > 20) 28.dp else 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Text(label, fontFamily = GoogleSans, fontSize = 16.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) = Text(
+    text, fontFamily = GoogleSans, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(600),
+    modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
 )

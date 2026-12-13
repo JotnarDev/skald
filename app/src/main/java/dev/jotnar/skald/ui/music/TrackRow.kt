@@ -1,5 +1,11 @@
 package dev.jotnar.skald.ui.music
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -121,5 +127,32 @@ fun EqualizerBars(color: Color, animate: Boolean) {
             val h = size.height * (if (animate) b.value else 0.35f)
             drawRoundRect(color, Offset(i * 2 * w, size.height - h), Size(w, h), CornerRadius(w / 2))
         }
+    }
+}
+
+/**
+ * Fila de canción del lienzo (artista, favoritos): portada 48 con radio 10, título 15/550 (en color
+ * si suena), una línea debajo y ⋮. La que suena muestra las barras en lugar de la portada.
+ */
+@Composable
+fun SongRow(track: Track, subtitle: String, playing: Boolean, isPlayingNow: Boolean, onClick: () -> Unit, onAlbum: ((String) -> Unit)? = null, onArtist: ((String) -> Unit)? = null, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Cover(track.cover, Modifier.size(48.dp), RoundedCornerShape(10.dp))
+            if (playing) Box(Modifier.size(48.dp).background(c.surface.copy(alpha = 0.6f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                EqualizerBars(c.primary, animate = isPlayingNow)
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(track.title, fontFamily = dev.jotnar.skald.ui.theme.GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550),
+                color = if (playing) c.primary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontFamily = dev.jotnar.skald.ui.theme.GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        TrackMenu(track, onAlbum, onArtist)
     }
 }

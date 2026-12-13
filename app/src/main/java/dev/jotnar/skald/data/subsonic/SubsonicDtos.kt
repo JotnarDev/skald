@@ -12,6 +12,8 @@ import kotlinx.serialization.Serializable
     val coverArt: String? = null,
     val albumCount: Int = 0,
     val artistImageUrl: String? = null,
+    val starred: String? = null,
+    val musicBrainzId: String? = null,
     val album: List<SAlbum> = emptyList(),
 )
 @Serializable data class SAlbumList(val album: List<SAlbum> = emptyList())
@@ -24,6 +26,7 @@ import kotlinx.serialization.Serializable
     val coverArt: String? = null,
     val songCount: Int = 0,
     val duration: Int = 0,
+    val created: String? = null,
     val year: Int? = null,
     val song: List<SSong> = emptyList(),
 )
@@ -48,6 +51,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class SSongs(val song: List<SSong> = emptyList())
 @Serializable data class SSearch3(val artist: List<SArtist> = emptyList(), val album: List<SAlbum> = emptyList(), val song: List<SSong> = emptyList())
 @Serializable data class SArtistInfo(
+    val musicBrainzId: String? = null,
     val largeImageUrl: String? = null,
     val mediumImageUrl: String? = null,
     val similarArtist: List<SArtist> = emptyList(),
@@ -68,3 +72,4 @@ import kotlinx.serialization.Serializable
     val changed: String? = null,
     val entry: List<SSong> = emptyList(),
 )
+@Serializable data class SStarred2(val artist: List<SArtist> = emptyList(), val album: List<SAlbum> = emptyList(), val song: List<SSong> = emptyList())

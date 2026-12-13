@@ -1,6 +1,18 @@
 package dev.jotnar.skald.ui.main
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import dev.jotnar.skald.ui.theme.GoogleSans
+import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import dev.jotnar.skald.ui.fadeThrough
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +71,9 @@ private val tabs = listOf(
 fun MainShell(
     onOpenSettings: () -> Unit,
     onSearch: () -> Unit,
+    /** Inicial de la cuenta para el avatar de Inicio (abre Ajustes); null = icono de ajustes. */
+    avatar: String? = null,
+    onDownloads: () -> Unit = {},
     offline: Boolean,
     /** Bibliotecas de Audiobookshelf elegidas ("Libraries to show"): sin ellas, la pestaña se oculta. */
     showBooks: Boolean = true,
@@ -83,7 +98,7 @@ fun MainShell(
                         selected = selected == i,
                         onClick = { selected = i },
                         icon = { Icon(if (selected == i) t.selectedIcon else t.icon, contentDescription = null) },
-                        label = { Text(t.label) },
+                        label = { Text(t.label, fontFamily = GoogleSans, fontSize = 12.sp, fontWeight = FontWeight(if (selected == i) 650 else 500)) },
                     )
                 }
             }
@@ -97,13 +112,13 @@ fun MainShell(
             label = "tabs",
         ) { i ->
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = if (i == 0) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (i == 0) greeting() else tabs[i].label,
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
                         maxLines = 1,
                         // Con el aviso "Offline" y los botones, el saludo se encoge en vez de partirse en dos líneas.
-                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = MaterialTheme.typography.headlineLarge.fontSize),
+                        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 34.sp),
                         modifier = Modifier.weight(1f),
                     )
                     AnimatedVisibility(offline, enter = fadeIn() + scaleIn(), exit = fadeOut()) {
@@ -115,7 +130,24 @@ fun MainShell(
                         }
                     }
                     IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
+                    if (i == 0) {
+                        IconButton(onClick = onOpenSettings) {
+                            if (avatar == null) Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                            else Box(
+                                Modifier.size(36.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(avatar, fontFamily = GoogleSans, fontSize = 16.sp, fontWeight = FontWeight(650), color = MaterialTheme.colorScheme.onSecondaryContainer)
+                            }
+                        }
+                    } else Box {
+                        var menu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Downloads") }, leadingIcon = { Icon(Icons.Rounded.DownloadForOffline, null) }, onClick = { menu = false; onDownloads() })
+                            DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Rounded.Settings, null) }, onClick = { menu = false; onOpenSettings() })
+                        }
+                    }
                 }
                 val inner = PaddingValues(bottom = padding.calculateBottomPadding())
                 if (i == 0) home(inner) { if (it in visible) selected = it }

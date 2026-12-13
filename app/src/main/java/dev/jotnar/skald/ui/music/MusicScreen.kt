@@ -5,50 +5,67 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,22 +73,47 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import dev.jotnar.skald.data.music.Album
 import dev.jotnar.skald.data.music.Artist
 import dev.jotnar.skald.data.music.SourceFilter
+import dev.jotnar.skald.data.music.Starred
 import dev.jotnar.skald.ui.components.Cover
 import dev.jotnar.skald.ui.player.LocalPlayer
+import dev.jotnar.skald.ui.setup.pressScale
+import dev.jotnar.skald.ui.theme.GoogleSans
 import kotlinx.coroutines.launch
 
 private val audioPermission = Manifest.permission.READ_MEDIA_AUDIO
 
+/** Pestañas de la biblioteca (en el orden del lienzo). */
+private enum class LibTab(val label: String, val serverOnly: Boolean) {
+    Artists("Artists", false), Albums("Albums", false), Playlists("Playlists", true), Favorites("Favorites", true)
+}
+
+/** Orden de los álbumes. */
+private enum class AlbumSort(val label: String) { Added("Recently added"), Name("Name"), Artist("Artist"), Year("Year") }
+
+private fun List<Album>.sorted(by: AlbumSort): List<Album> = when (by) {
+    AlbumSort.Added -> sortedWith(compareByDescending<Album, String?>(nullsFirst()) { it.added }) // sin fecha (teléfono) al final
+    AlbumSort.Name -> this
+    AlbumSort.Artist -> sortedWith(compareBy({ it.artist.lowercase() }, { it.year ?: 0 }))
+    AlbumSort.Year -> sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.title.lowercase() })
+}
+
 /**
- * Pestaña Música: chips de origen (si hay servidor y teléfono), pestañas Albums / Artists,
- * "Shuffle all" y tirar para refrescar.
+ * Pestaña Música (lienzo "Music library", aprobado): selector segmentado Artists · Albums ·
+ * Playlists · Favorites, chips de origen (si hay servidor y teléfono), orden, aleatorio,
+ * cuadrícula o lista, y tirar para refrescar.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -94,21 +136,27 @@ fun MusicScreen(
     LaunchedEffect(mixed, serverConnected, localEnabled) {
         if (!mixed && serverConnected && localEnabled && vm.filter == SourceFilter.All) vm.changeFilter(SourceFilter.Server)
     }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(LibTab.Albums) }
+    var sort by rememberSaveable { mutableStateOf(AlbumSort.Added) }
+    var grid by rememberSaveable { mutableStateOf(true) }
+    val tabs = LibTab.entries.filter { serverConnected || !it.serverOnly }
+    if (tab !in tabs) tab = LibTab.Albums
+    LaunchedEffect(tab) { if (tab == LibTab.Favorites) vm.loadFavorites() }
     val player = LocalPlayer.current
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize()) {
-        if (serverConnected && localEnabled) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Segmented(tabs, tab) { tab = it }
+        if (serverConnected && localEnabled && tab != LibTab.Playlists && tab != LibTab.Favorites) {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(SourceFilter.All to "All sources", SourceFilter.Server to "Server", SourceFilter.Local to "This phone")
                     .filter { mixed || it.first != SourceFilter.All }.forEach { (f, label) ->
-                    FilterChip(selected = vm.filter == f, onClick = { vm.changeFilter(f) }, label = { Text(label) })
-                }
+                        SourceChip(label, vm.filter == f) { vm.changeFilter(f) }
+                    }
             }
         }
         if (localEnabled && !granted) {
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Smartphone, contentDescription = null)
                     Text("Allow Skald to read the music on this phone.", Modifier.weight(1f).padding(horizontal = 12.dp))
@@ -116,69 +164,165 @@ fun MusicScreen(
                 }
             }
         }
-        PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Albums") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Artists") })
-            if (serverConnected) Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Playlists") })
-        }
-        if (tab == 2 && !serverConnected) tab = 0
         if (!serverConnected && !includeLocal) {
             ErrorMessage("Connect a music server in Settings, or allow access to the music on this phone.", onRetry = null)
             return@Column
         }
         PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.weight(1f)) {
             AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "lib") { t ->
-                if (t == 0) AlbumsGrid(vm.albums, contentPadding, onAlbum, onRetry = vm::refresh, header = {
-                    SmallExtendedFloatingActionButton(
-                        onClick = { scope.launch { player.play(vm.shuffleAll(), shuffled = true) } },
-                        icon = { Icon(Icons.Rounded.Shuffle, contentDescription = null) },
-                        text = { Text("Shuffle all") },
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                when (t) {
+                    LibTab.Albums -> AlbumsView(
+                        vm.albums, sort, grid, contentPadding, onAlbum, onRetry = vm::refresh,
+                        onSort = { sort = it }, onGrid = { grid = !grid },
+                        onShuffle = { scope.launch { player.play(vm.shuffleAll(), shuffled = true) } },
                     )
-                })
-                else if (t == 1) ArtistsList(vm.artists, contentPadding, onArtist, onRetry = vm::refresh)
-                else PlaylistsList(vm.playlists, contentPadding, onPlaylist, onRetry = vm::refresh, onCreate = { name ->
-                    scope.launch { vm.createPlaylist(name)?.let(onPlaylist) }
-                })
+                    LibTab.Artists -> ArtistsList(vm.artists, contentPadding, onArtist, onRetry = vm::refresh)
+                    LibTab.Playlists -> PlaylistsList(vm.playlists, contentPadding, onPlaylist, onRetry = vm::refresh, onCreate = { name ->
+                        scope.launch { vm.createPlaylist(name)?.let(onPlaylist) }
+                    })
+                    LibTab.Favorites -> FavoritesView(vm.favorites, contentPadding, onAlbum, onArtist, onRetry = vm::loadFavorites)
+                }
             }
         }
     }
 }
 
+/** Selector segmentado de 44 dp: la píldora del elegido se desliza con un resorte. */
 @Composable
-private fun AlbumsGrid(
-    state: Loadable<List<Album>>, padding: PaddingValues, onAlbum: (String) -> Unit, onRetry: () -> Unit,
-    header: @Composable () -> Unit,
+private fun Segmented(tabs: List<LibTab>, selected: LibTab, onSelect: (LibTab) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    BoxWithConstraints(
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp).fillMaxWidth().height(44.dp)
+            .background(c.surfaceContainer, RoundedCornerShape(22.dp)).padding(4.dp),
+    ) {
+        val gap = 4.dp
+        val w = (maxWidth - gap * (tabs.size - 1)) / tabs.size
+        val index = tabs.indexOf(selected).coerceAtLeast(0)
+        val x by animateDpAsState((w + gap) * index, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "seg")
+        Box(Modifier.offset(x = x).width(w).fillMaxHeight().background(c.primary, RoundedCornerShape(18.dp)))
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            tabs.forEach { t ->
+                val on = t == selected
+                val color by animateColorAsState(if (on) c.onPrimary else c.onSurfaceVariant, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "segText")
+                Box(
+                    Modifier.width(w).fillMaxHeight().clip(RoundedCornerShape(18.dp)).clickable { onSelect(t) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(t.label, fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(if (on) 650 else 550), color = color, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Chip de origen (36 dp, radio 10): el elegido con fondo y ✓, los demás con borde. */
+@Composable
+private fun SourceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val bg by animateColorAsState(if (selected) c.secondaryContainer else c.surface, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "chip")
+    Surface(
+        onClick = onClick, shape = RoundedCornerShape(10.dp), color = bg,
+        contentColor = if (selected) c.onSecondaryContainer else c.onSurfaceVariant,
+        border = BorderStroke(1.dp, if (selected) c.secondaryContainer else c.outlineVariant),
+        modifier = Modifier.height(36.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            AnimatedVisibility(selected) { Icon(Icons.Rounded.Check, null, Modifier.padding(end = 6.dp).size(18.dp)) }
+            Text(label, fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550))
+        }
+    }
+}
+
+@Composable
+private fun AlbumsView(
+    state: Loadable<List<Album>>, sort: AlbumSort, grid: Boolean, padding: PaddingValues, onAlbum: (String) -> Unit, onRetry: () -> Unit,
+    onSort: (AlbumSort) -> Unit, onGrid: () -> Unit, onShuffle: () -> Unit,
 ) {
     when (state) {
         Loadable.Loading -> CenteredLoading()
         is Loadable.Failed -> ErrorMessage(state.message, onRetry)
-        is Loadable.Ready -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(150.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = padding.calculateBottomPadding() + 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (state.value.size == 1) "1 album" else "${state.value.size} albums", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    header()
+        is Loadable.Ready -> {
+            val albums = remember(state.value, sort) { state.value.sorted(sort) }
+            LazyVerticalGrid(
+                columns = if (grid) GridCells.Adaptive(160.dp) else GridCells.Fixed(1),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (grid) 16.dp else 4.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "toolbar") { AlbumToolbar(sort, grid, albums.size, onSort, onGrid, onShuffle) }
+                items(albums, key = { it.id }) { a ->
+                    if (grid) AlbumTile(a, Modifier.animateItem()) { onAlbum(a.id) }
+                    else AlbumRow(a, Modifier.animateItem()) { onAlbum(a.id) }
                 }
             }
-            items(state.value, key = { it.id }) { a -> AlbumTile(a, Modifier.animateItem()) { onAlbum(a.id) } }
         }
     }
 }
 
 @Composable
-fun AlbumTile(a: Album, modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp? = null, onClick: () -> Unit) {
-    Column(modifier.then(if (width != null) Modifier.size(width = width, height = width + 52.dp) else Modifier).clickable(onClick = onClick)) {
+private fun AlbumToolbar(sort: AlbumSort, grid: Boolean, count: Int, onSort: (AlbumSort) -> Unit, onGrid: () -> Unit, onShuffle: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
+        Box {
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp)).clickable { open = true }.padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Sort, null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                AnimatedContent(sort.label, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "sort") {
+                    Text(it, fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                AlbumSort.entries.forEach { s ->
+                    DropdownMenuItem(
+                        text = { Text(s.label) }, onClick = { open = false; onSort(s) },
+                        trailingIcon = { if (s == sort) Icon(Icons.Rounded.Check, null) },
+                    )
+                }
+            }
+        }
+        Text(
+            if (count == 1) "1 album" else "$count albums", fontFamily = GoogleSans, fontSize = 12.sp, color = c.outline,
+            modifier = Modifier.padding(start = 4.dp).weight(1f),
+        )
+        IconButton(onClick = onShuffle, modifier = Modifier.offset(x = 16.dp)) { Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle all") }
+        IconButton(onClick = onGrid, modifier = Modifier.offset(x = 16.dp)) {
+            AnimatedContent(grid, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "grid") { g ->
+                Icon(if (g) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, contentDescription = if (g) "List view" else "Grid view")
+            }
+        }
+    }
+}
+
+/** Álbum en cuadrícula: portada con radio 20, título 15/550 y artista 13. Se encoge al pulsar. */
+@Composable
+fun AlbumTile(a: Album, modifier: Modifier = Modifier, width: Dp? = null, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val scale by pressScale(source)
+    Column(
+        modifier.then(if (width != null) Modifier.width(width) else Modifier).graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+    ) {
         Cover(a.cover, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(20.dp))
-        Spacer(Modifier.height(8.dp))
-        Text(a.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(listOfNotNull(a.artist, a.year?.toString()).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+        Text(a.title, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(listOfNotNull(a.artist, a.year?.toString()).joinToString(" · "), fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Álbum en lista: portada 56 con radio 14. */
+@Composable
+private fun AlbumRow(a: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(a.cover, Modifier.size(56.dp), RoundedCornerShape(14.dp))
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(a.title, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(a.artist, a.year?.toString(), if (a.songCount > 0) "${a.songCount} songs" else null).joinToString(" · "),
+                fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -187,17 +331,80 @@ private fun ArtistsList(state: Loadable<List<Artist>>, padding: PaddingValues, o
     when (state) {
         Loadable.Loading -> CenteredLoading()
         is Loadable.Failed -> ErrorMessage(state.message, onRetry)
-        is Loadable.Ready -> LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = padding.calculateBottomPadding() + 16.dp), modifier = Modifier.fillMaxSize()) {
-            items(state.value, key = { it.id }) { a ->
-                ListItem(
-                    modifier = Modifier.animateItem().clickable { onArtist(a.id) },
-                    leadingContent = { Cover(a.cover, Modifier.size(52.dp), RoundedCornerShape(14.dp), Icons.Rounded.Person) },
-                    supportingContent = { Text(if (a.albumCount == 1) "1 album" else "${a.albumCount} albums") },
-                ) { Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        is Loadable.Ready -> LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp), modifier = Modifier.fillMaxSize()) {
+            items(state.value, key = { it.id }) { a -> ArtistRow(a, Modifier.animateItem()) { onArtist(a.id) } }
+        }
+    }
+}
+
+@Composable
+private fun ArtistRow(a: Artist, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(a.cover, Modifier.size(56.dp), CircleShape, Icons.Rounded.Person)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(a.name, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (a.albumCount == 1) "1 album" else "${a.albumCount} albums", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Favoritos del servidor: artistas, álbumes y canciones con estrella. */
+@Composable
+private fun FavoritesView(state: Loadable<Starred>, padding: PaddingValues, onAlbum: (String) -> Unit, onArtist: (String) -> Unit, onRetry: () -> Unit) {
+    val player = LocalPlayer.current
+    when (state) {
+        Loadable.Loading -> CenteredLoading()
+        is Loadable.Failed -> ErrorMessage(state.message, onRetry)
+        is Loadable.Ready -> {
+            val f = state.value
+            if (f.artists.isEmpty() && f.albums.isEmpty() && f.tracks.isEmpty()) {
+                ErrorMessage("No favourites yet. Tap the heart in the player or on an artist to add one.", onRetry = null)
+                return
+            }
+            LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp), modifier = Modifier.fillMaxSize()) {
+                if (f.artists.isNotEmpty()) item(key = "artists") {
+                    FavTitle("Artists")
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        items(f.artists, key = { it.id }) { a ->
+                            Column(Modifier.width(88.dp).clickable { onArtist(a.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Cover(a.cover, Modifier.size(88.dp), CircleShape, Icons.Rounded.Person)
+                                Text(a.name, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 2,
+                                    textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                            }
+                        }
+                    }
+                }
+                if (f.albums.isNotEmpty()) item(key = "albums") {
+                    FavTitle("Albums")
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(f.albums, key = { it.id }) { a -> AlbumTile(a, width = 140.dp) { onAlbum(a.id) } }
+                    }
+                }
+                if (f.tracks.isNotEmpty()) {
+                    item(key = "songsTitle") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { FavTitle("Songs") }
+                            IconButton(onClick = { player.play(f.tracks, shuffled = true) }, modifier = Modifier.padding(end = 12.dp, top = 10.dp)) {
+                                Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle favourite songs")
+                            }
+                        }
+                    }
+                    itemsIndexed(f.tracks, key = { _, t -> "fav" + t.id }) { i, t ->
+                        SongRow(t, "${t.artist} · ${formatDuration(t.durationMs)}", player.current?.id == t.id, player.isPlaying,
+                            onClick = { player.play(f.tracks, i) }, onAlbum = onAlbum, onArtist = onArtist, modifier = Modifier.animateItem())
+                    }
+                }
             }
         }
     }
 }
+
+@Composable
+private fun FavTitle(text: String) = Text(
+    text, fontFamily = GoogleSans, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(600),
+    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
+)
 
 @Composable
 private fun PlaylistsList(

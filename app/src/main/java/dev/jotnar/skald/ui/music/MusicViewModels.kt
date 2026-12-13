@@ -1,5 +1,9 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.data.music.ArtistLogos
+import dev.jotnar.skald.data.music.SRV
+import dev.jotnar.skald.data.music.Starred
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -63,7 +67,15 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
         albums = runCatching { Loadable.Ready(repo.albums(filter, includeLocal, refresh)) }.getOrElse { Loadable.Failed(it.friendly()) }
         artists = runCatching { Loadable.Ready(repo.artists(filter, includeLocal)) }.getOrElse { Loadable.Failed(it.friendly()) }
         loadPlaylists()
+        if (favorites !is Loadable.Loading) loadFavorites()
         refreshing = false
+    }
+
+    var favorites by mutableStateOf<Loadable<Starred>>(Loadable.Loading); private set
+
+    /** Favoritos del servidor (se piden al abrir la pestaña y al refrescar). */
+    fun loadFavorites() = viewModelScope.launch {
+        favorites = runCatching { Loadable.Ready(repo.starred() ?: Starred(emptyList(), emptyList(), emptyList())) }.getOrElse { Loadable.Failed(it.friendly()) }
     }
 
     suspend fun createPlaylist(name: String): String? = runCatching { repo.createPlaylist(name, emptyList()) }.getOrNull()
@@ -80,12 +92,31 @@ class AlbumViewModel(private val repo: MusicRepository, private val id: String) 
     }
 }
 
-class ArtistViewModel(private val repo: MusicRepository, private val id: String) : ViewModel() {
+class ArtistViewModel(private val repo: MusicRepository, private val id: String, private val logos: ArtistLogos? = null) : ViewModel() {
     var state by mutableStateOf<Loadable<ArtistDetail>>(Loadable.Loading); private set
+    /** Logo del grupo (null: se escribe el nombre). */
+    var logo by mutableStateOf<String?>(null); private set
+    var starred by mutableStateOf(false); private set
+    /** Si falla al guardar el favorito (el corazón vuelve atrás). */
+    var starError by mutableStateOf(false)
+    val canStar get() = id.startsWith(SRV)
     init { load() }
     fun load() = viewModelScope.launch {
         state = Loadable.Loading
         state = runCatching { repo.artist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Artist not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        (state as? Loadable.Ready)?.value?.let { d ->
+            starred = d.starred
+            logo = logos?.logo(d.artist.name, d.mbid)
+        }
+    }
+
+    /** Solo cuando el usuario toca el corazón: se marca enseguida y se deshace si el servidor falla. */
+    fun toggleStar() {
+        val on = !starred
+        starred = on
+        viewModelScope.launch {
+            runCatching { repo.setArtistStarred(id, on) }.onFailure { starred = !on; starError = true }
+        }
     }
 
     /** Todas las canciones del artista (álbum por álbum) para "Shuffle". */

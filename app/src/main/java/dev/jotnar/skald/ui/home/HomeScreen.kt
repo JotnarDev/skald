@@ -3,6 +3,20 @@
 package dev.jotnar.skald.ui.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import dev.jotnar.skald.ui.setup.pressScale
+import dev.jotnar.skald.ui.theme.GoogleSans
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,7 +110,7 @@ fun HomeScreen(
             vm.loading && empty -> CenteredLoading()
             empty -> NothingYet()
             else -> LazyColumn(
-                contentPadding = PaddingValues(top = 8.dp, bottom = contentPadding.calculateBottomPadding() + 24.dp),
+                contentPadding = PaddingValues(top = 0.dp, bottom = contentPadding.calculateBottomPadding() + 24.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 var section = 0
@@ -105,14 +119,10 @@ fun HomeScreen(
                     item(key = "continue") {
                         Section(n, "Continue listening") {
                             val row = rememberLazyListState()
-                            // Píldoras solo si hay más de un tipo; si el filtrado desaparece, se vuelve a "All".
-                            val kinds = ContinueKind.entries.filter { k -> vm.continueItems.any { it.kind == k } }
-                            val filter = vm.continueFilter?.takeIf { it in kinds && kinds.size > 1 }
-                            val shown = if (filter == null) vm.continueItems else vm.continueItems.filter { it.kind == filter }
-                            if (kinds.size > 1) ContinueFilters(kinds, filter) { vm.continueFilter = it }
-                            // Lo más reciente va primero: si cambia el orden o el filtro, se vuelve al principio.
-                            LaunchedEffect(shown.firstOrNull()?.key(), filter) { row.animateScrollToItem(0) }
-                            LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val shown = vm.continueItems
+                            // Lo más reciente va primero: si cambia el orden, se vuelve al principio.
+                            LaunchedEffect(shown.firstOrNull()?.key()) { row.animateScrollToItem(0) }
+                            LazyRow(state = row, contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(shown, key = { it.key() }) { c ->
                                     ContinueCard(c, vm, Modifier.animateItem(), onAlbum, onBook, onPodcast)
                                 }
@@ -140,7 +150,7 @@ fun HomeScreen(
                     val n = section++
                     item(key = "downloads") {
                         Section(n, "Downloaded", onMore = onDownloads) {
-                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(downloaded, key = { it.group }) { g -> DownloadedTile(g, onAlbum, onBook, onPodcast) }
                             }
                         }
@@ -161,55 +171,27 @@ private fun ContinueItem.key() = when (this) {
     is ContinueItem.Spoken -> item.episode?.id ?: item.book?.id ?: ""
 }
 
-/** Sección con título que entra subiendo, un poco después que la anterior. */
+/** Sección con título (20/600) y "See all"; entra subiendo, un poco después que la anterior. */
 @Composable
 private fun Section(index: Int, title: String, onMore: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val p = entrance(60L * index, MaterialTheme.motionScheme.slowSpatialSpec())
     val px = with(LocalDensity.current) { 32.dp.toPx() }
-    Column(Modifier.padding(bottom = 20.dp).rise(p.value, px)) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            if (onMore != null) TextButton(onClick = onMore) { Text("See all"); Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.padding(start = 4.dp).size(18.dp)) }
+    Column(Modifier.rise(p.value, px)) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 10.dp).heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontFamily = GoogleSans, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(600), modifier = Modifier.weight(1f))
+            if (onMore != null) Text(
+                "See all", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onMore).padding(horizontal = 12.dp, vertical = 6.dp),
+            )
         }
         content()
     }
 }
 
-/** Píldoras "All · Music · Books · Podcasts" (solo los tipos que hay en la fila). */
-@Composable
-private fun ContinueFilters(kinds: List<ContinueKind>, selected: ContinueKind?, onSelect: (ContinueKind?) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(bottom = 10.dp),
-    ) {
-        item(key = "all") {
-            androidx.compose.material3.FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text("All") })
-        }
-        items(kinds, key = { it.name }) { k ->
-            androidx.compose.material3.FilterChip(
-                selected = selected == k,
-                onClick = { onSelect(if (selected == k) null else k) },
-                label = { Text(k.label) },
-                leadingIcon = {
-                    Icon(
-                        when (k) {
-                            ContinueKind.Music -> Icons.Rounded.Album
-                            ContinueKind.Audiobooks -> Icons.Rounded.AutoStories
-                            ContinueKind.Podcasts -> Icons.Rounded.Podcasts
-                        },
-                        contentDescription = null, modifier = Modifier.size(18.dp),
-                    )
-                },
-            )
-        }
-    }
-}
-
 @Composable
 private fun AlbumShelf(index: Int, title: String, albums: List<Album>, onAlbum: (String) -> Unit, onMore: () -> Unit) = Section(index, title, onMore) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(albums, key = { it.id }) { a -> AlbumTile(a, width = 140.dp) { onAlbum(a.id) } }
+    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(albums, key = { it.id }) { a -> SmallTile(a.cover, Icons.Rounded.Album, a.title, a.artist) { onAlbum(a.id) } }
     }
 }
 
@@ -249,33 +231,71 @@ private fun ContinueCard(c: ContinueItem, vm: HomeViewModel, modifier: Modifier,
     }
 }
 
+/**
+ * Tarjeta de "Continue listening" (156 dp): portada con la etiqueta del tipo arriba a la izquierda
+ * (barras si suena) y el botón de reproducir abajo a la derecha, todo en el color del tipo; debajo,
+ * la barra de progreso, el título y lo que queda.
+ */
 @Composable
 private fun CardBody(
     modifier: Modifier, cover: String?, icon: ImageVector, label: String, title: String, subtitle: String, progress: Progress?,
     playing: Boolean, isPlaying: Boolean, starting: Boolean, onOpen: () -> Unit, onPlay: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
-    Surface(onClick = onOpen, color = c.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = modifier.width(168.dp)) {
-        Column(Modifier.padding(10.dp)) {
-            Box {
-                Cover(cover, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(18.dp), icon)
-                FilledIconButton(onClick = onPlay, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(44.dp)) {
+    val source = remember { MutableInteractionSource() }
+    val scale by pressScale(source)
+    Column(
+        modifier.width(156.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(interactionSource = source, indication = null, onClick = onOpen),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box {
+            Cover(cover, Modifier.size(156.dp), RoundedCornerShape(20.dp), icon)
+            Row(
+                Modifier.padding(8.dp).height(26.dp).background(c.surface, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (playing) Box(Modifier.padding(end = 4.dp).size(16.dp), contentAlignment = Alignment.Center) { EqualizerBars(c.primary, isPlaying) }
+                else Icon(icon, null, tint = c.primary, modifier = Modifier.padding(end = 4.dp).size(16.dp))
+                Text(label, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight(600), color = c.primary)
+            }
+            val corner by animateDpAsState(if (isPlaying) 22.dp else 14.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "cardPlay")
+            Surface(
+                onClick = onPlay, shape = RoundedCornerShape(corner), color = c.primary, contentColor = c.surface,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
                     when {
-                        starting -> LoadingIndicator(Modifier.size(28.dp), color = c.onPrimary)
-                        isPlaying -> Icon(Icons.Rounded.Pause, contentDescription = "Pause")
-                        else -> Icon(Icons.Rounded.PlayArrow, contentDescription = if (progress != null) "Resume" else "Play")
+                        starting -> LoadingIndicator(Modifier.size(28.dp), color = c.surface)
+                        isPlaying -> Icon(Icons.Rounded.Pause, contentDescription = "Pause", modifier = Modifier.size(26.dp))
+                        else -> Icon(Icons.Rounded.PlayArrow, contentDescription = if (progress != null) "Resume" else "Play", modifier = Modifier.size(26.dp))
                     }
                 }
             }
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (playing) Box(Modifier.padding(end = 6.dp)) { EqualizerBars(c.primary, isPlaying) }
-                else Icon(icon, null, tint = c.primary, modifier = Modifier.padding(end = 4.dp).size(14.dp))
-                Text(label, style = MaterialTheme.typography.labelMedium, color = c.primary)
-            }
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            ProgressLine(progress, Modifier.padding(top = 8.dp))
         }
+        val frac by animateFloatAsState((progress?.fraction ?: 0.0).toFloat().coerceIn(0f, 1f), MaterialTheme.motionScheme.slowEffectsSpec(), label = "cardProgress")
+        Box(Modifier.fillMaxWidth().height(4.dp).then(if (progress != null) Modifier.background(c.outlineVariant, RoundedCornerShape(4.dp)) else Modifier)) {
+            if (progress != null) Box(Modifier.fillMaxWidth(frac).height(4.dp).background(c.primary, RoundedCornerShape(4.dp)))
+        }
+        Column {
+            Text(title, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Portada pequeña de 112 dp con título y subtítulo (escuchados, añadidos, descargas). */
+@Composable
+private fun SmallTile(cover: String?, icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val scale by pressScale(source)
+    Column(
+        Modifier.width(112.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+    ) {
+        Cover(cover, Modifier.size(112.dp), RoundedCornerShape(16.dp), icon)
+        Text(title, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(subtitle, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -283,22 +303,28 @@ private fun CardBody(
 private fun NewEpisodeRow(e: InProgress, starting: Boolean, onOpen: () -> Unit, onPlay: () -> Unit) {
     val ep = e.episode ?: return
     val player = LocalPlayer.current
+    val c = MaterialTheme.colorScheme
     val thisOne = player.current?.absEpisodeId == ep.id
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(e.podcast!!.cover, Modifier.size(56.dp), RoundedCornerShape(14.dp), Icons.Rounded.Podcasts)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(ep.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                color = if (thisOne) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text(ep.title, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (thisOne) c.primary else c.onSurface)
             Text(
                 listOfNotNull(e.podcast.title, ep.publishedAt?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) }, remaining(ep.durationSec, ep.progress)).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        FilledTonalIconButton(onClick = { if (thisOne) player.toggle() else onPlay() }) {
-            when {
-                starting -> LoadingIndicator(Modifier.size(28.dp))
-                thisOne && player.isPlaying -> Icon(Icons.Rounded.Pause, contentDescription = "Pause")
-                else -> Icon(Icons.Rounded.PlayArrow, contentDescription = "Play")
+        Surface(
+            onClick = { if (thisOne) player.toggle() else onPlay() }, shape = CircleShape, color = androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = c.primary, border = BorderStroke(1.dp, c.outlineVariant), modifier = Modifier.size(44.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                when {
+                    starting -> LoadingIndicator(Modifier.size(28.dp))
+                    thisOne && player.isPlaying -> Icon(Icons.Rounded.Pause, contentDescription = "Pause")
+                    else -> Icon(Icons.Rounded.PlayArrow, contentDescription = "Play")
+                }
             }
         }
     }
@@ -307,13 +333,9 @@ private fun NewEpisodeRow(e: InProgress, starting: Boolean, onOpen: () -> Unit, 
 @Composable
 private fun DownloadedTile(g: dev.jotnar.skald.data.downloads.DownloadGroup, onAlbum: (String) -> Unit, onBook: (String) -> Unit, onPodcast: (String) -> Unit) {
     val icon = when (g.kind) { "book" -> Icons.Rounded.AutoStories; "episode" -> Icons.Rounded.Podcasts; else -> Icons.Rounded.Album }
-    Column(Modifier.width(132.dp).clickable {
-        val id = g.openId ?: return@clickable
+    SmallTile(g.cover, icon, g.title, g.subtitle) {
+        val id = g.openId ?: return@SmallTile
         when (g.kind) { "album" -> onAlbum(id); "book" -> onBook(id); else -> onPodcast(id) }
-    }) {
-        Cover(g.cover, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(20.dp), icon)
-        Text(g.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(g.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

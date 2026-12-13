@@ -6,6 +6,7 @@ import dev.jotnar.skald.data.subsonic.SAlbumList
 import dev.jotnar.skald.data.subsonic.SArtist
 import dev.jotnar.skald.data.subsonic.SArtistIndex
 import dev.jotnar.skald.data.subsonic.SArtistInfo
+import dev.jotnar.skald.data.subsonic.SStarred2
 import dev.jotnar.skald.data.subsonic.SLyricsList
 import dev.jotnar.skald.data.subsonic.SPlaylist
 import dev.jotnar.skald.data.subsonic.SPlaylists
@@ -83,7 +84,10 @@ class SubsonicMusicSource(
         val image = info?.largeImageUrl?.takeIf { it.isNotBlank() && !it.contains("2a96cbd8b46e442fc41c2b86b821562f") } // estrella vacía de Last.fm
             ?: a.artistImageUrl?.takeIf { it.isNotBlank() }
             ?: albums.firstOrNull()?.cover
-        return ArtistDetail(a.toArtist(), image, albums, top.map { it.toTrack() }, info?.similarArtist.orEmpty().map { it.toArtist() })
+        return ArtistDetail(
+            a.toArtist(), image, albums, top.map { it.toTrack() }, info?.similarArtist.orEmpty().map { it.toArtist() },
+            mbid = (a.musicBrainzId ?: info?.musicBrainzId)?.takeIf { it.isNotBlank() }, starred = a.starred != null,
+        )
     }
 
     suspend fun search(q: String): MusicResults {
@@ -144,9 +148,13 @@ class SubsonicMusicSource(
         SongInfo(starred = it.starred != null, format = it.suffix, bitRate = it.bitRate, year = it.year)
     }
 
-    /** Marca o desmarca como favorita (solo cuando el usuario toca el corazón). */
-    suspend fun setStarred(id: String, on: Boolean) {
-        client.call(base, auth, if (on) "star" else "unstar", listOf("id" to id), formPost)
+    /** Marca o desmarca como favorita (solo cuando el usuario toca el corazón). [param]: id, albumId o artistId. */
+    suspend fun setStarred(id: String, on: Boolean, param: String = "id") {
+        client.call(base, auth, if (on) "star" else "unstar", listOf(param to id), formPost)
+    }
+
+    suspend fun starred(): Starred = get("getStarred2", "starred2", SStarred2.serializer()).let { r ->
+        Starred(r?.artist.orEmpty().map { it.toArtist() }, r?.album.orEmpty().map { it.toAlbum() }, r?.song.orEmpty().map { it.toTrack() })
     }
 
     /** Navidrome: submission=false marca "sonando ahora"; true cuenta la reproducción. */
@@ -163,7 +171,7 @@ class SubsonicMusicSource(
         .addQueryParameter("id", id).build().toString()
 
     private fun SArtist.toArtist() = Artist(SRV + id, name, albumCount, coverUrl(coverArt, 300) ?: artistImageUrl)
-    private fun SAlbum.toAlbum() = Album(SRV + id, name, displayArtist ?: artist, artistId?.let { SRV + it }, year?.takeIf { it > 0 }, coverUrl(coverArt), songCount, duration)
+    private fun SAlbum.toAlbum() = Album(SRV + id, name, displayArtist ?: artist, artistId?.let { SRV + it }, year?.takeIf { it > 0 }, coverUrl(coverArt), songCount, duration, created)
     private fun SPlaylist.toPlaylist() = Playlist(
         SRV + id, name, comment?.takeIf { it.isNotBlank() }, owner, songCount, duration, coverUrl(coverArt ?: "pl-$id"),
         // Con clave de API no siempre se sabe el usuario: se deja editar y el servidor decide.

@@ -145,8 +145,12 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 val absConnected = absLibrary != null && sources.audiobookshelf
                 val offline by graph.cache.offline.collectAsStateWithLifecycle()
                 val homeVm = viewModel(key = "home") { HomeViewModel(graph.music, graph.books, graph.history, graph.settings) }
+                val musicAcct by graph.accounts.musicServer.collectAsStateWithLifecycle(initialValue = null)
+                val absAcct by graph.accounts.audiobookshelf.collectAsStateWithLifecycle(initialValue = null)
                 MainShell(
                     onOpenSettings = { backStack.add(SettingsKey) },
+                    avatar = (musicAcct?.username?.takeIf { it.isNotBlank() } ?: absAcct?.username)?.firstOrNull()?.uppercase(),
+                    onDownloads = { backStack.add(DownloadsKey) },
                     onSearch = { backStack.add(SearchKey) },
                     offline = offline.isNotEmpty(),
                     showBooks = absShow.books,
@@ -205,7 +209,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 dev.jotnar.skald.ui.playlists.PlaylistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }
             entry<ArtistKey> { key ->
-                val vm = viewModel(key = key.id) { ArtistViewModel(graph.music, key.id) }
+                val vm = viewModel(key = key.id) { ArtistViewModel(graph.music, key.id, graph.logos) }
                 ArtistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }
             entry<NowPlayingKey>(metadata = slideUp) {

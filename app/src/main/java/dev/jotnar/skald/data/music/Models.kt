@@ -24,6 +24,8 @@ const val LOCAL = "local:"
     val cover: String?,
     val songCount: Int,
     val durationSec: Int,
+    /** Fecha en que se añadió al servidor (ISO 8601, ordena como texto). */
+    val added: String? = null,
 )
 
 @Serializable data class Track(
@@ -51,7 +53,13 @@ const val LOCAL = "local:"
     val albums: List<Album>,
     val topTracks: List<Track>,
     val similar: List<Artist>,
+    /** MusicBrainz: sirve para buscar el logo de la banda sin confundir nombres. */
+    val mbid: String? = null,
+    val starred: Boolean = false,
 )
+
+/** Favoritos del servidor (estrella en Navidrome). */
+data class Starred(val artists: List<Artist>, val albums: List<Album>, val tracks: List<Track>)
 
 /** Lista de reproducción del servidor. [editable]: solo las propias (las de otros usuarios se pueden escuchar). */
 @Serializable data class Playlist(

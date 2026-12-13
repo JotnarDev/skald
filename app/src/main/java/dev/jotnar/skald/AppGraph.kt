@@ -48,6 +48,8 @@ class AppGraph(context: Context) {
     /** Copia de las bibliotecas para verlas sin conexión (se borra al cerrar sesión). */
     val cache = DiskCache(File(app.filesDir, "library-cache"), json)
     val history = ListeningHistory(File(app.filesDir, "last-music.json"), json)
+    /** Logos de grupos para la cabecera del artista (TheAudioDB). */
+    val logos = dev.jotnar.skald.data.music.ArtistLogos(http, json, File(app.filesDir, "artist-logos.json"))
     val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app) { settings.localOptions.first() }, scope, cache, settings.localOptions)
 
     val accountService = AccountService(accounts, subsonic, abs, onSignedOut = { which ->

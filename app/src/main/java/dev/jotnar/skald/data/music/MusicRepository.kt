@@ -211,6 +211,14 @@ class MusicRepository(
         if (originOf(trackId) == Origin.Server) server()?.setStarred(rawId(trackId), on)
     }
 
+    /** Artista favorito (solo del servidor). */
+    suspend fun setArtistStarred(artistId: String, on: Boolean) {
+        if (originOf(artistId) == Origin.Server) server()?.setStarred(rawId(artistId), on, "artistId")
+    }
+
+    /** Favoritos del servidor; null si no hay servidor. */
+    suspend fun starred(): Starred? = server()?.starred()
+
     suspend fun scrobble(trackId: String, submission: Boolean) {
         if (originOf(trackId) == Origin.Server) runCatching { server()?.scrobble(rawId(trackId), submission) }
     }
