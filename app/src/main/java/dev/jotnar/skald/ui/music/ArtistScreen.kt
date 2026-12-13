@@ -294,7 +294,9 @@ private fun CollapsingName(name: String, logo: String?, onLogoError: () -> Unit,
         val dist = 150.dp.toPx()
         Box(
             Modifier.fillMaxWidth().padding(end = 40.dp).graphicsLayer {
-                val h = slot.height.coerceAtLeast(1f)
+                // Alto propio del nombre/logo (sin escalar): al volver con la lista ya bajada, la
+                // cabecera no se ha dibujado y su hueco no está medido.
+                val h = (if (slot.height > 0f) slot.height else size.height).coerceAtLeast(1f)
                 val raw = when {
                     list.firstVisibleItemIndex > 0 -> 1f
                     slot.top.isNaN() -> 0f
