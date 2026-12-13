@@ -1,6 +1,14 @@
 package dev.jotnar.skald.ui.music
 
 import android.widget.Toast
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -101,11 +109,21 @@ fun ArtistScreen(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> U
         val c = MaterialTheme.colorScheme
         Scaffold(containerColor = c.surface, contentColor = c.onSurface, bottomBar = bottomBar) { padding ->
             val list = rememberLazyListState()
-            Box(Modifier.fillMaxSize()) {
+            val slot = remember { NameSlot() }
+            var logoFailed by remember(vm.logo) { mutableStateOf(false) }
+            val logo = vm.logo?.takeIf { !logoFailed }
+            var rootTop by remember { mutableFloatStateOf(0f) }
+            Box(Modifier.fillMaxSize().onGloballyPositioned { rootTop = it.positionInWindow().y }) {
                 when (val s = vm.state) {
                     Loadable.Loading -> CenteredLoading()
                     is Loadable.Failed -> ErrorMessage(s.message, vm::load)
-                    is Loadable.Ready -> ArtistContent(vm, s.value, padding, list, onAlbum, onArtist)
+                    is Loadable.Ready -> ArtistContent(vm, s.value, padding, list, onAlbum, onArtist) {
+                        // Hueco invisible del nombre: mide su sitio para el logo que viaja.
+                        ArtistName(s.value.artist.name, logo, { logoFailed = true }, Modifier.graphicsLayer { alpha = 0f }.onGloballyPositioned {
+                            slot.top = it.positionInWindow().y - rootTop
+                            slot.height = it.size.height.toFloat()
+                        })
+                    }
                 }
                 // Barra superior: fija, con una sombra suave para que se lea sobre fotos claras.
                 Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent))))
@@ -113,6 +131,7 @@ fun ArtistScreen(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> U
                 val heroPx = with(LocalDensity.current) { 300.dp.toPx() }
                 val solid by remember { androidx.compose.runtime.derivedStateOf { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / heroPx).coerceIn(0f, 1f) } }
                 Box(Modifier.fillMaxWidth().graphicsLayer { alpha = solid }.background(c.surface).statusBarsPadding().height(64.dp))
+                if (detail != null) CollapsingName(detail.artist.name, logo, { logoFailed = true }, slot, list)
                 Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
                     Spacer(Modifier.weight(1f))
@@ -158,6 +177,7 @@ private fun ArtistMenu(vm: ArtistViewModel, d: ArtistDetail) {
 private fun ArtistContent(
     vm: ArtistViewModel, d: ArtistDetail, padding: PaddingValues, list: androidx.compose.foundation.lazy.LazyListState,
     onAlbum: (String) -> Unit, onArtist: (String) -> Unit,
+    name: @Composable () -> Unit,
 ) {
     val player = LocalPlayer.current
     val scope = rememberCoroutineScope()
@@ -182,7 +202,7 @@ private fun ArtistContent(
                         .background(Brush.verticalGradient(0f to Color.Transparent, 0.55f to c.surface.copy(alpha = 0.75f), 1f to c.surface)),
                 )
                 Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 8.dp).rise(parts[0].value, px)) {
-                    ArtistName(d.artist.name, vm.logo)
+                    name()
                     Text(
                         listOfNotNull(
                             if (d.albums.size == 1) "1 album" else "${d.albums.size} albums",
@@ -195,7 +215,10 @@ private fun ArtistContent(
         }
         item(key = "actions") {
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).rise(parts[1].value, px), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeroButton(Icons.Rounded.PlayArrow, "Play", c.primary, c.onPrimary, 28, enabled = d.topTracks.isNotEmpty()) { player.play(d.topTracks) }
+                HeroButton(Icons.Rounded.PlayArrow, "Play", c.primary, c.onPrimary, 28) {
+                    // Sin canciones populares (artistas pequeños o del teléfono): todas, álbum por álbum.
+                    if (d.topTracks.isNotEmpty()) player.play(d.topTracks) else scope.launch { player.play(vm.allTracks(d)) }
+                }
                 HeroButton(Icons.Rounded.Shuffle, "Shuffle", c.secondaryContainer, c.onSecondaryContainer, 16) {
                     scope.launch { player.play(vm.allTracks(d), shuffled = true) }
                 }
@@ -242,18 +265,59 @@ private fun ArtistContent(
  * izquierda y como mucho de 96 dp de alto; si no hay o no carga, el nombre en Google Sans redondeada.
  */
 @Composable
-private fun ArtistName(name: String, logo: String?) {
-    var failed by remember(logo) { mutableStateOf(false) }
-    AnimatedContent(logo?.takeIf { !failed }, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "logo") { url ->
+private fun ArtistName(name: String, logo: String?, onLogoError: () -> Unit, modifier: Modifier = Modifier) {
+    AnimatedContent(logo, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "logo", modifier = modifier) { url ->
         if (url != null) AsyncImage(
             model = url, contentDescription = name, contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
-            onError = { failed = true },
+            onError = { onLogoError() },
             modifier = Modifier.fillMaxWidth(0.85f).heightIn(max = 96.dp),
         ) else Text(
             name, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight(650)),
             maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+/**
+ * El logo (o el nombre) que acompaña al scroll: sigue al hueco que deja en la cabecera y, cuando
+ * la foto se va, encoge y se queda en la barra de arriba, al lado de la flecha de volver.
+ */
+@Composable
+private fun CollapsingName(name: String, logo: String?, onLogoError: () -> Unit, slot: NameSlot, list: LazyListState) {
+    val density = LocalDensity.current
+    val m = MaterialTheme.motionScheme
+    val enter = entrance(80L, m.defaultSpatialSpec())
+    val statusTop = WindowInsets.statusBars.getTop(density).toFloat()
+    with(density) {
+        val barCenter = statusTop + 32.dp.toPx()
+        val start = statusTop + 64.dp.toPx() + 72.dp.toPx() // empieza a encoger un poco antes de llegar a la barra
+        val dist = 150.dp.toPx()
+        Box(
+            Modifier.fillMaxWidth().padding(end = 40.dp).graphicsLayer {
+                val h = slot.height.coerceAtLeast(1f)
+                val raw = when {
+                    list.firstVisibleItemIndex > 0 -> 1f
+                    slot.top.isNaN() -> 0f
+                    else -> ((start - slot.top) / dist).coerceIn(0f, 1f)
+                }
+                val t = FastOutSlowInEasing.transform(raw)
+                val target = if (logo != null) (34.dp.toPx() / h).coerceAtMost(1f) else 0.5f
+                val scale = 1f + (target - 1f) * t
+                val y0 = if (slot.top.isNaN()) 0f else slot.top
+                transformOrigin = TransformOrigin(0f, 0f)
+                translationX = 20.dp.toPx() + (36.dp.toPx()) * t
+                translationY = y0 + ((barCenter - h * target / 2f) - y0) * t
+                scaleX = scale; scaleY = scale
+                alpha = enter.value.coerceIn(0f, 1f) * if (slot.top.isNaN() && list.firstVisibleItemIndex == 0) 0f else 1f
+            },
+        ) { ArtistName(name, logo, onLogoError) }
+    }
+}
+
+/** Dónde está el hueco del nombre en la cabecera (relativo a la pantalla del artista). */
+private class NameSlot {
+    var top by mutableFloatStateOf(Float.NaN)
+    var height by mutableFloatStateOf(0f)
 }
 
 @Composable
