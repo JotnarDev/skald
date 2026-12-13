@@ -94,6 +94,12 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
     }
 
     /** Guarda una posición sin sesión abierta (progreso escuchado sin conexión). */
+    /** Marca como terminado o no (solo cuando el usuario lo pide). */
+    suspend fun setFinished(itemId: String, episodeId: String?, finished: Boolean) {
+        val path = if (episodeId != null) "api/me/progress/$itemId/$episodeId" else "api/me/progress/$itemId"
+        send<Unit>(null, Request.Builder().url(url(path)).patch("{\"isFinished\":$finished}".toRequestBody(JSON)).build())
+    }
+
     suspend fun patchProgress(itemId: String, episodeId: String?, currentSec: Double, durationSec: Double) {
         val body = out.encodeToString(AProgressPatch.serializer(),
             AProgressPatch(currentSec, durationSec, if (durationSec > 0) (currentSec / durationSec).coerceIn(0.0, 1.0) else 0.0))
@@ -138,6 +144,7 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
         year = i.media.metadata.publishedYear,
         cover = coverUrl(i.id), durationSec = i.media.duration,
         progress = progress[key(i.id, null)],
+        addedAt = i.addedAt,
     )
 
     fun toBookDetail(i: AItem, progress: Map<String, Progress>) =

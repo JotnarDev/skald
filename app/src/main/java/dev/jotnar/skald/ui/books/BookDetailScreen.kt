@@ -2,6 +2,33 @@
 
 package dev.jotnar.skald.ui.books
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import dev.jotnar.skald.ui.music.EqualizerBars
+import dev.jotnar.skald.ui.music.formatDuration
+import dev.jotnar.skald.ui.setup.pressScale
+import dev.jotnar.skald.ui.theme.GoogleSans
+import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -55,104 +82,203 @@ import dev.jotnar.skald.ui.player.LocalPlayer
 import dev.jotnar.skald.ui.player.rememberGlobalSec
 import dev.jotnar.skald.ui.theme.SpokenTheme
 
-/** Ficha del libro: portada, autor/narrador/serie, progreso, Play/Resume, sinopsis y capítulos. */
+/**
+ * Ficha del libro (lienzo "Audiobook detail", aprobado): portada de libro y datos al lado, progreso,
+ * "Resume · Ch. N" y marcar como terminado, sinopsis plegable y los capítulos alrededor del actual
+ * ("All N" abre la hoja con todos).
+ */
 @Composable
 fun BookDetailScreen(vm: BookDetailViewModel, onBack: () -> Unit, bottomBar: @Composable () -> Unit) = SpokenTheme(podcast = false) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
-        bottomBar = bottomBar,
-    ) { padding ->
-        when (val s = vm.state) {
-            Loadable.Loading -> CenteredLoading(Modifier.padding(padding))
-            is Loadable.Failed -> ErrorMessage(s.message, vm::load, Modifier.padding(padding))
-            is Loadable.Ready -> BookContent(vm, s.value, padding)
+    val c = MaterialTheme.colorScheme
+    Scaffold(containerColor = c.surface, contentColor = c.onSurface, bottomBar = bottomBar) { padding ->
+        Column(Modifier.fillMaxSize()) {
+            val d = (vm.state as? Loadable.Ready)?.value
+            Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+                Spacer(Modifier.weight(1f))
+                if (d != null) {
+                    val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
+                    dev.jotnar.skald.ui.components.DownloadButton(dev.jotnar.skald.data.downloads.Downloads.bookGroup(d.book.id), "this audiobook") {
+                        vm.download(d.book.id, null, downloads)
+                    }
+                    BookMenu(vm, d)
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                when (val s = vm.state) {
+                    Loadable.Loading -> CenteredLoading()
+                    is Loadable.Failed -> ErrorMessage(s.message, vm::load)
+                    is Loadable.Ready -> BookContent(vm, s.value, padding)
+                }
+            }
         }
         vm.playError?.let { ErrorSnack(it) { vm.playError = null } }
     }
 }
 
 @Composable
+private fun BookMenu(vm: BookDetailViewModel, d: BookDetail) {
+    var open by remember { mutableStateOf(false) }
+    var chapters by remember { mutableStateOf(false) }
+    val finished = d.book.progress?.finished == true
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (d.chapters.isNotEmpty()) DropdownMenuItem(text = { Text("All chapters") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.List, null) }, onClick = { open = false; chapters = true })
+            DropdownMenuItem(
+                text = { Text(if (finished) "Mark as not finished" else "Mark as finished") }, leadingIcon = { Icon(Icons.Rounded.DoneAll, null) },
+                onClick = { open = false; vm.setFinished(!finished) },
+            )
+        }
+    }
+    if (chapters) BookChapters(vm, d) { chapters = false }
+}
+
+/** Hoja con todos los capítulos: salta si el libro suena, si no empieza en ese capítulo. */
+@Composable
+private fun BookChapters(vm: BookDetailViewModel, d: BookDetail, onDismiss: () -> Unit) {
+    val player = LocalPlayer.current
+    val b = d.book
+    val playingThis = player.current?.absItemId == b.id && player.current?.absEpisodeId == null
+    dev.jotnar.skald.ui.player.ChaptersSheet(
+        d.chapters, b.durationSec, onDismiss,
+        position = if (playingThis) null else b.progress?.currentSec ?: -1.0,
+        onPick = { ch ->
+            if (playingThis) player.seekGlobal(ch.startSec)
+            else vm.start(b.id, null) { s, speed -> player.playSession(s.copy(startSec = ch.startSec), speed) }
+        },
+    )
+}
+
+@Composable
 private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: PaddingValues) {
     val player = LocalPlayer.current
+    val c = MaterialTheme.colorScheme
     val b = d.book
     val m = MaterialTheme.motionScheme
     val px = with(LocalDensity.current) { 24.dp.toPx() }
-    val head = entrance(0, m.slowSpatialSpec())
-    val rest = entrance(120, m.defaultSpatialSpec())
-    val playingThis = player.current?.absItemId == b.id
+    val parts = List(4) { entrance(40L + it * 70L, m.defaultSpatialSpec()) }
+    val playingThis = player.current?.absItemId == b.id && player.current?.absEpisodeId == null
     val livePos by player.rememberGlobalSec(1000)
+    val pos = if (playingThis) livePos else b.progress?.currentSec ?: 0.0
+    val finished = b.progress?.finished == true
+    val started = pos > 0 && !finished
+    val currentIdx = d.chapters.indexOfLast { it.startSec <= pos + 0.5 }.coerceAtLeast(0)
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val started = (b.progress?.currentSec ?: 0.0) > 0 && b.progress?.finished != true
-    LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize()) {
-        item {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Cover(b.cover, Modifier.size(240.dp).rise(head.value, px).shadow(24.dp, RoundedCornerShape(28.dp)), RoundedCornerShape(28.dp), Icons.Rounded.AutoStories)
-                Spacer(Modifier.height(20.dp))
-                Text(b.title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.rise(rest.value, px))
-                Text(b.author, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp).rise(rest.value, px))
-                Text(
-                    listOfNotNull(b.narrator?.let { "Read by $it" }, b.series, b.year).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 4.dp).rise(rest.value, px),
-                )
-                Column(Modifier.fillMaxWidth().padding(top = 20.dp).rise(rest.value, px)) {
-                    ProgressLine(b.progress)
+    var allChapters by remember { mutableStateOf(false) }
+    LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize()) {
+        item(key = "head") {
+            Row(Modifier.padding(horizontal = 20.dp).height(190.dp).rise(parts[0].value, px)) {
+                Cover(b.cover, Modifier.size(132.dp, 190.dp), RoundedCornerShape(16.dp), Icons.Rounded.AutoStories)
+                Column(Modifier.weight(1f).padding(start = 18.dp, top = 4.dp)) {
+                    Text(b.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(600)), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(b.author, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                    b.narrator?.let { Text("Read by $it", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
                     Text(
-                        "${spokenDuration(b.durationSec)} · ${remaining(b.durationSec, b.progress)}" + (b.progress?.takeIf { !it.finished && it.fraction > 0 }?.let { " · ${(it.fraction * 100).toInt()}%" } ?: ""),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
+                        listOfNotNull(hm(b.durationSec), d.chapters.size.takeIf { it > 0 }?.let { "$it chapters" }, b.series).joinToString(" · "),
+                        fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    val frac = if (finished) 1f else if (b.durationSec > 0) (pos / b.durationSec).toFloat() else 0f
+                    SlimProgress(frac, height = 6.dp)
+                    Text(
+                        when {
+                            finished -> "Finished"
+                            started -> "${(frac * 100).toInt()}% · ${hm((b.durationSec - pos).coerceAtLeast(0.0))} left"
+                            else -> "Not started"
+                        },
+                        fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
                     )
                 }
-                val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
-                androidx.compose.foundation.layout.Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), verticalAlignment = Alignment.CenterVertically) {
-                Button(
+            }
+        }
+        item(key = "actions") {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp).rise(parts[1].value, px), verticalAlignment = Alignment.CenterVertically) {
+                val source = remember { MutableInteractionSource() }
+                val scale by pressScale(source)
+                Surface(
                     onClick = { if (playingThis) player.toggle() else vm.start(b.id, null) { s, speed -> player.playSession(s, speed) } },
-                    modifier = Modifier.weight(1f).height(56.dp),
+                    interactionSource = source, shape = RoundedCornerShape(28.dp), color = c.primary, contentColor = c.onPrimary,
+                    modifier = Modifier.weight(1f).height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale },
                 ) {
-                    if (vm.starting != null) LoadingIndicator(Modifier.size(32.dp), color = MaterialTheme.colorScheme.onPrimary)
-                    else {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp))
-                        Text(when { playingThis && player.isPlaying -> "Playing"; playingThis -> "Continue"; started -> "Resume"; else -> "Play" })
+                    Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        if (vm.starting != null) LoadingIndicator(Modifier.size(32.dp), color = c.onPrimary)
+                        else {
+                            Icon(if (playingThis && player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
+                            val ch = d.chapters.getOrNull(currentIdx)?.let { " · Ch. ${currentIdx + 1}" } ?: ""
+                            Text(
+                                when { playingThis && player.isPlaying -> "Pause"; playingThis || started -> "Resume$ch"; finished -> "Listen again"; else -> "Play" },
+                                fontFamily = GoogleSans, fontSize = 16.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
                     }
                 }
-                dev.jotnar.skald.ui.components.DownloadButton(
-                    dev.jotnar.skald.data.downloads.Downloads.bookGroup(b.id), "this audiobook", Modifier.padding(start = 12.dp),
-                ) { vm.download(b.id, null, downloads) }
+                val bg by animateColorAsState(if (finished) c.primaryContainer else c.surfaceContainerHighest, m.defaultEffectsSpec(), label = "done")
+                Surface(
+                    onClick = { vm.setFinished(!finished) }, shape = RoundedCornerShape(18.dp), color = bg,
+                    contentColor = if (finished) c.onPrimaryContainer else c.onSurface, modifier = Modifier.padding(start = 8.dp).size(56.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.DoneAll, contentDescription = if (finished) "Mark as not finished" else "Mark as finished") }
                 }
-                d.description?.takeIf { it.isNotBlank() }?.let { text ->
+            }
+        }
+        d.description?.takeIf { it.isNotBlank() }?.let { text ->
+            item(key = "about") {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).rise(parts[2].value, px)) {
                     Text(
-                        text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (expanded) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.animateContentSize(m.defaultSpatialSpec()).clickable { expanded = !expanded },
+                        text, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 21.sp, color = c.onSurfaceVariant,
+                        maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.animateContentSize(m.defaultSpatialSpec()),
                     )
+                    Text(if (expanded) "Less" else "More", fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550), color = c.primary,
+                        modifier = Modifier.padding(top = 2.dp).clickable { expanded = !expanded })
                 }
             }
         }
         if (d.chapters.isNotEmpty()) {
-            item { Text("${d.chapters.size} chapters", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, top = 24.dp, bottom = 4.dp)) }
-            itemsIndexed(d.chapters, key = { i, _ -> i }) { i, c ->
-                val pos = if (playingThis) livePos else b.progress?.currentSec ?: -1.0
-                val current = pos >= c.startSec && pos < c.endSec
-                val done = pos >= c.endSec
-                ListItem(
-                    modifier = Modifier.clickable {
-                        if (playingThis) player.seekGlobal(c.startSec)
-                        else vm.start(b.id, null) { s, speed -> player.playSession(s.copy(startSec = c.startSec), speed) }
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    leadingContent = { Text("${i + 1}", style = MaterialTheme.typography.bodyMedium, color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) },
-                    trailingContent = { Text(spokenDuration(c.endSec - c.startSec), style = MaterialTheme.typography.bodySmall) },
+            item(key = "chTitle") {
+                Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 8.dp).rise(parts[3].value, px), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Chapters", fontFamily = GoogleSans, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(600), modifier = Modifier.weight(1f))
+                    Text("All ${d.chapters.size}", fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550), color = c.primary,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { allChapters = true }.padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+            }
+            val from = if (started || playingThis) (currentIdx - 2).coerceAtLeast(0) else 0
+            val window = d.chapters.drop(from).take(4)
+            items(window.size, key = { "ch" + (from + it) }) { k ->
+                val i = from + k
+                val ch = window[k]
+                val active = (started || playingThis) && i == currentIdx
+                val done = (started || playingThis) && i < currentIdx || finished
+                Row(
+                    Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(if (active) c.primary.copy(alpha = 0.10f).compositeOver(c.surface) else Color.Transparent)
+                        .clickable {
+                            if (playingThis) player.seekGlobal(ch.startSec)
+                            else vm.start(b.id, null) { s, speed -> player.playSession(s.copy(startSec = ch.startSec), speed) }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp).rise(parts[3].value, px),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(c.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = when { current -> MaterialTheme.colorScheme.primary; done -> MaterialTheme.colorScheme.onSurfaceVariant; else -> MaterialTheme.colorScheme.onSurface })
+                    Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            active -> EqualizerBars(c.primary, playingThis && player.isPlaying)
+                            done -> Icon(Icons.Rounded.Check, contentDescription = "Listened", tint = c.outline, modifier = Modifier.size(20.dp))
+                            else -> Text("${i + 1}", fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant)
+                        }
+                    }
+                    Text(
+                        ch.title, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(if (active) 600 else 450),
+                        color = when { active -> c.primary; done -> c.outline; else -> c.onSurface }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
+                    )
+                    Text(
+                        if (active) "${spokenDuration((ch.endSec - pos).coerceAtLeast(0.0))} left" else formatDuration(((ch.endSec - ch.startSec) * 1000).toLong()),
+                        fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant,
+                    )
                 }
             }
         }
     }
+    if (allChapters) BookChapters(vm, d) { allChapters = false }
 }
-

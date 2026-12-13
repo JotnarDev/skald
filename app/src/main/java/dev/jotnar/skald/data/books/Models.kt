@@ -14,6 +14,8 @@ import kotlinx.serialization.Serializable
     val cover: String,
     val durationSec: Double,
     val progress: Progress?,
+    /** Cuándo se añadió a la biblioteca (ms). */
+    val addedAt: Long = 0,
 )
 
 @Serializable data class Chapter(val index: Int, val startSec: Double, val endSec: Double, val title: String)

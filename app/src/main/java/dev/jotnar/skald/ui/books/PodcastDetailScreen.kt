@@ -2,6 +2,32 @@
 
 package dev.jotnar.skald.ui.books
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import dev.jotnar.skald.ui.components.entrance
+import dev.jotnar.skald.ui.components.rise
+import dev.jotnar.skald.ui.setup.pressScale
+import dev.jotnar.skald.ui.theme.GoogleSans
+import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -52,82 +78,147 @@ import dev.jotnar.skald.ui.theme.SpokenTheme
 import java.text.DateFormat
 import java.util.Date
 
-/** Ficha del podcast: cabecera y episodios del más nuevo al más viejo, cada uno con su progreso. */
+/**
+ * Ficha del podcast (lienzo "Podcast detail", aprobado): portada y datos, descripción plegable,
+ * "Play latest" y el filtro "Unplayed", y los episodios separados por líneas.
+ */
 @Composable
 fun PodcastDetailScreen(vm: PodcastDetailViewModel, onBack: () -> Unit, bottomBar: @Composable () -> Unit) = SpokenTheme(podcast = true) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
-        bottomBar = bottomBar,
-    ) { padding ->
-        when (val s = vm.state) {
-            Loadable.Loading -> CenteredLoading(Modifier.padding(padding))
-            is Loadable.Failed -> ErrorMessage(s.message, vm::load, Modifier.padding(padding))
-            is Loadable.Ready -> PodcastContent(vm, s.value, padding)
+    val c = MaterialTheme.colorScheme
+    var oldestFirst by rememberSaveable { mutableStateOf(false) }
+    Scaffold(containerColor = c.surface, contentColor = c.onSurface, bottomBar = bottomBar) { padding ->
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+                Spacer(Modifier.weight(1f))
+                if (vm.state is Loadable.Ready) Box {
+                    var open by remember { mutableStateOf(false) }
+                    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (oldestFirst) "Newest first" else "Oldest first") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Sort, null) },
+                            onClick = { open = false; oldestFirst = !oldestFirst },
+                        )
+                    }
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                when (val s = vm.state) {
+                    Loadable.Loading -> CenteredLoading()
+                    is Loadable.Failed -> ErrorMessage(s.message, vm::load)
+                    is Loadable.Ready -> PodcastContent(vm, s.value, padding, oldestFirst)
+                }
+            }
         }
         vm.playError?.let { ErrorSnack(it) { vm.playError = null } }
     }
 }
 
 @Composable
-private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding: PaddingValues) {
+private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding: PaddingValues, oldestFirst: Boolean) {
+    val c = MaterialTheme.colorScheme
+    val m = MaterialTheme.motionScheme
+    val player = LocalPlayer.current
+    val px = with(LocalDensity.current) { 24.dp.toPx() }
+    val parts = List(3) { entrance(40L + it * 70L, m.defaultSpatialSpec()) }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize()) {
-        item {
-            Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+    var unplayed by rememberSaveable { mutableStateOf(false) }
+    val episodes = remember(d.episodes, unplayed, oldestFirst) {
+        d.episodes.filter { !unplayed || it.progress?.finished != true }.let { if (oldestFirst) it.reversed() else it }
+    }
+    val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
+    LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize()) {
+        item(key = "head") {
+            Row(Modifier.padding(horizontal = 20.dp).rise(parts[0].value, px), verticalAlignment = Alignment.CenterVertically) {
                 Cover(d.podcast.cover, Modifier.size(128.dp), RoundedCornerShape(24.dp), Icons.Rounded.Podcasts)
-                Column(Modifier.padding(start = 16.dp)) {
-                    Text(d.podcast.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Text(d.podcast.author, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
-                    Text("${d.episodes.size} episodes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.padding(start = 18.dp)) {
+                    Text(d.podcast.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(600)), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(d.podcast.author, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                    Text(if (d.episodes.size == 1) "1 episode" else "${d.episodes.size} episodes", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                 }
             }
-            d.description?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(24.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).clickable { expanded = !expanded },
-                )
+        }
+        d.description?.takeIf { it.isNotBlank() }?.let { text ->
+            item(key = "about") {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).rise(parts[1].value, px)) {
+                    Text(text, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 21.sp, color = c.onSurfaceVariant,
+                        maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.animateContentSize(m.defaultSpatialSpec()))
+                    Text(if (expanded) "Less" else "More", fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550), color = c.primary,
+                        modifier = Modifier.padding(top = 2.dp).clickable { expanded = !expanded })
+                }
             }
         }
-        items(d.episodes, key = { it.id }) { e ->
-            val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
-            EpisodeRow(e, starting = vm.starting == e.id, onDownload = { vm.download(d.podcast.id, e.id, downloads) }) { session ->
+        item(key = "actions") {
+            val latest = d.episodes.firstOrNull()
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp).rise(parts[1].value, px), verticalAlignment = Alignment.CenterVertically) {
+                val source = remember { MutableInteractionSource() }
+                val scale by pressScale(source)
+                val latestPlaying = latest != null && player.current?.absEpisodeId == latest.id
+                Surface(
+                    onClick = {
+                        latest ?: return@Surface
+                        if (latestPlaying) player.toggle() else vm.start(d.podcast.id, latest.id) { s, speed -> player.playSession(s, speed) }
+                    },
+                    enabled = latest != null, interactionSource = source, shape = RoundedCornerShape(26.dp), color = c.primary, contentColor = c.onPrimary,
+                    modifier = Modifier.weight(1f).height(52.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+                ) {
+                    Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        if (latest != null && vm.starting == latest.id) LoadingIndicator(Modifier.size(30.dp), color = c.onPrimary)
+                        else {
+                            Icon(if (latestPlaying && player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(24.dp))
+                            Text(if (latestPlaying && player.isPlaying) "Pause" else "Play latest", fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+                val bg by animateColorAsState(if (unplayed) c.primaryContainer else c.surfaceContainerHighest, m.defaultEffectsSpec(), label = "unplayed")
+                Surface(
+                    onClick = { unplayed = !unplayed }, shape = RoundedCornerShape(16.dp), color = bg,
+                    contentColor = if (unplayed) c.onPrimaryContainer else c.onSurface, modifier = Modifier.padding(start = 8.dp).height(52.dp),
+                ) {
+                    Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.FilterList, null, Modifier.size(20.dp))
+                        Text("Unplayed", fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(550), modifier = Modifier.padding(start = 6.dp))
+                    }
+                }
+            }
+        }
+        if (episodes.isEmpty()) item(key = "none") {
+            Text("No unplayed episodes.", fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+        }
+        items(episodes, key = { it.id }) { e ->
+            EpisodeRow(e, starting = vm.starting == e.id, modifier = Modifier.animateItem().rise(parts[2].value, px), onDownload = { vm.download(d.podcast.id, e.id, downloads) }) { session ->
                 vm.start(d.podcast.id, e.id, session)
             }
-            HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         }
     }
 }
 
 @Composable
-private fun EpisodeRow(e: Episode, starting: Boolean, onDownload: () -> Unit, start: ((dev.jotnar.skald.data.books.PlaybackSession, Float) -> Unit) -> Unit) {
+private fun EpisodeRow(
+    e: Episode, starting: Boolean, modifier: Modifier, onDownload: () -> Unit,
+    start: ((dev.jotnar.skald.data.books.PlaybackSession, Float) -> Unit) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
     val player = LocalPlayer.current
     val thisOne = player.current?.absEpisodeId == e.id
-    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            e.publishedAt?.let { Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (thisOne) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-            e.description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
-            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (e.progress?.finished == true) Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-                Text(remaining(e.durationSec, e.progress), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val p = e.progress
+    val finished = p?.finished == true
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.surfaceContainerHigh))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(listOfNotNull(e.publishedAt?.let(::relativeDate), remaining(e.durationSec, p)).joinToString(" · "),
+                    fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant)
+                Text(e.title, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight(600), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    color = when { thisOne -> c.primary; finished -> c.outline; else -> c.onSurface }, modifier = Modifier.padding(top = 2.dp))
+                e.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 19.sp, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                }
+                if (p != null && !finished && p.fraction > 0) SlimProgress(p.fraction.toFloat(), Modifier.padding(top = 8.dp).width(96.dp))
             }
-            if (e.progress?.finished != true) Box(Modifier.padding(top = 6.dp, end = 32.dp)) { ProgressLine(e.progress) }
-        }
-        dev.jotnar.skald.ui.components.DownloadButton(dev.jotnar.skald.data.downloads.Downloads.episodeGroup(e.podcastId, e.id), "this episode", onDownload = onDownload)
-        FilledTonalIconButton(onClick = {
-            if (thisOne) player.toggle() else start { s, speed -> player.playSession(s, speed) }
-        }) {
-            when {
-                starting -> LoadingIndicator(Modifier.size(28.dp))
-                thisOne && player.isPlaying -> Icon(Icons.Rounded.Pause, contentDescription = "Pause")
-                else -> Icon(Icons.Rounded.PlayArrow, contentDescription = "Play")
+            dev.jotnar.skald.ui.components.DownloadButton(dev.jotnar.skald.data.downloads.Downloads.episodeGroup(e.podcastId, e.id), "this episode", onDownload = onDownload)
+            OutlinedPlay(thisOne && player.isPlaying, starting, finished, size = 48.dp) {
+                if (thisOne) player.toggle() else start { s, speed -> player.playSession(s, speed) }
             }
         }
     }

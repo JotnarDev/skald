@@ -44,6 +44,22 @@ class ArtistLogos(private val http: OkHttpClient, private val json: Json, privat
         found
     }
 
+    /** Cuántos artistas tienen logo guardado y cuántos se miraron sin encontrarlo. */
+    suspend fun counts(): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        lock.withLock { load().values.let { v -> v.count { !it.startsWith(NONE) } to v.count { it.startsWith(NONE) } } }
+    }
+
+    /** Olvida los "sin logo" para volver a buscarlos en TheAudioDB al abrir cada artista. */
+    suspend fun forgetMissing(): Int = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val map = load()
+            val gone = map.keys.filter { map[it]!!.startsWith(NONE) }
+            gone.forEach { map.remove(it) }
+            runCatching { file.writeText(json.encodeToString(serializer, map)) }
+            gone.size
+        }
+    }
+
     private fun fetch(name: String, mbid: String?): String? {
         if (mbid != null) query("artist-mb.php", "i", mbid)?.firstOrNull()?.let { a -> return a.logo() }
         return query("search.php", "s", name)?.firstOrNull { norm(it.str("strArtist").orEmpty()) == norm(name) }?.logo()

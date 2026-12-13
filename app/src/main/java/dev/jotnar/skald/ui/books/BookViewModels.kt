@@ -50,8 +50,33 @@ fun StartsPlayback.download(itemId: String, episodeId: String?, downloads: dev.j
     }
 }
 
+/** Filtros de Audiobooks (chips). */
+enum class BookFilter(val label: String) { All("All"), InProgress("In progress"), NotStarted("Not started"), Finished("Finished") }
+
+/** Orden de Audiobooks (botón de la cabecera). */
+enum class BookSort(val label: String) { Recent("Recently listened"), Added("Recently added"), Title("Title"), Author("Author") }
+
+fun Book.matches(f: BookFilter): Boolean {
+    val p = progress
+    return when (f) {
+        BookFilter.All -> true
+        BookFilter.InProgress -> p != null && !p.finished && p.currentSec > 0
+        BookFilter.NotStarted -> p == null || (!p.finished && p.currentSec <= 0)
+        BookFilter.Finished -> p?.finished == true
+    }
+}
+
+fun List<Book>.sortedFor(s: BookSort): List<Book> = when (s) {
+    BookSort.Recent -> sortedWith(compareByDescending<Book> { it.progress?.updatedAt ?: 0L }.thenBy { it.title.lowercase() })
+    BookSort.Added -> sortedByDescending { it.addedAt }
+    BookSort.Title -> sortedBy { it.title.lowercase() }
+    BookSort.Author -> sortedWith(compareBy({ it.author.lowercase() }, { it.title.lowercase() }))
+}
+
 class BooksViewModel(private val repo: BookRepository, settings: SettingsStore) : StartsPlayback(repo, settings) {
     var books by mutableStateOf<Loadable<List<Book>>>(Loadable.Loading); private set
+    var filter by mutableStateOf(BookFilter.All)
+    var sort by mutableStateOf(BookSort.Recent)
     var continueItems by mutableStateOf<List<Book>>(emptyList()); private set
     var refreshing by mutableStateOf(false); private set
     init { load() }
@@ -68,6 +93,8 @@ class BooksViewModel(private val repo: BookRepository, settings: SettingsStore) 
 class PodcastsViewModel(private val repo: BookRepository, settings: SettingsStore) : StartsPlayback(repo, settings) {
     var podcasts by mutableStateOf<Loadable<List<Podcast>>>(Loadable.Loading); private set
     var continueItems by mutableStateOf<List<InProgress>>(emptyList()); private set
+    /** "Latest episodes": los empezados y los nuevos, lo más reciente primero. */
+    var latest by mutableStateOf<List<InProgress>>(emptyList()); private set
     var refreshing by mutableStateOf(false); private set
     init { load() }
     fun refresh() { refreshing = true; load() }
@@ -76,6 +103,10 @@ class PodcastsViewModel(private val repo: BookRepository, settings: SettingsStor
         val cont = async { runCatching { repo.continueListening() }.getOrDefault(emptyList()) }
         podcasts = runCatching { Loadable.Ready(repo.podcasts()) }.getOrElse { Loadable.Failed(it.friendly()) }
         continueItems = cont.await().filter { it.podcast != null && it.episode != null }
+        val fresh = runCatching { repo.newEpisodes() }.getOrDefault(emptyList())
+        latest = (continueItems + fresh).distinctBy { it.episode!!.id }
+            .sortedByDescending { maxOf(it.episode!!.publishedAt ?: 0, it.episode.progress?.updatedAt ?: 0) }
+            .take(4)
         refreshing = false
     }
 }
@@ -83,6 +114,13 @@ class PodcastsViewModel(private val repo: BookRepository, settings: SettingsStor
 class BookDetailViewModel(private val repo: BookRepository, settings: SettingsStore, private val id: String) : StartsPlayback(repo, settings) {
     var state by mutableStateOf<Loadable<BookDetail>>(Loadable.Loading); private set
     init { load() }
+
+    /** Marca el libro como terminado (o lo deshace) en Audiobookshelf y recarga la ficha. */
+    fun setFinished(finished: Boolean) = viewModelScope.launch {
+        runCatching { repo.setFinished(id, null, finished) }
+            .onSuccess { load() }
+            .onFailure { playError = "Couldn't update the book: ${it.friendly()}" }
+    }
     fun load() = viewModelScope.launch {
         if (state !is Loadable.Ready) state = Loadable.Loading
         state = runCatching { repo.book(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Book not found") }.getOrElse { Loadable.Failed(it.friendly()) }

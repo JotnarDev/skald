@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Palette
@@ -67,6 +68,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import android.widget.Toast
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -114,6 +116,7 @@ fun SettingsScreen(
     onReplayWelcome: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val c = MaterialTheme.colorScheme
     val m = MaterialTheme.motionScheme
     val px = with(LocalDensity.current) { 16.dp.toPx() }
@@ -218,12 +221,28 @@ fun SettingsScreen(
                 Section("Appearance")
                 SwitchRow(Icons.Outlined.Wallpaper, "Wallpaper colours", "Use your wallpaper colours instead of Skald's", wallpaper) { scope.launch { graph.settings.setWallpaperColors(it) } }
                 SwitchRow(Icons.Outlined.Palette, "Colours from cover art", "The player, albums and artists take the colours of the cover", cover) { scope.launch { graph.settings.setCoverColors(it) } }
+                // Logos de artistas (TheAudioDB): si se sube uno que faltaba, se vuelve a buscar sin esperar 30 días.
+                var logos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+                LaunchedEffect(Unit) { logos = graph.logos.counts() }
+                val missing = logos?.second ?: 0
+                SettingRow(
+                    Icons.Outlined.Image, "Artist logos",
+                    "From TheAudioDB" + (logos?.let { (found, none) -> " · $found found" + if (none > 0) " · $none without one" else "" } ?: ""),
+                    trailing = {
+                        TextButton(enabled = missing > 0, onClick = {
+                            scope.launch {
+                                val n = graph.logos.forgetMissing()
+                                logos = graph.logos.counts()
+                                Toast.makeText(context, "Skald will look again for $n artist${if (n == 1) "" else "s"} when you open them", Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Text("Look again") }
+                    },
+                )
             }
 
             // Descargas
             val groups by graph.downloads.groups.collectAsStateWithLifecycle()
             val wifiOnly by graph.settings.downloadWifiOnly.collectAsStateWithLifecycle(initialValue = true)
-            val context = LocalContext.current
             Column(Modifier.rise(parts[5].value, px)) {
                 Section("Downloads")
                 SettingRow(

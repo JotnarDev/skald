@@ -265,10 +265,17 @@ fun SpokenPlayer(
  * numerados. Tocar uno salta a su inicio.
  */
 @Composable
-fun ChaptersSheet(chapters: List<Chapter>, totalSec: Double, onDismiss: () -> Unit) {
+fun ChaptersSheet(
+    chapters: List<Chapter>, totalSec: Double, onDismiss: () -> Unit,
+    /** Posición fija (ficha de un libro que no suena); null = la del reproductor. */
+    position: Double? = null,
+    /** Qué hacer al elegir un capítulo; null = saltar en el reproductor. */
+    onPick: ((Chapter) -> Unit)? = null,
+) {
     val player = LocalPlayer.current
     val c = MaterialTheme.colorScheme
-    val pos by player.rememberGlobalSec(500)
+    val live by player.rememberGlobalSec(500)
+    val pos = position ?: live
     val current = chapters.indexOfLast { it.startSec <= pos + 0.5 }
     val list = rememberLazyListState()
     LaunchedEffect(Unit) { if (current > 3) list.scrollToItem(current - 3) }
@@ -296,12 +303,12 @@ fun ChaptersSheet(chapters: List<Chapter>, totalSec: Double, onDismiss: () -> Un
                 val bg = if (active) c.primary.copy(alpha = 0.16f).compositeOver(c.surfaceContainer) else Color.Transparent
                 Row(
                     Modifier.fillMaxWidth().height(52.dp).background(bg, RoundedCornerShape(16.dp))
-                        .clickable { player.seekGlobal(ch.startSec); onDismiss() }.padding(horizontal = 16.dp),
+                        .clickable { onPick?.invoke(ch) ?: player.seekGlobal(ch.startSec); onDismiss() }.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
                         when {
-                            active -> EqualizerBars(c.primary, player.isPlaying)
+                            active -> EqualizerBars(c.primary, player.isPlaying && position == null)
                             done -> Icon(Icons.Rounded.Check, contentDescription = "Listened", tint = c.outline, modifier = Modifier.size(20.dp))
                             else -> Text("${i + 1}", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, color = c.onSurfaceVariant)
                         }

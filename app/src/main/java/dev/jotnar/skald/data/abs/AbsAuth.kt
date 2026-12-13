@@ -24,6 +24,9 @@ class AbsAuth(
     private val store: AbsTokenStore,
 ) : Interceptor, Authenticator {
     private val mutex = Mutex()
+    /** Tras un refresco fallido (p. ej. 429) no se reintenta durante un minuto: cada portada lo pediría otra vez. */
+    @Volatile private var coolUntil = 0L
+    @Volatile private var lastError: Exception? = null
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = runBlocking { store.load()?.access }
@@ -41,11 +44,21 @@ class AbsAuth(
                 // Otra petición ya renovó el token mientras esperábamos.
                 if (current.access != failed) return@withLock current.access
                 val refresh = current.refresh ?: return@withLock null
-                refresher(refresh)?.also { store.save(it) }?.access
+                if (System.currentTimeMillis() < coolUntil) lastError?.let { throw it } ?: return@withLock null
+                try {
+                    refresher(refresh)?.also { store.save(it) }?.access.also { if (it == null) coolUntil = System.currentTimeMillis() + COOLDOWN_MS }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    lastError = e
+                    coolUntil = System.currentTimeMillis() + COOLDOWN_MS
+                    throw e
+                }
             }
         } ?: return null
         return response.request.withBearer(fresh)
     }
 
     private fun Request.withBearer(token: String) = newBuilder().header("Authorization", "Bearer $token").build()
+
+    private companion object { const val COOLDOWN_MS = 60_000L }
 }

@@ -175,6 +175,12 @@ class BookRepository(
      * Con conexión abre la sesión en el servidor. Sin conexión, si está descargado, usa la sesión
      * guardada desde la última posición conocida; el progreso se envía al volver la red.
      */
+    /** "Mark as finished" / deshacerlo: escribe en Audiobookshelf solo al pulsarlo. */
+    suspend fun setFinished(itemId: String, episodeId: String?, finished: Boolean) {
+        val l = lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")
+        l.setFinished(itemId, episodeId, finished)
+    }
+
     suspend fun addBookmark(itemId: String, timeSec: Int, title: String) {
         (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).addBookmark(itemId, timeSec, title)
     }

@@ -74,6 +74,8 @@ fun MainShell(
     /** Inicial de la cuenta para el avatar de Inicio (abre Ajustes); null = icono de ajustes. */
     avatar: String? = null,
     onDownloads: () -> Unit = {},
+    /** Botones propios de cada pestaña en la cabecera (ordenar libros, refrescar podcasts). */
+    tabActions: @Composable (tab: Int) -> Unit = {},
     offline: Boolean,
     /** Bibliotecas de Audiobookshelf elegidas ("Libraries to show"): sin ellas, la pestaña se oculta. */
     showBooks: Boolean = true,
@@ -114,7 +116,7 @@ fun MainShell(
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = if (i == 0) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (i == 0) greeting() else tabs[i].label,
+                        when (i) { 0 -> greeting(); 2 -> "Audiobooks"; else -> tabs[i].label },
                         style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
                         maxLines = 1,
                         // Con el aviso "Offline" y los botones, el saludo se encoge en vez de partirse en dos líneas.
@@ -130,6 +132,7 @@ fun MainShell(
                         }
                     }
                     IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
+                    tabActions(i)
                     if (i == 0) {
                         IconButton(onClick = onOpenSettings) {
                             if (avatar == null) Icon(Icons.Rounded.Settings, contentDescription = "Settings")

@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui
 
+import androidx.compose.material.icons.rounded.Refresh
 import dev.jotnar.skald.ui.setup.LocalSetupScreen
 import dev.jotnar.skald.data.settings.LocalOptions
 import dev.jotnar.skald.data.settings.AbsShow
@@ -147,7 +148,15 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 val homeVm = viewModel(key = "home") { HomeViewModel(graph.music, graph.books, graph.history, graph.settings) }
                 val musicAcct by graph.accounts.musicServer.collectAsStateWithLifecycle(initialValue = null)
                 val absAcct by graph.accounts.audiobookshelf.collectAsStateWithLifecycle(initialValue = null)
+                val booksVm = viewModel(key = "books" + (absLibrary?.account?.id ?: "")) { BooksViewModel(graph.books, graph.settings) }
+                val podcastsVm = viewModel(key = "podcasts" + (absLibrary?.account?.id ?: "")) { PodcastsViewModel(graph.books, graph.settings) }
                 MainShell(
+                    tabActions = { tab ->
+                        if (tab == 2 && absConnected) dev.jotnar.skald.ui.books.BookSortButton(booksVm)
+                        if (tab == 3 && absConnected) androidx.compose.material3.IconButton(onClick = podcastsVm::refresh) {
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, contentDescription = "Refresh")
+                        }
+                    },
                     onOpenSettings = { backStack.add(SettingsKey) },
                     avatar = (musicAcct?.username?.takeIf { it.isNotBlank() } ?: absAcct?.username)?.firstOrNull()?.uppercase(),
                     onDownloads = { backStack.add(DownloadsKey) },
@@ -183,12 +192,10 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         )
                     },
                     books = { padding ->
-                        val vm = viewModel(key = "books" + (absLibrary?.account?.id ?: "")) { BooksViewModel(graph.books, graph.settings) }
-                        BooksScreen(vm, absConnected, onBook = { open(BookKey(it)) }, contentPadding = padding)
+                        BooksScreen(booksVm, absConnected, onBook = { open(BookKey(it)) }, contentPadding = padding)
                     },
                     podcasts = { padding ->
-                        val vm = viewModel(key = "podcasts" + (absLibrary?.account?.id ?: "")) { PodcastsViewModel(graph.books, graph.settings) }
-                        PodcastsScreen(vm, absConnected, onPodcast = { open(PodcastKey(it)) }, contentPadding = padding)
+                        PodcastsScreen(podcastsVm, absConnected, onPodcast = { open(PodcastKey(it)) }, contentPadding = padding)
                     },
                 )
             }
