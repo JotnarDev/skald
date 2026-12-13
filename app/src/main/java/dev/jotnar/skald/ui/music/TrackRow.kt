@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.music
 
+import androidx.compose.material.icons.rounded.StarBorder
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -104,6 +106,19 @@ fun TrackMenu(track: Track, onAlbum: ((String) -> Unit)?, onArtist: ((String) ->
     var open by remember { mutableStateOf(false) }
     var addTo by remember { mutableStateOf(false) }
     if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(track.id)) { addTo = false }
+    val repo = dev.jotnar.skald.ui.playlists.LocalMusic.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var rateFrom by remember { mutableStateOf<Int?>(null) }
+    rateFrom?.let { current ->
+        dev.jotnar.skald.ui.smart.RateDialog(track.title, current, { rateFrom = null }) { v ->
+            rateFrom = null
+            scope.launch {
+                runCatching { repo?.setRating(track.id, v) }
+                    .onSuccess { Toast.makeText(context, if (v == 0) "Rating cleared" else "Rated " + dev.jotnar.skald.ui.smart.starsLabel(v), Toast.LENGTH_SHORT).show() }
+                    .onFailure { Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More options for ${track.title}") }
         val startMix = rememberStartMix()
@@ -123,6 +138,10 @@ fun TrackMenu(track: Track, onAlbum: ((String) -> Unit)?, onArtist: ((String) ->
                 DropdownMenuItem(text = { Text("Add to playlist…") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) }, onClick = {
                     open = false; addTo = true
                 })
+            if (repo != null && !track.id.startsWith(dev.jotnar.skald.data.music.LOCAL)) DropdownMenuItem(text = { Text("Rate…") }, leadingIcon = { Icon(Icons.Rounded.StarBorder, null) }, onClick = {
+                open = false
+                scope.launch { rateFrom = repo.songInfo(track.id)?.rating ?: run { Toast.makeText(context, "Couldn't reach your music server", Toast.LENGTH_SHORT).show(); null } }
+            })
             if (onAlbum != null && track.albumId != null) DropdownMenuItem(text = { Text("Go to album") }, leadingIcon = { Icon(Icons.Rounded.Album, null) }, onClick = {
                 open = false; onAlbum(track.albumId)
             })

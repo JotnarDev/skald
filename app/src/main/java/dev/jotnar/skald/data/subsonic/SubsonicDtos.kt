@@ -54,6 +54,11 @@ import kotlinx.serialization.Serializable
     val bitDepth: Int? = null,
     val samplingRate: Int? = null,
     val replayGain: SReplayGain? = null,
+    // Para las listas inteligentes: reproducciones, última vez, añadida y estrellas del usuario.
+    val playCount: Long? = null,
+    val played: String? = null,
+    val created: String? = null,
+    val userRating: Int? = null,
 )
 @Serializable data class SRef(val id: String = "", val name: String = "")
 @Serializable data class SReplayGain(

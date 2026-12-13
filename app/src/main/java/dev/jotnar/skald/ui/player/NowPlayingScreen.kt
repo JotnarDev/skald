@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.clip
@@ -122,7 +123,19 @@ fun NowPlayingScreen(
             val fromServer = !now.id.startsWith(LOCAL)
             var info by remember(now.id) { mutableStateOf<SongInfo?>(null) }
             var starred by remember(now.id) { mutableStateOf<Boolean?>(null) }
-            LaunchedEffect(now.id) { info = repo.songInfo(now.id); starred = info?.starred }
+            var rating by remember(now.id) { mutableStateOf<Int?>(null) }
+            var rate by remember { mutableStateOf(false) }
+            LaunchedEffect(now.id) { info = repo.songInfo(now.id); starred = info?.starred; rating = info?.rating }
+            val stars = rating
+            if (rate && stars != null) dev.jotnar.skald.ui.smart.RateDialog(now.title, stars, { rate = false }) { v ->
+                rate = false; rating = v
+                scope.launch {
+                    runCatching { repo.setRating(now.id, v) }.onFailure {
+                        rating = stars
+                        Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             var menu by remember { mutableStateOf(false) }
             var sleep by remember { mutableStateOf(false) }
             var details by remember { mutableStateOf(false) }
@@ -143,6 +156,11 @@ fun NowPlayingScreen(
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             now.albumId?.let { id -> DropdownMenuItem(text = { Text("Go to album") }, leadingIcon = { Icon(Icons.Outlined.Album, null) }, onClick = { menu = false; onAlbum(id) }) }
                             now.artistId?.let { id -> DropdownMenuItem(text = { Text("Go to artist") }, leadingIcon = { Icon(Icons.Outlined.Person, null) }, onClick = { menu = false; onArtist(id) }) }
+                            if (fromServer && stars != null) DropdownMenuItem(
+                                text = { Text("Rate · " + dev.jotnar.skald.ui.smart.starsLabel(stars)) },
+                                leadingIcon = { Icon(Icons.Rounded.StarBorder, null) },
+                                onClick = { menu = false; rate = true },
+                            )
                             if (fromServer) DropdownMenuItem(text = { Text("Add to playlist") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) }, onClick = { menu = false; addTo = true })
                             DropdownMenuItem(
                                 text = { Text(sleepLabel?.let { "Sleep timer · $it" } ?: "Sleep timer") },

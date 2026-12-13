@@ -154,7 +154,37 @@ class SubsonicMusicSource(
             genre = it.genre?.takeIf { g -> g.isNotBlank() },
             bitDepth = it.bitDepth?.takeIf { b -> b > 0 }, sampleRate = it.samplingRate?.takeIf { r -> r > 0 },
             gain = it.replayGain?.toGain(),
+            rating = it.userRating ?: 0,
         )
+    }
+
+    /** Estrellas de 0 (quitar) a 5. Solo cuando el usuario las toca. */
+    suspend fun setRating(id: String, rating: Int) {
+        client.call(base, auth, "setRating", listOf("id" to id, "rating" to "${rating.coerceIn(0, 5)}"), formPost)
+    }
+
+    /**
+     * Todas las canciones con lo que piden las listas inteligentes, de [page] en [page] (search3 con
+     * búsqueda vacía, que Navidrome entiende como "todo").
+     */
+    suspend fun allSongs(page: Int = 500): List<SongMeta> {
+        val out = ArrayList<SongMeta>()
+        var offset = 0
+        while (true) {
+            val r = get("search3", "searchResult3", SSearch3.serializer(),
+                "query" to "", "artistCount" to "0", "albumCount" to "0", "songCount" to "$page", "songOffset" to "$offset")
+                ?: break
+            r.song.forEach { s ->
+                out += SongMeta(
+                    s.toTrack(), starred = s.starred != null, rating = s.userRating ?: 0, plays = s.playCount ?: 0,
+                    lastPlayed = s.played?.let(::isoMillis), added = s.created?.let(::isoMillis), year = s.year?.takeIf { it > 0 },
+                    genre = s.genre?.takeIf { it.isNotBlank() },
+                )
+            }
+            if (r.song.size < page) break
+            offset += page
+        }
+        return out
     }
 
     /** Marca o desmarca como favorita (solo cuando el usuario toca el corazón). [param]: id, albumId o artistId. */
@@ -211,3 +241,7 @@ class SubsonicMusicSource(
     suspend fun topSongs(artist: String, count: Int = 20): List<Track> =
         get("getTopSongs", "topSongs", SSongs.serializer(), "artist" to artist, "count" to "$count")?.song.orEmpty().map { it.toTrack() }
 }
+
+/** "2024-03-01T10:20:30.123Z" → milisegundos (null si no se entiende). */
+internal fun isoMillis(s: String): Long? = runCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()
+    ?: runCatching { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()

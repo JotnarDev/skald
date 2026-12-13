@@ -13,7 +13,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 | Perfiles / filtros de biblioteca | 🟡 | Pestañas Music/Books/Podcasts, chips All/Server/This phone, fuentes on/off. Falta "perfil" de un toque |
 | Red híbrida LAN/VPN | ✅ | Dirección de casa + de fuera con cambio automático (`ServerRoutes`) |
 | Certificados propios, mTLS, cabeceras | ➖ | Descartado (fase 6): con Tailscale no hace falta |
-| Sincronización con el servidor | 🟡 | Progreso ABS cada 15 s + cola offline; favoritos y playlists al momento. Faltan ratings y cambios del servidor en vivo |
+| Sincronización con el servidor | 🟡 | Progreso ABS cada 15 s + cola offline; favoritos, estrellas y playlists al momento. Faltan cambios del servidor en vivo |
 
 ### 2. Colas
 | Punto | Estado | Notas |
@@ -59,7 +59,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 | Punto | Estado | Notas |
 |---|---|---|
 | Letras LRC | ✅ | Navidrome (sincronizadas e incrustadas que lea el servidor) + .lrc locales + incrustadas en archivos del teléfono (MP3 USLT, FLAC, M4A) + LRCLIB opcional |
-| Listas inteligentes | ❌ | |
+| Listas inteligentes | ✅ | Reglas (favorita, estrellas, año, género, artista, reproducciones, última escucha, añadida), orden y límite; solo en el teléfono, con las canciones del servidor |
 | Metadatos ricos | ✅ | Varios artistas por separado, compositor, género, bits y frecuencia, ReplayGain |
 | Radio / mix instantáneo | ✅ | Desde canción, álbum o artista (parecidas de Navidrome + mismo artista/género); "Keep it going" |
 | UI personalizable | ✅ | Material You, colores de portada, negro puro (OLED), widget, reproductor por tipo |
@@ -109,4 +109,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
    - [x] Exportar e importar ajustes (lo único que se hizo)
    - Descartado: certificados/mTLS/cabeceras, varias cuentas por tipo, Chromecast, intents para Tasker, ListenBrainz directo
    - Sueltos hechos a la vez: aviso "Sign in again" si Audiobookshelf cierra la sesión; letras incrustadas en archivos del teléfono
-7. **Grandes**: Jellyfin/Plex, WebDAV/SMB, listas inteligentes, app Wear OS. DSD fuera de alcance.
+7. **Grandes** 🟡 (2026-12-13): solo lo útil con un Navidrome por Tailscale.
+   - [x] Listas inteligentes (Music › Playlists › Smart lists), con 5 puntos de partida
+   - [x] Estrellas: ⋮ › Rate en canciones y en el reproductor (se guardan en Navidrome)
+   - No previsto: Jellyfin/Plex, WebDAV/SMB, app Wear OS. DSD fuera de alcance

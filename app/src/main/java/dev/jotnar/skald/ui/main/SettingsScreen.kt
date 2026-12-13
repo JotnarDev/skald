@@ -403,7 +403,7 @@ fun SettingsScreen(
                     importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                 })
                 Text(
-                    "Includes server addresses and user names, the equalizer and sound by device, your settings and queues. Never passwords or tokens, and no downloads.",
+                    "Includes server addresses and user names, the equalizer and sound by device, your settings, queues and smart lists. Never passwords or tokens, and no downloads.",
                     fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurfaceVariant,
                     modifier = Modifier.padding(start = 60.dp, end = 20.dp, bottom = 4.dp),
                 )

@@ -241,7 +241,36 @@ class MusicRepository(
         if (originOf(trackId) == Origin.Server) runCatching { server()?.song(rawId(trackId)) }.getOrNull() else null
 
     suspend fun setStarred(trackId: String, on: Boolean) {
-        if (originOf(trackId) == Origin.Server) server()?.setStarred(rawId(trackId), on)
+        if (originOf(trackId) == Origin.Server) { server()?.setStarred(rawId(trackId), on); touchSong(trackId) { it.copy(starred = on) } }
+    }
+
+    /** Estrellas (0 quita la valoración). Solo canciones del servidor. */
+    suspend fun setRating(trackId: String, stars: Int) {
+        if (originOf(trackId) != Origin.Server) return
+        server()?.setRating(rawId(trackId), stars)
+        touchSong(trackId) { it.copy(rating = stars) }
+    }
+
+    // --- Índice de canciones para las listas inteligentes ---
+
+    private val songsMutex = Mutex()
+    private var songs: Pair<Long, List<SongMeta>>? = null
+
+    /**
+     * Todas las canciones del servidor con reproducciones, fechas y estrellas. Se piden de nuevo si la
+     * copia tiene más de [maxAgeMs] (las reproducciones cambian); sin conexión, la guardada.
+     */
+    suspend fun songIndex(maxAgeMs: Long = 10 * 60_000L): List<SongMeta> = songsMutex.withLock {
+        val s = server() ?: return@withLock emptyList()
+        songs?.takeIf { System.currentTimeMillis() - it.first < maxAgeMs }?.let { return@withLock it.second }
+        val list = disk.fetch(SOURCE, key(s, "songindex"), kotlinx.serialization.builtins.ListSerializer(SongMeta.serializer())) { s.allSongs() }
+        songs = System.currentTimeMillis() to list
+        list
+    }
+
+    /** Lo que el usuario acaba de cambiar (favorita, estrellas) se ve ya en las listas, sin esperar al índice. */
+    private suspend fun touchSong(trackId: String, f: (SongMeta) -> SongMeta) = songsMutex.withLock {
+        songs = songs?.let { (t, l) -> t to l.map { if (it.track.id == trackId) f(it) else it } }
     }
 
     /** Artista favorito (solo del servidor). */

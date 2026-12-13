@@ -130,4 +130,29 @@ class SubsonicMusicSourceTest {
         assertEquals("/rest/deletePlaylist", del.url.encodedPath)
         assertTrue("credentials in the body, not the URL", del.url.queryParameter("t") == null)
     }
+
+    /** Listas inteligentes: search3 vacío página a página, con reproducciones, fechas y estrellas. */
+    @Test fun allSongsPagesThroughTheLibrary() = runTest {
+        respond(""""searchResult3":{"song":[
+            {"id":"s1","title":"One","playCount":7,"played":"2026-11-01T10:00:00Z","created":"2024-01-02T03:04:05.678Z","userRating":4,"starred":"2025-01-01T00:00:00Z","year":1994,"genre":"Rock"},
+            {"id":"s2","title":"Two"}]}""")
+        respond(""""searchResult3":{"song":[{"id":"s3","title":"Three","year":0}]}""")
+        val all = source.allSongs(page = 2)
+        assertEquals(listOf("srv:s1", "srv:s2", "srv:s3"), all.map { it.track.id })
+        val one = all[0]
+        assertEquals(7L, one.plays); assertEquals(4, one.rating); assertTrue(one.starred); assertEquals("Rock", one.genre)
+        assertEquals(java.time.Instant.parse("2026-11-01T10:00:00Z").toEpochMilli(), one.lastPlayed)
+        assertNotNull(one.added)
+        assertNull(all[1].lastPlayed); assertEquals(0L, all[1].plays); assertNull(all[2].year)
+        val first = server.takeRequest().body!!.utf8().split('&')
+        assertTrue(first.toString(), "query=" in first && "songOffset=0" in first)
+        assertTrue("songOffset=2" in server.takeRequest().body!!.utf8().split('&'))
+    }
+
+    @Test fun setRatingSendsStars() = runTest {
+        respond(""""x":1""")
+        source.setRating("s1", 9)
+        val body = server.takeRequest().body!!.utf8()
+        assertTrue(body, "rating=5" in body && "id=s1" in body)
+    }
 }

@@ -90,6 +90,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object SearchKey : NavKey
 @Serializable data object DownloadsKey : NavKey
 @Serializable data class PlaylistKey(val id: String) : NavKey
+@Serializable data class SmartListKey(val id: String) : NavKey
+@Serializable data class SmartEditKey(val list: dev.jotnar.skald.data.smart.SmartList, val isNew: Boolean) : NavKey
 
 /** Navegación de nivel superior (Navigation 3). */
 @Composable
@@ -200,6 +202,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                             onArtist = { open(ArtistKey(it)) },
                             onPlaylist = { open(PlaylistKey(it)) },
                             contentPadding = padding,
+                            onSmart = { open(SmartListKey(it)) },
+                            onNewSmart = { open(SmartEditKey(it, isNew = true)) },
                         )
                     },
                     books = { padding ->
@@ -225,6 +229,18 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<PlaylistKey> { key ->
                 val vm = viewModel(key = "pl" + key.id) { dev.jotnar.skald.ui.playlists.PlaylistViewModel(graph.music, key.id, graph.offline) }
                 dev.jotnar.skald.ui.playlists.PlaylistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
+            }
+            entry<SmartListKey> { key ->
+                val vm = viewModel(key = "smart" + key.id) { dev.jotnar.skald.ui.smart.SmartListViewModel(graph.music, graph.smart, key.id) }
+                dev.jotnar.skald.ui.smart.SmartListScreen(vm, onBack = back, onEdit = { open(SmartEditKey(it, isNew = false)) },
+                    onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
+            }
+            entry<SmartEditKey> { key ->
+                dev.jotnar.skald.ui.smart.SmartEditScreen(key.list, key.isNew, onClose = back) { id ->
+                    // Al crear: se cambia el editor por la lista; al editar se vuelve a ella.
+                    backStack.removeAt(backStack.lastIndex)
+                    if (key.isNew) open(SmartListKey(id))
+                }
             }
             entry<ArtistKey> { key ->
                 val vm = viewModel(key = key.id) { ArtistViewModel(graph.music, key.id, graph.logos) }

@@ -19,6 +19,7 @@ class BackupService(private val graph: AppGraph) {
             eq = graph.eq.state.value,
             spoken = graph.spoken.state.value,
             lastMusic = graph.history.load(),
+            smart = graph.smart.state.value,
         )
         return Json(json) { prettyPrint = true }.encodeToString(BackupFile.serializer(), file)
     }
@@ -29,6 +30,7 @@ class BackupService(private val graph: AppGraph) {
         graph.settings.importPrefs(BackupFile.decodeSettings(file.settings))
         file.eq?.let(graph.eq::replace)
         file.spoken?.let(graph.spoken::replace)
+        file.smart?.let(graph.smart::replace)
         file.lastMusic?.let { graph.history.save(it) }
         val missing = mutableListOf<String>()
         // Los servidores no se conectan solos (falta la contraseña): se apuntan para rellenar "Connect".

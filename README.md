@@ -25,6 +25,7 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 
 **Music**
 - Albums (sort by added, name, artist or year; grid or list), artists, playlists and favourites; shuffle everything
+- Smart lists that fill themselves from rules (favourite, stars, year, genre, artist, plays, last played, date added), kept on the phone; rate songs with stars
 - Artist pages with the band's logo from [TheAudioDB](https://www.theaudiodb.com) (the name in the app font
   when there is none), a Cover Flow carousel of albums, top songs and similar artists; favourite an artist
 - Synced lyrics (OpenSubsonic), plays reported to the server ("now playing" and scrobbles)
@@ -88,7 +89,7 @@ Android Auto settings on your phone: tap *Version* about 10 times to unlock deve
 between the small, bar and card layouts.
 
 Skald only uses the servers' public APIs. The only changes it makes on your servers are the ones you
-ask for: listening progress and plays, playlist edits, favourites, and marking a book as finished.
+ask for: listening progress and plays, playlist edits, favourites, star ratings, and marking a book as finished.
 
 **Artist logos** come from TheAudioDB. If an artist has none, you can upload one there (transparent PNG,
 light colour, about 800×310, on the artist that matches its MusicBrainz entry). Once it is approved, tap

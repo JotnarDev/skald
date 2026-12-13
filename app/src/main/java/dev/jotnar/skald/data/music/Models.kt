@@ -110,4 +110,18 @@ data class SongInfo(
     val bitDepth: Int? = null,
     val sampleRate: Int? = null,
     val gain: Gain? = null,
+    /** Estrellas del usuario (0 = sin valorar). */
+    val rating: Int = 0,
+)
+
+/** Una canción del servidor con lo que miran las listas inteligentes. */
+@Serializable data class SongMeta(
+    val track: Track,
+    val starred: Boolean = false,
+    val rating: Int = 0,
+    val plays: Long = 0,
+    val lastPlayed: Long? = null,
+    val added: Long? = null,
+    val year: Int? = null,
+    val genre: String? = null,
 )

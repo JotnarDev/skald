@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.ui.smart.smartListsSection
+import dev.jotnar.skald.ui.player.graph
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -127,6 +130,8 @@ fun MusicScreen(
     onArtist: (String) -> Unit,
     onPlaylist: (String) -> Unit,
     contentPadding: PaddingValues,
+    onSmart: (String) -> Unit = {},
+    onNewSmart: (dev.jotnar.skald.data.smart.SmartList) -> Unit = {},
 ) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED) }
@@ -179,7 +184,7 @@ fun MusicScreen(
                     LibTab.Artists -> ArtistsList(vm.artists, contentPadding, onArtist, onRetry = vm::refresh)
                     LibTab.Playlists -> PlaylistsList(vm.playlists, contentPadding, onPlaylist, onRetry = vm::refresh, onCreate = { name ->
                         scope.launch { vm.createPlaylist(name)?.let(onPlaylist) }
-                    })
+                    }, onSmart = onSmart, onNewSmart = onNewSmart)
                     LibTab.Favorites -> FavoritesView(vm.favorites, contentPadding, onAlbum, onArtist, onRetry = vm::loadFavorites)
                 }
             }
@@ -410,12 +415,17 @@ private fun FavTitle(text: String) = Text(
 private fun PlaylistsList(
     state: Loadable<List<dev.jotnar.skald.data.music.Playlist>>, padding: PaddingValues, onPlaylist: (String) -> Unit,
     onRetry: () -> Unit, onCreate: (String) -> Unit,
+    onSmart: (String) -> Unit, onNewSmart: (dev.jotnar.skald.data.smart.SmartList) -> Unit,
 ) {
     var naming by remember { mutableStateOf(false) }
+    var newSmart by remember { mutableStateOf(false) }
+    val smart by LocalContext.current.graph.smart.state.collectAsStateWithLifecycle()
+    if (newSmart) dev.jotnar.skald.ui.smart.NewSmartSheet({ newSmart = false }) { newSmart = false; onNewSmart(it) }
     when (state) {
         Loadable.Loading -> CenteredLoading()
         is Loadable.Failed -> ErrorMessage(state.message, onRetry)
         is Loadable.Ready -> LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = padding.calculateBottomPadding() + 16.dp), modifier = Modifier.fillMaxSize()) {
+            smartListsSection(smart.lists, onSmart) { newSmart = true }
             item {
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (state.value.size == 1) "1 playlist" else "${state.value.size} playlists",

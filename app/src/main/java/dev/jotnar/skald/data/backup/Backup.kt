@@ -37,6 +37,7 @@ data class BackupFile(
     val eq: EqState? = null,
     val spoken: SpokenQueueState? = null,
     val lastMusic: LastMusic? = null,
+    val smart: dev.jotnar.skald.data.smart.SmartState? = null,
 ) {
     companion object {
         fun encodeSettings(values: Map<String, Any>): JsonObject = buildJsonObject {
