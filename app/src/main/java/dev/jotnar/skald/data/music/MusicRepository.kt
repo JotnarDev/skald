@@ -199,9 +199,42 @@ class MusicRepository(
         (s?.await().orEmpty() + l?.await().orEmpty()).shuffled()
     }
 
-    suspend fun lyrics(trackId: String): Lyrics? =
-        if (originOf(trackId) == Origin.Server) runCatching { server()?.lyrics(rawId(trackId)) }.getOrNull()
-        else runCatching { rawId(trackId).toLongOrNull()?.let { local.lyrics(it) } }.getOrNull()
+    /** LRCLIB (lo pone el grafo); null si no hay cliente. */
+    var lrcLib: LrcLib? = null
+    private val lrcMisses = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /**
+     * Letra del servidor o del teléfono; si no hay y [online] (ajuste "Find lyrics online"), de LRCLIB.
+     * Lo encontrado en LRCLIB se guarda en disco y lo que no, se recuerda en esta sesión.
+     */
+    suspend fun lyrics(trackId: String, title: String = "", artist: String = "", album: String = "", durationMs: Long = 0, online: Boolean = false): Lyrics? {
+        val own = if (originOf(trackId) == Origin.Server) runCatching { server()?.lyrics(rawId(trackId)) }.getOrNull()
+            else runCatching { rawId(trackId).toLongOrNull()?.let { local.lyrics(it) } }.getOrNull()
+        if (own != null || !online || title.isBlank() || artist.isBlank()) return own
+        val lib = lrcLib ?: return null
+        val key = "lrclib:$trackId"
+        disk.get(key, Lyrics.serializer())?.let { return it }
+        if (key in lrcMisses) return null
+        val found = runCatching { lib.find(title, artist, album, (durationMs / 1000).toInt()) }.getOrNull()
+        if (found != null) disk.put(key, Lyrics.serializer(), found) else lrcMisses += key
+        return found
+    }
+
+    /**
+     * Mix a partir de una canción, álbum o artista del servidor ([seedId] con prefijo): parecidas según
+     * Navidrome y, si son pocas, las más escuchadas del artista y otras del mismo género. Sin [exclude].
+     */
+    suspend fun mix(seedId: String, artist: String?, genre: String?, exclude: Set<String> = emptySet(), size: Int = 25): List<Track> {
+        val s = server() ?: return emptyList()
+        if (originOf(seedId) != Origin.Server) return emptyList()
+        val picked = LinkedHashMap<String, Track>()
+        fun add(list: List<Track>) = list.forEach { t -> if (t.id !in exclude && t.id != seedId && picked.size < size * 2) picked.putIfAbsent(t.id, t) }
+        add(runCatching { s.similar(rawId(seedId), size * 2) }.getOrDefault(emptyList()))
+        if (picked.size < size && !artist.isNullOrBlank()) add(runCatching { s.topSongs(artist, 20) }.getOrDefault(emptyList()))
+        if (picked.size < size && !genre.isNullOrBlank()) add(runCatching { s.genreTracks(genre, size) }.getOrDefault(emptyList()))
+        if (picked.size < size) add(runCatching { s.randomTracks(size) }.getOrDefault(emptyList()))
+        return mixOrder(picked.values.toList(), size)
+    }
 
     /** null para canciones del teléfono o si el servidor no responde. */
     suspend fun songInfo(trackId: String): SongInfo? =

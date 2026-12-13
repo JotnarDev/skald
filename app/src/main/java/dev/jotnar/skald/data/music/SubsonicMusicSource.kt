@@ -11,6 +11,8 @@ import dev.jotnar.skald.data.subsonic.SLyricsList
 import dev.jotnar.skald.data.subsonic.SPlaylist
 import dev.jotnar.skald.data.subsonic.SPlaylists
 import dev.jotnar.skald.data.subsonic.SSong
+import dev.jotnar.skald.data.subsonic.SReplayGain
+import dev.jotnar.skald.data.subsonic.SSimilar
 import dev.jotnar.skald.data.subsonic.SSearch3
 import dev.jotnar.skald.data.subsonic.SSongs
 import dev.jotnar.skald.data.subsonic.SubsonicAuth
@@ -145,7 +147,14 @@ class SubsonicMusicSource(
 
     /** Datos de una canción (favorita, formato, bitrate). */
     suspend fun song(id: String): SongInfo? = get("getSong", "song", SSong.serializer(), "id" to id)?.let {
-        SongInfo(starred = it.starred != null, format = it.suffix, bitRate = it.bitRate, year = it.year)
+        SongInfo(
+            starred = it.starred != null, format = it.suffix, bitRate = it.bitRate, year = it.year,
+            artists = it.artists.filter { a -> a.id.isNotBlank() }.map { a -> ArtistRef(SRV + a.id, a.name) },
+            composer = it.displayComposer?.takeIf { c -> c.isNotBlank() },
+            genre = it.genre?.takeIf { g -> g.isNotBlank() },
+            bitDepth = it.bitDepth?.takeIf { b -> b > 0 }, sampleRate = it.samplingRate?.takeIf { r -> r > 0 },
+            gain = it.replayGain?.toGain(),
+        )
     }
 
     /** Marca o desmarca como favorita (solo cuando el usuario toca el corazón). [param]: id, albumId o artistId. */
@@ -182,5 +191,23 @@ class SubsonicMusicSource(
     private fun SSong.toTrack() = Track(
         SRV + id, title, displayArtist ?: artist, artistId?.let { SRV + it }, album, albumId?.let { SRV + it },
         duration * 1000L, track, discNumber, coverUrl(coverArt), streamUrl(id), suffix,
+        gain = replayGain?.toGain(),
     )
+
+    private fun SReplayGain.toGain() = Gain(trackGain, albumGain, trackPeak, albumPeak).takeIf { it.track != null || it.album != null }
+
+    /**
+     * Canciones parecidas a una canción, álbum o artista ([id] de cualquiera de ellos). Navidrome las
+     * saca de Last.fm; si no tiene, devuelve una lista vacía.
+     */
+    suspend fun similar(id: String, count: Int = 50): List<Track> =
+        get("getSimilarSongs", "similarSongs", SSimilar.serializer(), "id" to id, "count" to "$count")?.song.orEmpty().map { it.toTrack() }
+
+    /** Canciones de un género, al azar (para completar un mix). */
+    suspend fun genreTracks(genre: String, count: Int = 50): List<Track> =
+        get("getRandomSongs", "randomSongs", SSongs.serializer(), "size" to "$count", "genre" to genre)?.song.orEmpty().map { it.toTrack() }
+
+    /** Las más escuchadas de un artista (por nombre). */
+    suspend fun topSongs(artist: String, count: Int = 20): List<Track> =
+        get("getTopSongs", "topSongs", SSongs.serializer(), "artist" to artist, "count" to "$count")?.song.orEmpty().map { it.toTrack() }
 }

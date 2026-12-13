@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.settings
 
+import androidx.datastore.preferences.core.Preferences
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -56,6 +57,22 @@ data class DataPrefs(
     val cacheMb: Int = 2048,
 )
 
+/** Nivelado de volumen: Auto usa el del álbum si suena un álbum en orden y el de la canción si no. */
+enum class Levelling { Off, Track, Album, Auto }
+
+/**
+ * Música (lienzo "Settings · volume levelling, lyrics online, pure black", aprobado): nivelado,
+ * cuánto bajar las canciones sin datos de nivelado (dB), letras de LRCLIB, fondo negro puro y que el
+ * mix siga añadiendo canciones.
+ */
+data class MusicPrefs(
+    val levelling: Levelling = Levelling.Auto,
+    val noInfoDb: Int = -6,
+    val lyricsOnline: Boolean = false,
+    val pureBlack: Boolean = false,
+    val mixKeepGoing: Boolean = true,
+)
+
 /** Qué bibliotecas de Audiobookshelf mostrar. */
 data class AbsShow(val books: Boolean = true, val podcasts: Boolean = true)
 
@@ -88,6 +105,11 @@ class SettingsStore(private val context: Context) {
         val boost = booleanPreferencesKey("voice_boost")
         val shake = booleanPreferencesKey("shake_extend")
         val shakeMinutes = intPreferencesKey("shake_minutes")
+        val levelling = stringPreferencesKey("levelling")
+        val noInfoDb = intPreferencesKey("no_info_db")
+        val lyricsOnline = booleanPreferencesKey("lyrics_online")
+        val pureBlack = booleanPreferencesKey("pure_black")
+        val mixKeepGoing = booleanPreferencesKey("mix_keep_going")
         val wifiKbps = intPreferencesKey("wifi_kbps")
         val mobileKbps = intPreferencesKey("mobile_kbps")
         val aheadSongs = intPreferencesKey("ahead_songs")
@@ -96,6 +118,21 @@ class SettingsStore(private val context: Context) {
         fun bookSpeed(id: String) = floatPreferencesKey("book_speed:$id")
         fun bookSilence(id: String) = booleanPreferencesKey("book_silence:$id")
         fun bookBoost(id: String) = booleanPreferencesKey("book_boost:$id")
+    }
+
+    private fun musicOf(p: Preferences) = MusicPrefs(
+        p[K.levelling]?.let { v -> Levelling.entries.firstOrNull { it.name == v } } ?: Levelling.Auto,
+        p[K.noInfoDb] ?: -6, p[K.lyricsOnline] ?: false, p[K.pureBlack] ?: false, p[K.mixKeepGoing] ?: true,
+    )
+
+    val music: Flow<MusicPrefs> = context.settingsStore.data.map { musicOf(it) }.distinctUntilChanged()
+
+    suspend fun setMusic(f: (MusicPrefs) -> MusicPrefs) {
+        context.settingsStore.edit {
+            val m = f(musicOf(it))
+            it[K.levelling] = m.levelling.name; it[K.noInfoDb] = m.noInfoDb; it[K.lyricsOnline] = m.lyricsOnline
+            it[K.pureBlack] = m.pureBlack; it[K.mixKeepGoing] = m.mixKeepGoing
+        }
     }
 
     val data: Flow<DataPrefs> = context.settingsStore.data.map {

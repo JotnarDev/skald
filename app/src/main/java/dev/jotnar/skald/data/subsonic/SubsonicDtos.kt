@@ -47,7 +47,20 @@ import kotlinx.serialization.Serializable
     val starred: String? = null,
     val bitRate: Int? = null,
     val year: Int? = null,
+    // OpenSubsonic (Navidrome): varios artistas, compositor, género, calidad y nivelado de volumen.
+    val artists: List<SRef> = emptyList(),
+    val displayComposer: String? = null,
+    val genre: String? = null,
+    val bitDepth: Int? = null,
+    val samplingRate: Int? = null,
+    val replayGain: SReplayGain? = null,
 )
+@Serializable data class SRef(val id: String = "", val name: String = "")
+@Serializable data class SReplayGain(
+    val trackGain: Float? = null, val albumGain: Float? = null,
+    val trackPeak: Float? = null, val albumPeak: Float? = null,
+)
+@Serializable data class SSimilar(val song: List<SSong> = emptyList())
 @Serializable data class SSongs(val song: List<SSong> = emptyList())
 @Serializable data class SSearch3(val artist: List<SArtist> = emptyList(), val album: List<SAlbum> = emptyList(), val song: List<SSong> = emptyList())
 @Serializable data class SArtistInfo(

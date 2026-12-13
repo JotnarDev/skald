@@ -42,7 +42,15 @@ const val LOCAL = "local:"
     /** Dirección de reproducción SIN credenciales (las añade el interceptor al pedirla). */
     val uri: String,
     val format: String? = null,
+    /** ReplayGain del servidor (null si no lo tiene). */
+    val gain: Gain? = null,
 )
+
+/** Nivelado de volumen (ReplayGain): ganancia en dB y pico (1.0 = 0 dBFS) de la canción y del álbum. */
+@Serializable data class Gain(val track: Float? = null, val album: Float? = null, val trackPeak: Float? = null, val albumPeak: Float? = null)
+
+/** Un artista de la canción (con varios artistas, cada uno por separado). */
+@Serializable data class ArtistRef(val id: String, val name: String)
 
 @Serializable data class AlbumDetail(val album: Album, val tracks: List<Track>)
 
@@ -77,7 +85,8 @@ data class Starred(val artists: List<Artist>, val albums: List<Album>, val track
 @Serializable data class PlaylistDetail(val playlist: Playlist, val tracks: List<Track>)
 
 /** Letra: sincronizada (líneas con milisegundo de inicio) o simple. */
-@Serializable data class Lyrics(val synced: Boolean, val lines: List<LyricLine>)
+/** [source]: de dónde salió si no es del servidor ni del teléfono (p. ej. "LRCLIB"). */
+@Serializable data class Lyrics(val synced: Boolean, val lines: List<LyricLine>, val source: String? = null)
 @Serializable data class LyricLine(val startMs: Long?, val text: String)
 
 /** Qué fuentes mostrar en la biblioteca (chips "All sources / Server / This phone"). */
@@ -93,4 +102,12 @@ fun String.matches(q: String): Boolean {
 }
 
 /** Detalles de la canción que suena (pantalla "Details" y corazón del reproductor). */
-data class SongInfo(val starred: Boolean, val format: String?, val bitRate: Int?, val year: Int?)
+data class SongInfo(
+    val starred: Boolean, val format: String?, val bitRate: Int?, val year: Int?,
+    val artists: List<ArtistRef> = emptyList(),
+    val composer: String? = null,
+    val genre: String? = null,
+    val bitDepth: Int? = null,
+    val sampleRate: Int? = null,
+    val gain: Gain? = null,
+)
