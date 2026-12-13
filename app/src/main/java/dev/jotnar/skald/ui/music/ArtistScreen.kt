@@ -109,6 +109,10 @@ fun ArtistScreen(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> U
                 }
                 // Barra superior: fija, con una sombra suave para que se lea sobre fotos claras.
                 Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent))))
+                // Al pasar la foto, la barra toma el color del fondo para no quedar encima de la lista.
+                val heroPx = with(LocalDensity.current) { 300.dp.toPx() }
+                val solid by remember { androidx.compose.runtime.derivedStateOf { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / heroPx).coerceIn(0f, 1f) } }
+                Box(Modifier.fillMaxWidth().graphicsLayer { alpha = solid }.background(c.surface).statusBarsPadding().height(64.dp))
                 Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
                     Spacer(Modifier.weight(1f))
@@ -210,9 +214,7 @@ private fun ArtistContent(
             item(key = "albums") {
                 Column(Modifier.rise(parts[3].value, px)) {
                     SectionTitle("Albums")
-                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(d.albums, key = { it.id }) { a -> AlbumTile(a, width = 150.dp) { onAlbum(a.id) } }
-                    }
+                    CoverFlow(d.albums, onAlbum, Modifier.padding(top = 4.dp))
                 }
             }
         }
