@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,6 +144,7 @@ fun SpokenPlayer(
     chapters: List<Chapter>,
     onClose: () -> Unit,
     onOpenItem: (() -> Unit)?,
+    onQueue: (() -> Unit)? = null,
 ) {
     val player = LocalPlayer.current
     val now = player.current ?: run { LaunchedEffect(Unit) { onClose() }; return }
@@ -188,14 +190,27 @@ fun SpokenPlayer(
         Box(Modifier.fillMaxSize()) {
         Surface(color = c.surface, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                PlayerHeader(if (now.isPodcast) "Podcast" else "Audiobook", if (now.isPodcast) now.artist else now.title, onClose) {
-                    if (onOpenItem != null) Box {
+                // Fase 4: si hay música guardada, la cabecera es el cambio Music | Book.
+                val lastMusic by graph.history.last.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { graph.history.load() }
+                val switcher = rememberQueueSwitcher()
+                PlayerHeader(
+                    if (now.isPodcast) "Podcast" else "Audiobook", if (now.isPodcast) now.artist else now.title, onClose,
+                    center = lastMusic?.takeIf { it.tracks.isNotEmpty() }?.let { { QueueSwitch(music = false, podcast = now.isPodcast, onMusic = switcher::toMusic, onSpoken = {}) } },
+                ) {
+                    Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (onQueue != null) DropdownMenuItem(
+                                text = { Text("Queue") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
+                                onClick = { menu = false; onQueue() },
+                            )
+                            if (onOpenItem != null)
                             DropdownMenuItem(
                                 text = { Text(if (now.isPodcast) "Go to podcast" else "Go to book") },
                                 leadingIcon = { Icon(Icons.Outlined.Info, null) },
-                                onClick = { menu = false; onOpenItem() },
+                                onClick = { menu = false; onOpenItem?.invoke() },
                             )
                         }
                     }

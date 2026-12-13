@@ -125,6 +125,10 @@ private fun BookMenu(vm: BookDetailViewModel, d: BookDetail) {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (d.chapters.isNotEmpty()) DropdownMenuItem(text = { Text("All chapters") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.List, null) }, onClick = { open = false; chapters = true })
+            if (LocalPlayer.current.current?.absItemId != d.book.id) {
+                val ref = dev.jotnar.skald.data.history.SpokenRef(d.book.id, null, d.book.title, d.book.author, d.book.cover)
+                dev.jotnar.skald.ui.player.UpNextItems(ref) { open = false }
+            }
             DropdownMenuItem(
                 text = { Text(if (finished) "Mark as not finished" else "Mark as finished") }, leadingIcon = { Icon(Icons.Rounded.DoneAll, null) },
                 onClick = { open = false; vm.setFinished(!finished) },

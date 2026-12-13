@@ -94,6 +94,9 @@ class AppGraph(context: Context) {
     }
 
     /** Playlists y podcasts que se mantienen sin conexión, y quien los pone al día. */
+    /** Cola de libros y podcasts (Up next), aparte de la de música. */
+    val spoken = dev.jotnar.skald.data.history.SpokenQueue(File(app.filesDir, "spoken-queue.json"), json, scope)
+
     val offlineRules = dev.jotnar.skald.data.downloads.OfflineRules(File(app.filesDir, "offline-rules.json"), json, scope)
     val offlineSync by lazy { dev.jotnar.skald.data.downloads.OfflineSync(offlineRules, { downloads }, music, books) }
     val offline = dev.jotnar.skald.data.downloads.OfflineController(app, offlineRules, { downloads }, { settings.downloadWifiOnly.first() }, scope)

@@ -213,7 +213,8 @@ private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding
             Text("No unplayed episodes.", fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
         }
         items(episodes, key = { it.id }) { e ->
-            EpisodeRow(e, starting = vm.starting == e.id, modifier = Modifier.animateItem().rise(parts[2].value, px), onDownload = { vm.download(d.podcast.id, e.id, downloads) }) { session ->
+            val ref = dev.jotnar.skald.data.history.SpokenRef(d.podcast.id, e.id, e.title, d.podcast.title, d.podcast.cover)
+            EpisodeRow(e, starting = vm.starting == e.id, modifier = Modifier.animateItem().rise(parts[2].value, px), onDownload = { vm.download(d.podcast.id, e.id, downloads) }, upNext = ref) { session ->
                 vm.start(d.podcast.id, e.id, session)
             }
         }
@@ -223,6 +224,7 @@ private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding
 @Composable
 private fun EpisodeRow(
     e: Episode, starting: Boolean, modifier: Modifier, onDownload: () -> Unit,
+    upNext: dev.jotnar.skald.data.history.SpokenRef,
     start: ((dev.jotnar.skald.data.books.PlaybackSession, Float) -> Unit) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
@@ -247,6 +249,7 @@ private fun EpisodeRow(
             OutlinedPlay(thisOne && player.isPlaying, starting, finished, size = 48.dp) {
                 if (thisOne) player.toggle() else start { s, speed -> player.playSession(s, speed) }
             }
+            if (!thisOne) dev.jotnar.skald.ui.player.UpNextMenu(upNext)
         }
     }
 }

@@ -130,7 +130,14 @@ fun NowPlayingScreen(
             val sleepLabel = rememberSleepLabel()
 
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                PlayerHeader(if (now.mixSeed != null) "Playing from mix" else "Playing from album", now.mixSeed ?: now.album, onClose) {
+                // Fase 4: si hay un libro o episodio a medias, la cabecera es el cambio Music | Book.
+                val spokenNow by LocalContext.current.graph.spoken.state.collectAsStateWithLifecycle()
+                val switcher = rememberQueueSwitcher()
+                val other = spokenNow.now
+                PlayerHeader(
+                    if (now.mixSeed != null) "Playing from mix" else "Playing from album", now.mixSeed ?: now.album, onClose,
+                    center = other?.let { o -> { QueueSwitch(music = true, podcast = o.isPodcast, onMusic = {}, onSpoken = { switcher.toSpoken() }) } },
+                ) {
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

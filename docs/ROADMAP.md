@@ -18,8 +18,8 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 ### 2. Colas
 | Punto | Estado | Notas |
 |---|---|---|
-| Colas separadas música / voz | 🟡 | Una cola; la de música se guarda y se recupera desde Inicio |
-| Estado por cola | 🟡 | Posición sí; velocidad global de voz; shuffle/repeat no por cola |
+| Colas separadas música / voz | ✅ | Cambio Music \| Book en el reproductor; pestañas en Queues; Up next de libros y episodios que sigue solo |
+| Estado por cola | ✅ | Música: canción, segundo, aleatorio, repetición y mix. Voz: posición y velocidad de cada libro |
 | Puntos de reanudación | ✅ | Libros y podcasts (en ABS) |
 | Historial de posiciones | ✅ | Últimas 20 por libro, en el teléfono |
 
@@ -96,7 +96,10 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
    - [x] Varios artistas, compositor, género y calidad en Details
    - [x] Negro puro
    - [ ] Gapless: probar en el móvil con un álbum en directo (con calidad reducida puede haber un corte)
-4. **Colas de verdad**: cola de música y cola de voz independientes con su estado.
+4. **Colas de verdad** ✅ (2026-12-13)
+   - [x] Cola de música y cola de libros/podcasts independientes, con su estado
+   - [x] Cambio Music | Book en el reproductor
+   - [x] Up next: "Play next" / "Add to Up next" en episodios y libros; "Play the next one" al terminar
 5. **Audio avanzado**: EQ paramétrico + AutoEQ, perfiles por dispositivo, crossfade, bit-perfect USB.
 6. **Conectividad y ecosistema**: certificados/mTLS/cabeceras, varias cuentas por tipo, Chromecast, intents para Tasker, exportar ajustes, ListenBrainz directo.
 7. **Grandes**: Jellyfin/Plex, WebDAV/SMB, listas inteligentes, app Wear OS. DSD fuera de alcance.

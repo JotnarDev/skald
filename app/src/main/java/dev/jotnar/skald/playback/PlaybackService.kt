@@ -60,6 +60,7 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var scrobbleJob: Job? = null
     private var absTracker: AbsSessionTracker? = null
+    private var spokenKeeper: SpokenKeeper? = null
     private var sleep: SleepTimer? = null
     private var boost: VoiceBoost? = null
     private var recorder: PositionRecorder? = null
@@ -95,6 +96,7 @@ class PlaybackService : MediaLibraryService() {
         prefetcher = Prefetcher(player, graph.downloads, http, { graph.downloads.dataPrefs }, scope)
         leveller = Leveller(player) { musicPrefs }
         mixKeeper = MixKeeper(player, graph.music, { musicPrefs }, scope)
+        spokenKeeper = SpokenKeeper(player, graph.books, graph.spoken, scope)
         scope.launch { graph.settings.music.collect { musicPrefs = it; leveller?.apply(); mixKeeper?.check() } }
         scope.launch {
             graph.settings.listening.collect { l ->
@@ -234,7 +236,13 @@ class PlaybackService : MediaLibraryService() {
                 rememberQueue(player, graph)
             }
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { publishWidget(player) }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) rememberQueue(player, graph)
+            }
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { rememberQueue(player, graph) }
+            override fun onRepeatModeChanged(repeatMode: Int) { rememberQueue(player, graph) }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) trackMusicPosition(player)
                 publishWidget(player)
                 if (isPlaying && scrobbleJob?.isActive != true) startScrobble(player, graph)
                 if (!isPlaying) rememberQueue(player, graph)
@@ -301,12 +309,38 @@ class PlaybackService : MediaLibraryService() {
         15 -> CommandButton.ICON_SKIP_FORWARD_15; 30 -> CommandButton.ICON_SKIP_FORWARD_30; else -> CommandButton.ICON_SKIP_FORWARD
     }
 
-    /** Guarda la cola de música y la posición para "Continue listening" en Inicio. */
+    /** Última cola de música en memoria: su posición se actualiza mientras suena (fase 4). */
+    private var musicSnap: LastMusic? = null
+    private var snapJob: Job? = null
+
+    /**
+     * Guarda la cola de música, la posición, el aleatorio y la repetición para retomarla (Inicio y el
+     * cambio Music | Book). Si ya suena otra cosa (un libro), guarda la última foto de la música: cuando
+     * se cambia la cola, el reproductor ya no tiene las canciones.
+     */
     private fun rememberQueue(player: Player, graph: dev.jotnar.skald.AppGraph) {
-        if (player.mediaItemCount == 0 || player.currentMediaItem?.toTrack() == null) return
-        val tracks = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).toTrack() }
-        val value = LastMusic(tracks, player.currentMediaItemIndex.coerceIn(0, tracks.lastIndex), player.currentPosition, System.currentTimeMillis())
+        val value = if (player.mediaItemCount > 0 && player.currentMediaItem?.toTrack() != null) {
+            val tracks = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).toTrack() }
+            LastMusic(
+                tracks, player.currentMediaItemIndex.coerceIn(0, tracks.lastIndex), player.currentPosition, System.currentTimeMillis(),
+                shuffle = player.shuffleModeEnabled, repeat = player.repeatMode, mix = player.currentMediaItem?.mixSeed,
+            ).also { musicSnap = it }
+        } else musicSnap.also { musicSnap = null } ?: return
         graph.scope.launch { graph.history.save(value) }
+    }
+
+    /** Mientras suena música, apunta la posición cada 2 s (para no perderla al cambiar a un libro). */
+    private fun trackMusicPosition(player: Player) {
+        if (snapJob?.isActive == true) return
+        snapJob = scope.launch {
+            while (isActive && player.isPlaying) {
+                val snap = musicSnap
+                if (snap != null && player.currentMediaItem?.toTrack() != null) {
+                    musicSnap = snap.copy(index = player.currentMediaItemIndex.coerceIn(0, snap.tracks.lastIndex), positionMs = player.currentPosition, at = System.currentTimeMillis())
+                }
+                delay(2000)
+            }
+        }
     }
 
     /** "Sonando ahora" al empezar; la reproducción cuenta al pasar la mitad o 4 minutos (regla de Last.fm). */
@@ -348,6 +382,8 @@ class PlaybackService : MediaLibraryService() {
         prefetcher?.release()
         leveller?.close()
         mixKeeper?.close()
+        spokenKeeper?.close()
+        snapJob?.cancel()
         session?.player?.let { rememberQueue(it, (application as SkaldApplication).graph) }
         absTracker?.release()
         scope.cancel()

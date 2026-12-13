@@ -203,6 +203,19 @@ class PlayerConnection(private val context: Context) {
         }
     }
 
+    /** Vuelve a la última cola de música tal como estaba: canción, segundo, aleatorio, repetición y mix. */
+    fun resumeMusic(last: dev.jotnar.skald.data.history.LastMusic) {
+        if (last.tracks.isEmpty()) return
+        run {
+            setPlaybackSpeed(1f)
+            setMediaItems(last.tracks.map { it.toMediaItem(last.mix) }, last.index.coerceIn(0, last.tracks.lastIndex), last.positionMs)
+            shuffleModeEnabled = last.shuffle
+            repeatMode = last.repeat
+            prepare()
+            play()
+        }
+    }
+
     /** Libro o episodio de Audiobookshelf, desde la posición guardada en el servidor. */
     fun playSession(session: PlaybackSession, speed: Float) {
         val (index, posMs) = session.locate(session.startSec)

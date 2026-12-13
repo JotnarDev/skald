@@ -2,6 +2,12 @@ package dev.jotnar.skald.ui.player
 
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.PauseCircle
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.Column
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,13 +66,67 @@ import dev.jotnar.skald.ui.music.formatDuration
 import dev.jotnar.skald.ui.theme.CoverTheme
 
 /**
- * Cola de reproducción: la actual resaltada; tocar salta, deslizar quita, y el asa ☰ reordena
- * arrastrando (con el modo aleatorio el orden lo decide el reproductor, así que no se arrastra).
+ * Colas (fase 4, lienzo "Queues", aprobado): dos pestañas, música y libros/podcasts. Cada una guarda lo
+ * suyo aunque suene la otra.
  */
 @Composable
 fun QueueScreen(onClose: () -> Unit, settings: dev.jotnar.skald.data.settings.SettingsStore? = null) {
     val player = LocalPlayer.current
+    val graph = androidx.compose.ui.platform.LocalContext.current.graph
+    val spoken by graph.spoken.state.collectAsStateWithLifecycle()
+    val last by graph.history.last.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { graph.history.load() }
+    val musicLive = player.current?.isSpoken == false
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (player.current?.isSpoken == true) 1 else 0) }
     CoverTheme(player.current?.cover) {
+        var saveAs by remember { mutableStateOf(false) }
+        if (saveAs) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(player.queue.map { it.id }) { saveAs = false }
+        Scaffold(topBar = {
+            TopAppBar(
+                title = { Text("Queues") },
+                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close") } },
+                actions = {
+                    if (tab == 0 && musicLive) {
+                        val ids = player.queue.map { it.id }
+                        if (dev.jotnar.skald.ui.playlists.canAddToPlaylist(ids) && dev.jotnar.skald.ui.playlists.LocalMusic.current != null)
+                            IconButton(onClick = { saveAs = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Save queue as playlist") }
+                        IconButton(onClick = player::toggleShuffle) {
+                            Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (player.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                },
+            )
+        }) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                val musicCount = if (musicLive) player.queue.size else last?.tracks?.size ?: 0
+                val spokenCount = (if (spoken.now != null) 1 else 0) + spoken.upNext.size
+                androidx.compose.material3.SecondaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
+                    QueueTab("Music", musicCount, tab == 0) { tab = 0 }
+                    QueueTab("Books & podcasts", spokenCount, tab == 1) { tab = 1 }
+                }
+                if (tab == 0) {
+                    if (musicLive) MusicQueueList(settings)
+                    else PausedMusic(last, spoken.now?.title ?: player.current?.title)
+                } else SpokenQueueTab(spoken)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueTab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.Tab(selected = selected, onClick = onClick, text = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, maxLines = 1)
+            if (count > 0) Text("  $count", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+    })
+}
+
+/** La cola de música que suena: tocar salta, deslizar quita, ☰ reordena (no con aleatorio). */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.MusicQueueList(settings: dev.jotnar.skald.data.settings.SettingsStore?) {
+    val player = LocalPlayer.current
         val list = rememberLazyListState()
         // Copia local para mover filas mientras se arrastra; se sincroniza con el reproductor al soltar.
         var items by remember { mutableStateOf(player.queue) }
@@ -76,30 +136,7 @@ fun QueueScreen(onClose: () -> Unit, settings: dev.jotnar.skald.data.settings.Se
         LaunchedEffect(player.queue) { if (dragging == null) items = player.queue }
         LaunchedEffect(Unit) { player.queue.indexOfFirst { it.current }.takeIf { it > 1 }?.let { list.scrollToItem(it - 1) } }
         val canDrag = !player.shuffle
-        var saveAs by remember { mutableStateOf(false) }
-        if (saveAs) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(items.map { it.id }) { saveAs = false }
-
-        Scaffold(topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Queue · ${items.size} song${if (items.size == 1) "" else "s"}",
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close") } },
-                actions = {
-                    val ids = items.map { it.id }
-                    if (dev.jotnar.skald.ui.playlists.canAddToPlaylist(ids) && dev.jotnar.skald.ui.playlists.LocalMusic.current != null)
-                        IconButton(onClick = { saveAs = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Save queue as playlist") }
-                    IconButton(onClick = player::toggleShuffle) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (player.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-            )
-        }) { padding ->
-            if (items.isEmpty()) { Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text("Nothing in the queue") }; return@Scaffold }
-            Column(Modifier.fillMaxSize().padding(padding)) {
+        run {
             // Lienzo "Queue · mix that keeps going" (aprobado): fuera de la lista para no mover las filas al arrastrar.
             val seed = player.current?.mixSeed
             if (seed != null && settings != null) {
@@ -152,8 +189,7 @@ fun QueueScreen(onClose: () -> Unit, settings: dev.jotnar.skald.data.settings.Se
                 }
             }
             }
-        }
-    }
+
 }
 
 @Composable
@@ -164,7 +200,10 @@ private fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit)
         onDismiss = { onRemove() },
         backgroundContent = {
             Row(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 24.dp),
+                // Solo mientras se desliza: si no, el rojo asoma por las esquinas redondeadas de la fila.
+                Modifier.fillMaxSize()
+                    .background(if (state.dismissDirection == SwipeToDismissBoxValue.Settled) Color.Transparent else MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 24.dp),
                 horizontalArrangement = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) { Icon(Icons.Rounded.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onErrorContainer) }
@@ -173,7 +212,7 @@ private fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit)
 }
 
 @Composable
-private fun QueueRow(q: QueueItem, handle: Modifier?, onClick: () -> Unit) {
+private fun QueueRow(q: QueueItem, handle: Modifier?, live: Boolean = true, onClick: () -> Unit) {
     val player = LocalPlayer.current
     val c = MaterialTheme.colorScheme
     ListItem(
@@ -183,7 +222,7 @@ private fun QueueRow(q: QueueItem, handle: Modifier?, onClick: () -> Unit) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Cover(q.cover, Modifier.size(48.dp), RoundedCornerShape(12.dp))
                 if (q.current) Box(Modifier.size(48.dp).background(c.scrim.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                    EqualizerBars(Color.White, player.isPlaying)
+                    EqualizerBars(Color.White, live && player.isPlaying)
                 }
             }
         },
@@ -217,4 +256,162 @@ private fun MixCard(seed: String, keepGoing: Boolean, onKeepGoing: (Boolean) -> 
         }
         androidx.compose.material3.Switch(checked = keepGoing, onCheckedChange = onKeepGoing)
     }
+}
+
+
+/** Pestaña Music mientras suena un libro: la cola guardada y "Resume" (lienzo "Queues · music", aprobado). */
+@Composable
+private fun PausedMusic(last: dev.jotnar.skald.data.history.LastMusic?, listeningTo: String?) {
+    val player = LocalPlayer.current
+    val switcher = rememberQueueSwitcher()
+    val c = MaterialTheme.colorScheme
+    if (last == null || last.tracks.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No music yet", color = c.onSurfaceVariant) }
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "paused") {
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp)).background(c.surfaceContainerHigh).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.PauseCircle, null, tint = c.onSurfaceVariant)
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append("Paused at ${formatDuration(last.positionMs)}")
+                        if (listeningTo != null) {
+                            append(" while you listen to ")
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = c.onSurface)) { append(listeningTo) }
+                        }
+                        append(". ")
+                        append(if (last.shuffle || last.repeat != 0) "Shuffle and repeat are kept." else "It picks up right there.")
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                )
+                androidx.compose.material3.Button(onClick = switcher::toMusic, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
+                    Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                    Text("Resume", Modifier.padding(start = 6.dp))
+                }
+            }
+        }
+        itemsIndexed(last.tracks, key = { i, t -> "$i:${t.id}" }) { i, t ->
+            QueueRow(QueueItem(i, t.id, t.title, t.artist, t.cover, t.durationMs, current = i == last.index), handle = null, live = false) {
+                player.resumeMusic(last.copy(index = i, positionMs = 0))
+            }
+        }
+    }
+}
+
+/** Pestaña de libros y podcasts: "Now", "Up next" (reordenable) y "Play the next one". */
+@Composable
+private fun SpokenQueueTab(state: dev.jotnar.skald.data.history.SpokenQueueState) {
+    val player = LocalPlayer.current
+    val queue = androidx.compose.ui.platform.LocalContext.current.graph.spoken
+    val switcher = rememberQueueSwitcher()
+    val c = MaterialTheme.colorScheme
+    val list = rememberLazyListState()
+    var items by remember { mutableStateOf(state.upNext) }
+    var dragging by remember { mutableStateOf<Int?>(null) }
+    var dragFrom by remember { mutableStateOf<Int?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(state.upNext) { if (dragging == null) items = state.upNext }
+    val base = 3 // "Now", su fila y "Up next" van antes en la lista
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
+        item(key = "now-h") { SectionLabel("Now") }
+        item(key = "now") {
+            val r = state.now
+            if (r == null) Text("Nothing yet. Play a book or an episode.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            else {
+                val live = player.current?.let { it.absItemId == r.itemId && it.absEpisodeId == r.episodeId } == true
+                SpokenRow(r, current = true, live = live, starting = switcher.starting == r.key, handle = null) { if (live) player.toggle() else switcher.toSpoken(r) }
+            }
+        }
+        item(key = "next-h") { SectionLabel("Up next") }
+        if (items.isEmpty()) item(key = "next-none") {
+            Text("Add episodes or books with Play next or Add to Up next.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        }
+        itemsIndexed(items, key = { _, r -> r.key }) { pos, r ->
+            val isDragged = dragging == pos
+            val elevation by animateDpAsState(if (isDragged) 8.dp else 0.dp, label = "lift")
+            val handle = Modifier.pointerInput(r.key) {
+                detectVerticalDragGestures(
+                    onDragStart = { val p = items.indexOfFirst { it.key == r.key }; dragging = p; dragFrom = p; offset = 0f },
+                    onVerticalDrag = { change, dy ->
+                        change.consume()
+                        offset += dy
+                        val cur = dragging ?: return@detectVerticalDragGestures
+                        val info = list.layoutInfo.visibleItemsInfo
+                        val me = info.firstOrNull { it.index == cur + base } ?: return@detectVerticalDragGestures
+                        val center = me.offset + me.size / 2 + offset
+                        val target = info.firstOrNull { it.index != cur + base && (it.index - base) in items.indices && center.toInt() in it.offset..(it.offset + it.size) }
+                            ?: return@detectVerticalDragGestures
+                        items = items.toMutableList().apply { add(target.index - base, removeAt(cur)) }
+                        offset += (me.offset - target.offset)
+                        dragging = target.index - base
+                    },
+                    onDragEnd = {
+                        val from = dragFrom; val to = dragging
+                        if (from != null && to != null && from != to) queue.move(from, to)
+                        dragging = null; dragFrom = null; offset = 0f
+                    },
+                    onDragCancel = { dragging = null; dragFrom = null; offset = 0f; items = state.upNext },
+                )
+            }
+            Box(
+                Modifier.zIndex(if (isDragged) 1f else 0f)
+                    .graphicsLayer { translationY = if (isDragged) offset else 0f }
+                    .then(if (isDragged) Modifier else Modifier.animateItem()),
+            ) {
+                Surface(shadowElevation = elevation, color = Color.Transparent) {
+                    SwipeToRemove(onRemove = { queue.remove(r.key) }) {
+                        SpokenRow(r, current = false, live = false, starting = switcher.starting == r.key, handle = handle) { switcher.toSpoken(r) }
+                    }
+                }
+            }
+        }
+        item(key = "auto") {
+            ListItem(
+                modifier = Modifier.padding(top = 6.dp).clickable { queue.setAutoNext(!state.autoNext) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) },
+                headlineContent = { Text("Play the next one") },
+                supportingContent = { Text("When a book or episode ends") },
+                trailingContent = { androidx.compose.material3.Switch(checked = state.autoNext, onCheckedChange = queue::setAutoNext) },
+            )
+        }
+        item(key = "note") {
+            Text("Each keeps its own speed and position on Audiobookshelf.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun SpokenRow(r: dev.jotnar.skald.data.history.SpokenRef, current: Boolean, live: Boolean, starting: Boolean, handle: Modifier?, onClick: () -> Unit) {
+    val player = LocalPlayer.current
+    val c = MaterialTheme.colorScheme
+    ListItem(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = if (current) c.primaryContainer.copy(alpha = 0.5f) else c.surface),
+        leadingContent = {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Cover(r.cover, Modifier.size(48.dp), RoundedCornerShape(12.dp), if (r.isPodcast) Icons.Rounded.Podcasts else Icons.AutoMirrored.Rounded.MenuBook)
+                if (live || starting) Box(Modifier.size(48.dp).background(c.scrim.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                    if (starting) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
+                    else EqualizerBars(Color.White, player.isPlaying)
+                }
+            }
+        },
+        supportingContent = {
+            Text(listOf(r.subtitle, if (r.isPodcast) "episode" else "book").filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
+        trailingContent = handle?.let { h -> { Icon(Icons.Rounded.DragHandle, contentDescription = "Reorder", modifier = h.size(28.dp)) } },
+    ) { Text(r.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current) c.primary else c.onSurface) }
 }

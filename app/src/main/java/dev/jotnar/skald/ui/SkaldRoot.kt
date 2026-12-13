@@ -226,6 +226,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     chapters = rememberChapters(graph),
                     onClose = back,
                     onOpenItem = playing.absItemId?.let { id -> { open(if (playing.isPodcast) PodcastKey(id) else BookKey(id)) } },
+                    onQueue = { backStack.add(QueueKey) },
                 ) else NowPlayingScreen(
                     repo = graph.music,
                     settings = graph.settings,

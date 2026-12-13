@@ -74,11 +74,17 @@ val FavoriteRed = Color(0xFFFFB4A9)
 
 /** Cabecera: cerrar (flecha abajo), dos líneas centradas y acciones a la derecha. */
 @Composable
-fun PlayerHeader(caption: String, title: String, onClose: () -> Unit, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+fun PlayerHeader(
+    caption: String, title: String, onClose: () -> Unit, modifier: Modifier = Modifier,
+    /** En lugar del texto: el cambio Music | Book (fase 4). */
+    center: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     val c = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close player") }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (center != null) androidx.compose.foundation.layout.Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { center() }
+        else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(caption, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1)
             Text(title, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(600), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
