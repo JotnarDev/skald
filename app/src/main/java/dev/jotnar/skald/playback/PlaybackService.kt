@@ -61,6 +61,21 @@ class PlaybackService : MediaLibraryService() {
     private var scrobbleJob: Job? = null
     private var absTracker: AbsSessionTracker? = null
     private var spokenKeeper: SpokenKeeper? = null
+    private var crossfader: Crossfader? = null
+    private var secondLeveller: Leveller? = null
+    private var soundRouter: SoundRouter? = null
+    /** Un ecualizador por reproductor (el principal y el del crossfade). */
+    private val eqs = java.util.concurrent.CopyOnWriteArrayList<EqProcessor>()
+
+    /** Renderizadores con el ecualizador paramétrico en la cadena de audio (antes de velocidad y silencios). */
+    private fun renderersWithEq() = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+        override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParameters: Boolean) =
+            androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
+                .setAudioProcessors(arrayOf(EqProcessor().also { it.preset = (application as SkaldApplication).graph.eq.state.value.effective(); eqs += it }))
+                .build()
+    }
     private var sleep: SleepTimer? = null
     private var boost: VoiceBoost? = null
     private var recorder: PositionRecorder? = null
@@ -79,12 +94,10 @@ class PlaybackService : MediaLibraryService() {
         val http = OkHttpDataSource.Factory(graph.mediaHttp)
         // Primero lo descargado; si no está, la red (o el archivo del teléfono).
         val dataSource = graph.downloads.playbackFactory(DefaultDataSource.Factory(this, http))
-        val player = ExoPlayer.Builder(this)
+        val attrs = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+        val player = ExoPlayer.Builder(this, renderersWithEq())
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                /* handleAudioFocus = */ true,
-            )
+            .setAudioAttributes(attrs, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true) // pausa al desconectar auriculares
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setSeekBackIncrementMs(10_000)
@@ -95,9 +108,23 @@ class PlaybackService : MediaLibraryService() {
         recorder = PositionRecorder(player, graph.positions)
         prefetcher = Prefetcher(player, graph.downloads, http, { graph.downloads.dataPrefs }, scope)
         leveller = Leveller(player) { musicPrefs }
+        // Fase 5: crossfade con un segundo reproductor (sin pedir el foco de audio, para no pausar al primero).
+        crossfader = Crossfader(player, {
+            ExoPlayer.Builder(this, renderersWithEq()).setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
+                .setAudioAttributes(attrs, false).setWakeMode(C.WAKE_MODE_NETWORK).build()
+                .also { second -> secondLeveller = Leveller(second) { musicPrefs } }
+        }, { musicPrefs }, scope)
+        soundRouter = SoundRouter(this, graph.eq)
         mixKeeper = MixKeeper(player, graph.music, { musicPrefs }, scope)
         spokenKeeper = SpokenKeeper(player, graph.books, graph.spoken, scope)
-        scope.launch { graph.settings.music.collect { musicPrefs = it; leveller?.apply(); mixKeeper?.check() } }
+        // Lo general con lo que cambie la salida actual (Sound by device); el ecualizador, en cada procesador.
+        scope.launch {
+            kotlinx.coroutines.flow.combine(graph.settings.music, graph.eq.state) { m, eq ->
+                val d = eq.currentDevice
+                eqs.forEach { it.preset = eq.effective() }
+                m.copy(levelling = d?.levelling ?: m.levelling, crossfadeSec = d?.crossfade ?: m.crossfadeSec)
+            }.collect { musicPrefs = it; leveller?.apply(); secondLeveller?.apply(); mixKeeper?.check() }
+        }
         scope.launch {
             graph.settings.listening.collect { l ->
                 val changed = l.skipBack != listening.skipBack || l.skipForward != listening.skipForward
@@ -382,6 +409,8 @@ class PlaybackService : MediaLibraryService() {
         prefetcher?.release()
         leveller?.close()
         mixKeeper?.close()
+        crossfader?.close()
+        soundRouter?.close()
         spokenKeeper?.close()
         snapJob?.cancel()
         session?.player?.let { rememberQueue(it, (application as SkaldApplication).graph) }

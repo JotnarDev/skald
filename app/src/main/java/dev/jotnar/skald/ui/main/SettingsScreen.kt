@@ -2,6 +2,11 @@
 
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.BlurLinear
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.automirrored.outlined.VolumeDown
@@ -145,6 +150,8 @@ fun SettingsScreen(
     onLocalOptions: () -> Unit,
     onDownloads: () -> Unit,
     onReplayWelcome: () -> Unit,
+    onEqualizer: () -> Unit = {},
+    onDevices: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -261,6 +268,30 @@ fun SettingsScreen(
             // Música (lienzo "Settings · volume levelling, lyrics online, pure black", aprobado)
             val musicPrefs by graph.settings.music.collectAsStateWithLifecycle(initialValue = MusicPrefs())
             val setMusic = { f: (MusicPrefs) -> MusicPrefs -> scope.launch { graph.settings.setMusic(f) }; Unit }
+            // Sonido (lienzo "Settings · Sound", aprobado; bit-perfect queda fuera por ahora)
+            val eqState by graph.eq.state.collectAsStateWithLifecycle()
+            Column(Modifier.rise(parts[4].value, px)) {
+                Section("Sound")
+                SettingRow(
+                    Icons.Outlined.GraphicEq, "Equalizer",
+                    if (eqState.enabled) "On · ${eqState.selectedPreset.name}${eqState.selectedPreset.source?.let { " ($it)" } ?: ""}" else "Off",
+                    onClick = onEqualizer,
+                )
+                SettingRow(
+                    Icons.Outlined.Devices, "Sound by device",
+                    when (val n = eqState.devices.size) { 0 -> "Switches when you connect"; 1 -> "1 output · switches when you connect"; else -> "$n outputs · switches when you connect" },
+                    onClick = onDevices,
+                )
+                SettingRow(Icons.Outlined.BlurLinear, "Crossfade", "Songs blend into each other", value = if (musicPrefs.crossfadeSec == 0) "Off" else "${musicPrefs.crossfadeSec} s")
+                var fade by remember(musicPrefs.crossfadeSec) { mutableFloatStateOf(musicPrefs.crossfadeSec.toFloat()) }
+                androidx.compose.material3.Slider(
+                    value = fade, onValueChange = { fade = it }, valueRange = 0f..12f, steps = 11,
+                    onValueChangeFinished = { val v = fade.toInt(); setMusic { it.copy(crossfadeSec = v) } },
+                    modifier = Modifier.padding(start = 60.dp, end = 20.dp),
+                )
+                if (musicPrefs.crossfadeSec > 0) SwitchRow(Icons.Outlined.Album, "Keep albums gapless", "No crossfade when an album plays in order", musicPrefs.gaplessAlbums) { on -> setMusic { it.copy(gaplessAlbums = on) } }
+            }
+
             Column(Modifier.rise(parts[4].value, px)) {
                 Section("Music playback")
                 SettingRow(Icons.Outlined.Equalizer, "Volume levelling", "Uses ReplayGain so songs play at the same loudness")

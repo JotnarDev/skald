@@ -84,6 +84,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class BookKey(val id: String) : NavKey
 @Serializable data class PodcastKey(val id: String) : NavKey
 @Serializable data object QueueKey : NavKey
+@Serializable data object EqKey : NavKey
+@Serializable data object DevicesKey : NavKey
 @Serializable data object SearchKey : NavKey
 @Serializable data object DownloadsKey : NavKey
 @Serializable data class PlaylistKey(val id: String) : NavKey
@@ -264,6 +266,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     bottomBar = mini,
                 )
             }
+            entry<EqKey> { dev.jotnar.skald.ui.sound.EqScreen(graph, onBack = back, onDevices = { backStack.add(DevicesKey) }) }
+            entry<DevicesKey> { dev.jotnar.skald.ui.sound.DevicesScreen(graph, onBack = back) }
             entry<QueueKey>(metadata = slideUp) { QueueScreen(onClose = back, settings = graph.settings) }
             entry<LyricsKey>(metadata = slideUp) {
                 val music by graph.settings.music.collectAsStateWithLifecycle(initialValue = null)
@@ -277,6 +281,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     onConnectAbs = { backStack.add(ConnectKey(ServerKind.Audiobookshelf, setup = false)) },
                     onDownloads = { backStack.add(DownloadsKey) },
                     onLocalOptions = { backStack.add(LocalSetupKey(setup = false)) },
+                    onEqualizer = { backStack.add(EqKey) },
+                    onDevices = { backStack.add(DevicesKey) },
                     onReplayWelcome = {
                         scope.launch { graph.settings.resetOnboarding() }
                         backStack.resetTo(WelcomeKey)

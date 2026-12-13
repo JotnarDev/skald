@@ -26,12 +26,12 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 ### 3. Motor de audio
 | Punto | Estado | Notas |
 |---|---|---|
-| Bit-perfect / DAC USB | ❌ | Android 14+ con DAC compatible |
+| Bit-perfect / DAC USB | ❌ | Aplazado: Android 14+ con DAC compatible; sin DAC para probarlo |
 | Códecs | 🟡 | FLAC/WAV/Opus/AAC/MP3/Ogg; ALAC según el móvil; sin DSD |
 | Gapless | 🟡 | Media3 lo hace; sin verificar con álbumes reales |
-| Crossfade | ❌ | |
-| Ecualizador paramétrico + AutoEQ | ❌ | |
-| Perfiles por dispositivo | ❌ | |
+| Crossfade | ✅ | 0–12 s con un segundo reproductor; no dentro de un álbum en orden (opcional) |
+| Ecualizador paramétrico + AutoEQ | ✅ | Biquads propios en ExoPlayer; perfiles de AutoEq (GitHub, solo al buscar) o ParametricEQ.txt |
+| Perfiles por dispositivo | ✅ | EQ, nivelado y crossfade por salida (Bluetooth, cable, USB, altavoz) |
 | ReplayGain | ✅ | Off / Track / Album / Auto, sin pasar del pico; −6 dB (ajustable) para canciones sin datos |
 
 ### 4. Podcasts y audiolibros
@@ -100,6 +100,10 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
    - [x] Cola de música y cola de libros/podcasts independientes, con su estado
    - [x] Cambio Music | Book en el reproductor
    - [x] Up next: "Play next" / "Add to Up next" en episodios y libros; "Play the next one" al terminar
-5. **Audio avanzado**: EQ paramétrico + AutoEQ, perfiles por dispositivo, crossfade, bit-perfect USB.
+5. **Audio avanzado** ✅ (2026-12-13)
+   - [x] Ecualizador paramétrico con AutoEq (búsqueda) e importación de archivos
+   - [x] Perfiles por salida de audio
+   - [x] Crossfade (verificar de oído en el móvil)
+   - [ ] Bit-perfect USB: aplazado hasta tener un DAC para probarlo
 6. **Conectividad y ecosistema**: certificados/mTLS/cabeceras, varias cuentas por tipo, Chromecast, intents para Tasker, exportar ajustes, ListenBrainz directo.
 7. **Grandes**: Jellyfin/Plex, WebDAV/SMB, listas inteligentes, app Wear OS. DSD fuera de alcance.

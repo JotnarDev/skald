@@ -94,6 +94,11 @@ class AppGraph(context: Context) {
     }
 
     /** Playlists y podcasts que se mantienen sin conexión, y quien los pone al día. */
+    /** Ecualizador y perfiles por salida (fase 5). */
+    val eq = dev.jotnar.skald.data.eq.EqStore(File(app.filesDir, "eq.json"), json, scope)
+    /** Perfiles de auriculares de AutoEq: sin interceptores (no es uno de nuestros servidores). */
+    val autoEq = dev.jotnar.skald.data.eq.AutoEq(rawHttp, app.cacheDir)
+
     /** Cola de libros y podcasts (Up next), aparte de la de música. */
     val spoken = dev.jotnar.skald.data.history.SpokenQueue(File(app.filesDir, "spoken-queue.json"), json, scope)
 

@@ -71,6 +71,9 @@ data class MusicPrefs(
     val lyricsOnline: Boolean = false,
     val pureBlack: Boolean = false,
     val mixKeepGoing: Boolean = true,
+    /** Fase 5: segundos de fundido entre canciones (0 = sin crossfade) y no fundir álbumes en orden. */
+    val crossfadeSec: Int = 0,
+    val gaplessAlbums: Boolean = true,
 )
 
 /** Qué bibliotecas de Audiobookshelf mostrar. */
@@ -110,6 +113,8 @@ class SettingsStore(private val context: Context) {
         val lyricsOnline = booleanPreferencesKey("lyrics_online")
         val pureBlack = booleanPreferencesKey("pure_black")
         val mixKeepGoing = booleanPreferencesKey("mix_keep_going")
+        val crossfade = intPreferencesKey("crossfade_sec")
+        val gaplessAlbums = booleanPreferencesKey("gapless_albums")
         val wifiKbps = intPreferencesKey("wifi_kbps")
         val mobileKbps = intPreferencesKey("mobile_kbps")
         val aheadSongs = intPreferencesKey("ahead_songs")
@@ -123,6 +128,7 @@ class SettingsStore(private val context: Context) {
     private fun musicOf(p: Preferences) = MusicPrefs(
         p[K.levelling]?.let { v -> Levelling.entries.firstOrNull { it.name == v } } ?: Levelling.Auto,
         p[K.noInfoDb] ?: -6, p[K.lyricsOnline] ?: false, p[K.pureBlack] ?: false, p[K.mixKeepGoing] ?: true,
+        p[K.crossfade] ?: 0, p[K.gaplessAlbums] ?: true,
     )
 
     val music: Flow<MusicPrefs> = context.settingsStore.data.map { musicOf(it) }.distinctUntilChanged()
@@ -132,6 +138,7 @@ class SettingsStore(private val context: Context) {
             val m = f(musicOf(it))
             it[K.levelling] = m.levelling.name; it[K.noInfoDb] = m.noInfoDb; it[K.lyricsOnline] = m.lyricsOnline
             it[K.pureBlack] = m.pureBlack; it[K.mixKeepGoing] = m.mixKeepGoing
+            it[K.crossfade] = m.crossfadeSec; it[K.gaplessAlbums] = m.gaplessAlbums
         }
     }
 
