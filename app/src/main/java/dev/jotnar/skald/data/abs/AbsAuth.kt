@@ -46,10 +46,16 @@ class AbsAuth(
                 val refresh = current.refresh ?: return@withLock null
                 if (System.currentTimeMillis() < coolUntil) lastError?.let { throw it } ?: return@withLock null
                 try {
-                    refresher(refresh)?.also { store.save(it) }?.access.also { if (it == null) coolUntil = System.currentTimeMillis() + COOLDOWN_MS }
+                    refresher(refresh)?.also { store.save(it) }?.access.also {
+                        if (it == null) {
+                            coolUntil = System.currentTimeMillis() + COOLDOWN_MS
+                            android.util.Log.w("Skald", "Audiobookshelf: the server rejected the refresh token; sign in again")
+                        }
+                    }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     lastError = e
+                    android.util.Log.w("Skald", "Audiobookshelf: token refresh failed (${e.javaClass.simpleName})")
                     coolUntil = System.currentTimeMillis() + COOLDOWN_MS
                     throw e
                 }

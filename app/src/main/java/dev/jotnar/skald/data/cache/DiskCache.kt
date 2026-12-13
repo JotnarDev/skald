@@ -48,6 +48,8 @@ class DiskCache(private val dir: File, private val json: Json) {
         throw e
     } catch (e: Exception) {
         val saved = get(key, s) ?: throw e
+        // Solo el tipo de fallo (p. ej. "HTTP 429", "timeout"): nunca la dirección ni datos de la cuenta.
+        android.util.Log.w("Skald", "$source offline: ${e.javaClass.simpleName} ${e.message?.take(60)?.replace(Regex("https?://\\S+"), "<url>")}")
         _offline.update { it + source }
         saved
     }
