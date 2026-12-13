@@ -147,7 +147,7 @@ fun SpokenPlayer(
     onQueue: (() -> Unit)? = null,
 ) {
     val player = LocalPlayer.current
-    val now = player.current ?: run { LaunchedEffect(Unit) { onClose() }; return }
+    val now = player.current ?: run { LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); onClose() } /* al girar, el reproductor tarda en reconectarse */; return }
     val scope = rememberCoroutineScope()
     val itemId = now.absItemId
     val sound by remember(itemId) { graph.settings.sound(itemId) }.collectAsStateWithLifecycle(Sound(player.speed))
@@ -187,9 +187,15 @@ fun SpokenPlayer(
         var drag by remember { mutableStateOf<Float?>(null) }
         val sleepLabel = rememberSleepLabel()
 
+        val expanded = dev.jotnar.skald.ui.components.LocalLayout.current.expanded
+        var panelTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
         Box(Modifier.fillMaxSize()) {
         Surface(color = c.surface, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+          // Tablet y tele: el reproductor a la izquierda y capítulos / marcadores / Up next a la derecha.
+          Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+          androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val coverH = if (expanded) (maxHeight - 380.dp).coerceIn(140.dp, 320.dp) else 320.dp
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Fase 4: si hay música guardada, la cabecera es el cambio Music | Book.
                 val lastMusic by graph.history.last.collectAsStateWithLifecycle()
                 LaunchedEffect(Unit) { graph.history.load() }
@@ -218,7 +224,7 @@ fun SpokenPlayer(
 
                 // Portada: libro vertical (236 × 320); podcast cuadrado. Respira con el play.
                 val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.92f, m.slowSpatialSpec(), label = "cover")
-                val coverMod = if (now.isPodcast) Modifier.size(280.dp) else Modifier.size(236.dp, 320.dp)
+                val coverMod = if (now.isPodcast) Modifier.size(minOf(280.dp, coverH)) else Modifier.size(coverH * 236f / 320f, coverH)
                 Box(Modifier.padding(top = 12.dp).weight(1f, fill = false), contentAlignment = Alignment.Center) {
                     Cover(now.cover, coverMod.graphicsLayer { scaleX = scale; scaleY = scale }.shadow(20.dp, RoundedCornerShape(24.dp)), RoundedCornerShape(24.dp))
                 }
@@ -299,10 +305,10 @@ fun SpokenPlayer(
                     ActionPill(sleepLabel ?: "Sleep", { showSleep = true }, if (sleepLabel != null) c.primary else c.onSurfaceVariant, pill) {
                         Icon(Icons.Outlined.Bedtime, contentDescription = null)
                     }
-                    if (chapters.isNotEmpty()) ActionPill("Chapters", { showChapters = true }, c.onSurfaceVariant, pill) {
+                    if (!expanded && chapters.isNotEmpty()) ActionPill("Chapters", { showChapters = true }, c.onSurfaceVariant, pill) {
                         Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, contentDescription = null)
                     }
-                    if (historyKey != null) ActionPill(if (canBookmark) "Bookmark" else "History", {
+                    if (!expanded && historyKey != null) ActionPill(if (canBookmark) "Bookmark" else "History", {
                         showMarks = true
                         scope.launch { reloadBookmarks() }
                     }, c.onSurfaceVariant, pill) {
@@ -310,6 +316,45 @@ fun SpokenPlayer(
                     }
                 }
             }
+          }
+          if (expanded) Surface(
+              color = c.surfaceContainerLow, shape = RoundedCornerShape(28.dp),
+              modifier = Modifier.weight(1f).fillMaxHeight().padding(top = 16.dp, end = 16.dp, bottom = 16.dp),
+          ) {
+              Column {
+                  val tabs = buildList {
+                      if (chapters.isNotEmpty()) add("Chapters")
+                      if (historyKey != null) add(if (canBookmark) "Bookmarks" else "History")
+                      add("Up next")
+                  }
+                  val sel = panelTab.coerceIn(0, tabs.lastIndex)
+                  Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                      tabs.forEachIndexed { i, t ->
+                          androidx.compose.material3.FilterChip(selected = sel == i, onClick = {
+                              panelTab = i
+                              if (t == "Bookmarks") scope.launch { reloadBookmarks() }
+                          }, label = { Text(t) }, shape = RoundedCornerShape(18.dp), border = null)
+                      }
+                  }
+                  LaunchedEffect(itemId, tabs.getOrNull(sel)) { if (tabs.getOrNull(sel) == "Bookmarks" && bookmarks == null) reloadBookmarks() }
+                  when (tabs[sel]) {
+                      "Chapters" -> ChaptersSheet(chapters, total, onDismiss = {}, inline = true)
+                      "Up next" -> QueueTabs(1, {}, null, Modifier.fillMaxSize())
+                      else -> if (historyKey != null) BookmarksSheet(
+                          title = now.title, chapters = chapters, positionSec = pos,
+                          bookmarks = if (canBookmark) bookmarks ?: if (bookmarksLoading || bookmarksError != null) null else emptyList() else null,
+                          bookmarksError = bookmarksError, loading = canBookmark && bookmarksLoading,
+                          history = marks[historyKey].orEmpty(),
+                          onJump = { player.seekGlobal(it) },
+                          onAdd = { note -> graph.books.addBookmark(itemId, pos.toInt(), note.ifEmpty { chapter?.title ?: "Bookmark" }); reloadBookmarks() },
+                          onRename = { bm, t -> graph.books.renameBookmark(itemId, bm.timeSec, t); reloadBookmarks() },
+                          onDelete = { bm -> graph.books.deleteBookmark(itemId, bm.timeSec); reloadBookmarks() },
+                          onDismiss = {}, inline = true,
+                      )
+                  }
+              }
+          }
+          }
         }
         ShakeNotice(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 72.dp))
         }
@@ -358,6 +403,8 @@ fun ChaptersSheet(
     position: Double? = null,
     /** Qué hacer al elegir un capítulo; null = saltar en el reproductor. */
     onPick: ((Chapter) -> Unit)? = null,
+    /** En el panel del reproductor (tablet y tele) en vez de en una hoja. */
+    inline: Boolean = false,
 ) {
     val player = LocalPlayer.current
     val c = MaterialTheme.colorScheme
@@ -366,13 +413,16 @@ fun ChaptersSheet(
     val current = chapters.indexOfLast { it.startSec <= pos + 0.5 }
     val list = rememberLazyListState()
     LaunchedEffect(Unit) { if (current > 3) list.scrollToItem(current - 3) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = c.surfaceContainer,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Row(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    val wrap: @Composable (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) -> Unit =
+        if (inline) { body -> Column(Modifier.fillMaxSize()) { body() } }
+        else { body -> ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = c.surfaceContainer,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) { body() } }
+    wrap {
+        if (!inline) Row(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Chapters", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(600)))
                 Text("${chapters.size} chapters · ${hm(totalSec)}", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
@@ -381,13 +431,13 @@ fun ChaptersSheet(
         }
         LazyColumn(
             state = list,
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f).padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(if (inline) 1f else 0.72f).padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             itemsIndexed(chapters) { i, ch ->
                 val done = i < current
                 val active = i == current
-                val bg = if (active) c.primary.copy(alpha = 0.16f).compositeOver(c.surfaceContainer) else Color.Transparent
+                val bg = if (active) c.primary.copy(alpha = 0.16f).compositeOver(if (inline) c.surfaceContainerLow else c.surfaceContainer) else Color.Transparent
                 Row(
                     Modifier.fillMaxWidth().height(52.dp).background(bg, RoundedCornerShape(16.dp))
                         .clickable { onPick?.invoke(ch) ?: player.seekGlobal(ch.startSec); onDismiss() }.padding(horizontal = 16.dp),

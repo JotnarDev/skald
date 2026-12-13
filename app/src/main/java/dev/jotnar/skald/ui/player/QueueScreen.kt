@@ -97,19 +97,30 @@ fun QueueScreen(onClose: () -> Unit, settings: dev.jotnar.skald.data.settings.Se
                 },
             )
         }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                val musicCount = if (musicLive) player.queue.size else last?.tracks?.size ?: 0
-                val spokenCount = (if (spoken.now != null) 1 else 0) + spoken.upNext.size
-                androidx.compose.material3.SecondaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
-                    QueueTab("Music", musicCount, tab == 0) { tab = 0 }
-                    QueueTab("Books & podcasts", spokenCount, tab == 1) { tab = 1 }
-                }
-                if (tab == 0) {
-                    if (musicLive) MusicQueueList(settings)
-                    else PausedMusic(last, spoken.now?.title ?: player.current?.title)
-                } else SpokenQueueTab(spoken)
-            }
+            QueueTabs(tab, { tab = it }, settings, Modifier.fillMaxSize().padding(padding))
         }
+    }
+}
+
+/** Las dos colas con sus pestañas; también en el panel del reproductor en tablet y tele. */
+@Composable
+fun QueueTabs(tab: Int, onTab: (Int) -> Unit, settings: dev.jotnar.skald.data.settings.SettingsStore?, modifier: Modifier = Modifier) {
+    val player = LocalPlayer.current
+    val graph = androidx.compose.ui.platform.LocalContext.current.graph
+    val spoken by graph.spoken.state.collectAsStateWithLifecycle()
+    val last by graph.history.last.collectAsStateWithLifecycle()
+    val musicLive = player.current?.isSpoken == false
+    Column(modifier) {
+        val musicCount = if (musicLive) player.queue.size else last?.tracks?.size ?: 0
+        val spokenCount = (if (spoken.now != null) 1 else 0) + spoken.upNext.size
+        androidx.compose.material3.SecondaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
+            QueueTab("Music", musicCount, tab == 0) { onTab(0) }
+            QueueTab("Books & podcasts", spokenCount, tab == 1) { onTab(1) }
+        }
+        if (tab == 0) {
+            if (musicLive) MusicQueueList(settings)
+            else PausedMusic(last, spoken.now?.title ?: player.current?.title)
+        } else SpokenQueueTab(spoken)
     }
 }
 

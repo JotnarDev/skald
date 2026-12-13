@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.ui.components.focusFrame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.width
@@ -135,7 +136,7 @@ private fun PodcastTile(p: Podcast, modifier: Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val scale by pressScale(source)
     Column(modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = source, indication = null, onClick = onClick)) {
-        Cover(p.cover, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(20.dp), Icons.Rounded.Podcasts)
+        Cover(p.cover, Modifier.fillMaxWidth().aspectRatio(1f).focusFrame(source, RoundedCornerShape(20.dp)), RoundedCornerShape(20.dp), Icons.Rounded.Podcasts)
         Text(p.title, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight(550), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
     }
 }

@@ -113,3 +113,10 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
    - [x] Listas inteligentes (Music › Playlists › Smart lists), con 5 puntos de partida
    - [x] Estrellas: ⋮ › Rate en canciones y en el reproductor (se guardan en Navidrome)
    - No previsto: Jellyfin/Plex, WebDAV/SMB, app Wear OS. DSD fuera de alcance
+8. **Tablet, tele y PC** 🟡 (orden: tablet → tele → PC; los diseños de tablet sirven también para la tele)
+   - [x] Tablet (2026-12-13): barra lateral desde 600 dp; desde 840 dp biblioteca y álbum lado a lado,
+     reproductor a dos paneles (Up next / Lyrics / Details; en libros Chapters / Bookmarks / Up next) y barra de reproducción ancha
+   - [x] Android TV (2026-12-13): la misma app con los diseños de tablet, en el menú de inicio de la tele (banner),
+     sin pantalla táctil obligatoria; foco del mando visible (marco y la portada crece)
+   - [ ] Probar en una tele de verdad (el stick Xiaomi) y en una tablet real
+   - [ ] PC Linux y Windows: decidir tecnología (Compose Multiplatform o Rust) antes de empezar

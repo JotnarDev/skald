@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.HorizontalDivider
@@ -119,7 +122,7 @@ fun NowPlayingScreen(
         val px = with(LocalDensity.current) { 16.dp.toPx() }
         val parts = List(4) { entrance(60L + it * 60L, m.defaultSpatialSpec()) }
         Surface(color = c.surface, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
-            if (now == null) { LaunchedEffect(Unit) { onClose() }; return@Surface }
+            if (now == null) { LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); onClose() } /* al girar, el reproductor tarda en reconectarse */; return@Surface }
             val fromServer = !now.id.startsWith(LOCAL)
             var info by remember(now.id) { mutableStateOf<SongInfo?>(null) }
             var starred by remember(now.id) { mutableStateOf<Boolean?>(null) }
@@ -142,7 +145,14 @@ fun NowPlayingScreen(
             var addTo by remember { mutableStateOf(false) }
             val sleepLabel = rememberSleepLabel()
 
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            val expanded = dev.jotnar.skald.ui.components.LocalLayout.current.expanded
+            var panelTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+            var queueTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
+            // Tablet y tele: el reproductor a la izquierda y Up next / Lyrics / Details a la derecha.
+            Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val coverMax = if (expanded) (maxHeight - 360.dp).coerceIn(160.dp, 420.dp) else androidx.compose.ui.unit.Dp.Unspecified
+            Column(Modifier.fillMaxSize().then(if (expanded) Modifier.padding(horizontal = 40.dp) else Modifier)) {
                 // Fase 4: si hay un libro o episodio a medias, la cabecera es el cambio Music | Book.
                 val spokenNow by LocalContext.current.graph.spoken.state.collectAsStateWithLifecycle()
                 val switcher = rememberQueueSwitcher()
@@ -184,7 +194,7 @@ fun NowPlayingScreen(
                 ) { (_, url) ->
                     Cover(
                         url,
-                        Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(24.dp, RoundedCornerShape(32.dp)),
+                        (if (expanded) Modifier.fillMaxWidth().wrapContentWidth().size(coverMax) else Modifier.fillMaxWidth().aspectRatio(1f)).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(24.dp, RoundedCornerShape(32.dp)),
                         RoundedCornerShape(32.dp),
                     )
                 }
@@ -238,12 +248,42 @@ fun NowPlayingScreen(
                 player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) }
                 Spacer(Modifier.weight(1f))
 
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).rise(parts[3].value, px), horizontalArrangement = Arrangement.SpaceAround) {
+                if (!expanded) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).rise(parts[3].value, px), horizontalArrangement = Arrangement.SpaceAround) {
                     val pill = c.surfaceContainerHighest
                     ActionPill("Lyrics", onLyrics, c.onSurfaceVariant, pill) { Icon(Icons.Outlined.Lyrics, contentDescription = null) }
                     ActionPill("Queue", onQueue, c.onSurfaceVariant, pill) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) }
                     ActionPill("Details", { details = true }, c.onSurfaceVariant, pill) { Icon(Icons.Outlined.Info, contentDescription = null) }
                 }
+            }
+            }
+            if (expanded) Surface(
+                color = c.surfaceContainerLow, shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight().padding(top = 16.dp, end = 16.dp, bottom = 16.dp),
+            ) {
+                Column {
+                    Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Up next", "Lyrics", "Details").forEachIndexed { i, t ->
+                            androidx.compose.material3.FilterChip(selected = panelTab == i, onClick = { panelTab = i }, label = { Text(t) },
+                                shape = RoundedCornerShape(18.dp), border = null)
+                        }
+                    }
+                    val musicPrefs by settings.music.collectAsStateWithLifecycle(initialValue = dev.jotnar.skald.data.settings.MusicPrefs())
+                    when (panelTab) {
+                        0 -> QueueTabs(queueTab, { queueTab = it }, settings, Modifier.fillMaxSize())
+                        1 -> LyricsPanel(repo, musicPrefs.lyricsOnline, Modifier.fillMaxSize())
+                        else -> {
+                            val startMix = dev.jotnar.skald.ui.music.rememberStartMix()
+                            DetailsSheet(
+                                now = now, info = info, fromServer = fromServer, durationMs = player.durationMs,
+                                levelling = musicPrefs.levelling != dev.jotnar.skald.data.settings.Levelling.Off,
+                                onAlbum = now.albumId?.let { id -> { onAlbum(id) } }, onArtist = onArtist,
+                                onMix = if (fromServer) ({ startMix(dev.jotnar.skald.ui.music.MixSeed(now.id, now.title, now.artist, first = player.currentTrack())) }) else null,
+                                onDismiss = {}, inline = true,
+                            )
+                        }
+                    }
+                }
+            }
             }
 
             if (sleep) SleepTimerSheet(chapterEnd = null, spoken = false, onDismiss = { sleep = false })
@@ -306,12 +346,15 @@ private fun MusicSeek(modifier: Modifier) {
 @Composable
 private fun DetailsSheet(
     now: NowPlaying, info: SongInfo?, fromServer: Boolean, durationMs: Long, levelling: Boolean,
-    onAlbum: (() -> Unit)?, onArtist: (String) -> Unit, onMix: (() -> Unit)?, onDismiss: () -> Unit,
+    onAlbum: (() -> Unit)?, onArtist: (String) -> Unit, onMix: (() -> Unit)?, onDismiss: () -> Unit, inline: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     var addTo by remember { mutableStateOf(false) }
     if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(now.id)) { addTo = false }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val wrap: @Composable (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) -> Unit =
+        if (inline) { body -> Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(top = 12.dp, bottom = 16.dp)) { body() } }
+        else { body -> ModalBottomSheet(onDismissRequest = onDismiss) { body() } }
+    wrap {
         Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(now.cover, Modifier.size(64.dp), RoundedCornerShape(16.dp))
             Column(Modifier.padding(start = 16.dp)) {

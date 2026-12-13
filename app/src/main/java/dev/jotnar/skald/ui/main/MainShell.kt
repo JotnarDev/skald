@@ -1,5 +1,11 @@
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -89,11 +95,37 @@ fun MainShell(
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val visible = tabs.indices.filter { (it != 2 || showBooks) && (it != 3 || showPodcasts) }
     if (selected !in visible) selected = 0
+    val wide = dev.jotnar.skald.ui.components.LocalLayout.current.wide
+    // Tablet y tele: columna de navegación a la izquierda; buscar arriba, descargas y ajustes abajo.
+    Row(Modifier.fillMaxSize()) {
+    if (wide) NavigationRail(
+        header = {
+            FloatingActionButton(
+                onClick = onSearch, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
+                modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
+            ) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
+        },
+        modifier = Modifier.fillMaxHeight(),
+    ) {
+        visible.forEach { i ->
+            val t = tabs[i]
+            NavigationRailItem(
+                selected = selected == i,
+                onClick = { selected = i },
+                icon = { Icon(if (selected == i) t.selectedIcon else t.icon, contentDescription = null) },
+                label = { Text(t.label, fontFamily = GoogleSans, fontSize = 12.sp, fontWeight = FontWeight(if (selected == i) 650 else 500)) },
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onDownloads) { Icon(Icons.Rounded.DownloadForOffline, contentDescription = "Downloads") }
+        IconButton(onClick = onOpenSettings, modifier = Modifier.padding(bottom = 16.dp)) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
+    }
     Scaffold(
+        modifier = Modifier.weight(1f),
         bottomBar = {
           Column {
             miniPlayer()
-            NavigationBar {
+            if (!wide) NavigationBar {
                 visible.forEach { i ->
                     val t = tabs[i]
                     NavigationBarItem(
@@ -131,9 +163,10 @@ fun MainShell(
                             }
                         }
                     }
-                    IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
+                    if (!wide) IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, contentDescription = "Search") }
                     tabActions(i)
-                    if (i == 0) {
+                    if (wide) Unit
+                    else if (i == 0) {
                         IconButton(onClick = onOpenSettings) {
                             if (avatar == null) Icon(Icons.Rounded.Settings, contentDescription = "Settings")
                             else Box(
@@ -159,6 +192,7 @@ fun MainShell(
                 else if (i == 3) podcasts(inner)
             }
         }
+    }
     }
 }
 

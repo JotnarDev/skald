@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.ui.components.focusFrame
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +48,21 @@ import dev.jotnar.skald.ui.components.rise
 import dev.jotnar.skald.ui.player.LocalPlayer
 import dev.jotnar.skald.ui.theme.CoverTheme
 
+/** Álbum en el panel de la derecha (tablet y tele, al lado de la biblioteca). */
+@Composable
+fun AlbumPane(vm: AlbumViewModel, onArtist: (String) -> Unit, modifier: Modifier = Modifier) {
+    val detail = (vm.state as? Loadable.Ready)?.value
+    CoverTheme(detail?.album?.cover, dark = true) {
+        androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(28.dp), modifier = modifier) {
+            when (val s = vm.state) {
+                Loadable.Loading -> CenteredLoading()
+                is Loadable.Failed -> ErrorMessage(s.message, vm::load)
+                is Loadable.Ready -> AlbumContent(s.value, PaddingValues(top = 8.dp), onArtist, pane = true)
+            }
+        }
+    }
+}
+
 /** Álbum: portada grande, datos, Play / Shuffle y lista de canciones, con los colores de la portada. */
 @Composable
 fun AlbumScreen(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, bottomBar: @Composable () -> Unit) {
@@ -73,7 +89,7 @@ fun AlbumScreen(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Un
 }
 
 @Composable
-private fun AlbumContent(d: AlbumDetail, padding: PaddingValues, onArtist: (String) -> Unit) {
+private fun AlbumContent(d: AlbumDetail, padding: PaddingValues, onArtist: (String) -> Unit, pane: Boolean = false) {
     val player = LocalPlayer.current
     val m = MaterialTheme.motionScheme
     val px = with(LocalDensity.current) { 24.dp.toPx() }
@@ -82,10 +98,15 @@ private fun AlbumContent(d: AlbumDetail, padding: PaddingValues, onArtist: (Stri
     val multiDisc = d.tracks.mapNotNull { it.disc }.distinct().size > 1
     LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize()) {
         item {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Cover(d.album.cover, Modifier.size(260.dp).rise(head.value, px).shadow(24.dp, RoundedCornerShape(32.dp)), RoundedCornerShape(32.dp))
-                Spacer(Modifier.height(20.dp))
-                Text(d.album.title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.rise(rest.value, px))
+            val header: @Composable (@Composable () -> Unit, @Composable () -> Unit) -> Unit = { cover, info ->
+                if (pane) Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom) {
+                    cover(); Column(Modifier.padding(start = 24.dp)) { info() }
+                } else Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) { cover(); Spacer(Modifier.height(20.dp)); info() }
+            }
+            header({
+                Cover(d.album.cover, Modifier.size(if (pane) 168.dp else 260.dp).rise(head.value, px).shadow(24.dp, RoundedCornerShape(if (pane) 24.dp else 32.dp)), RoundedCornerShape(if (pane) 24.dp else 32.dp))
+            }) {
+                Text(d.album.title, style = MaterialTheme.typography.headlineMedium, textAlign = if (pane) TextAlign.Start else TextAlign.Center, modifier = Modifier.rise(rest.value, px))
                 Text(
                     d.album.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 4.dp).rise(rest.value, px).clickable(enabled = d.album.artistId != null) { d.album.artistId?.let(onArtist) },
@@ -99,7 +120,9 @@ private fun AlbumContent(d: AlbumDetail, padding: PaddingValues, onArtist: (Stri
                 val fromServer = d.album.id.startsWith(dev.jotnar.skald.data.music.SRV)
                 val startMix = rememberStartMix()
                 val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = if (fromServer) 10.dp else 24.dp)
-                Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(if (fromServer) 8.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                // En el panel estrecho (tele) los botones pasan a otra línea en vez de cortarse.
+                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(if (fromServer) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = { player.play(d.tracks) }, contentPadding = pad, modifier = Modifier.height(52.dp).width(if (fromServer) 96.dp else 150.dp)) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Play", maxLines = 1)
                     }

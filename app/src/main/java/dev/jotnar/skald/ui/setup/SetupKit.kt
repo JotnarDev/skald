@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.setup
 
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -60,7 +61,9 @@ val SetupBody = TextStyle(fontFamily = GoogleSans, fontSize = 15.sp, lineHeight 
 @Composable
 fun pressScale(source: InteractionSource): State<Float> {
     val pressed by source.collectIsPressedAsState()
-    return animateFloatAsState(if (pressed) 0.96f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
+    val focused by source.collectIsFocusedAsState()
+    // Con el mando de la tele, lo enfocado crece un poco.
+    return animateFloatAsState(if (pressed) 0.96f else if (focused) 1.05f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
 }
 
 /** Botón-píldora de 56 dp: relleno ([outlined] = false) o con borde. */

@@ -83,7 +83,7 @@ private val LYRIC_SIZES = listOf(0.85f, 1f, 1.2f)
 @Composable
 fun LyricsScreen(repo: MusicRepository, onClose: () -> Unit, online: Boolean = false) {
     val player = LocalPlayer.current
-    val now = player.current ?: run { LaunchedEffect(Unit) { onClose() }; return }
+    val now = player.current ?: run { LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); onClose() } /* al girar, el reproductor tarda en reconectarse */; return }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val durationMs = player.durationMs
@@ -179,6 +179,27 @@ fun LyricsScreen(repo: MusicRepository, onClose: () -> Unit, online: Boolean = f
                 }
             }
         } }
+    }
+}
+
+/** Solo la letra (sin cabecera ni controles), para el panel del reproductor en tablet y tele. */
+@Composable
+fun LyricsPanel(repo: MusicRepository, online: Boolean, modifier: Modifier = Modifier) {
+    val player = LocalPlayer.current
+    val now = player.current ?: return
+    val durationMs = player.durationMs
+    val lyrics by produceState<Result<Lyrics?>?>(null, now.id, online) {
+        value = runCatching { repo.lyrics(now.id, now.title, now.artist, now.album, durationMs, online) }
+    }
+    Box(modifier) {
+        val l = lyrics?.getOrNull()
+        when (val r = lyrics) {
+            null -> CenteredLoading()
+            else -> if (l == null) Text(
+                if (r.isFailure) "Couldn't load the lyrics." else "No lyrics for this song.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Center),
+            ) else LyricLines(l, LYRIC_SIZES[0])
+        }
     }
 }
 

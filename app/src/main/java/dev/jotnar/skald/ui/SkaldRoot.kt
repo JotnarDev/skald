@@ -1,5 +1,11 @@
 package dev.jotnar.skald.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.rounded.Refresh
 import dev.jotnar.skald.ui.setup.LocalSetupScreen
 import dev.jotnar.skald.data.settings.LocalOptions
@@ -123,7 +129,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
         while (backStack.lastOrNull().let { it is NowPlayingKey || it is LyricsKey || it is QueueKey }) backStack.removeAt(backStack.lastIndex)
         backStack.add(key)
     }
-    val mini: @Composable () -> Unit = { MiniPlayer(onOpen = { backStack.add(NowPlayingKey) }) }
+    val mini: @Composable () -> Unit = { MiniPlayer(onOpen = { backStack.add(NowPlayingKey) }, onQueue = { backStack.add(QueueKey) }) }
     // Tocar el widget abre el reproductor (si hay algo cargado y ya se pasó la bienvenida).
     LaunchedEffect(openPlayer) {
         if (openPlayer > 0 && backStack.lastOrNull() !is NowPlayingKey && backStack.firstOrNull() is MainKey) backStack.add(NowPlayingKey)
@@ -193,18 +199,43 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         )
                     } },
                     music = { padding ->
-                        MusicScreen(
-                            vm = library,
-                            serverConnected = server != null && sources.server,
-                            localEnabled = sources.local,
-                            mixed = localOptions.mixed,
-                            onAlbum = { open(AlbumKey(it)) },
-                            onArtist = { open(ArtistKey(it)) },
-                            onPlaylist = { open(PlaylistKey(it)) },
-                            contentPadding = padding,
-                            onSmart = { open(SmartListKey(it)) },
-                            onNewSmart = { open(SmartEditKey(it, isNew = true)) },
-                        )
+                        // Tablet/tele en horizontal: biblioteca a la izquierda y el álbum al lado (lienzo "14 · Tablet").
+                        val expanded = dev.jotnar.skald.ui.components.LocalLayout.current.expanded
+                        var paneAlbum by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                        val library: @Composable (androidx.compose.ui.Modifier) -> Unit = { m ->
+                            androidx.compose.foundation.layout.Box(m) {
+                                MusicScreen(
+                                    vm = library,
+                                    serverConnected = server != null && sources.server,
+                                    localEnabled = sources.local,
+                                    mixed = localOptions.mixed,
+                                    onAlbum = { if (expanded) paneAlbum = it else open(AlbumKey(it)) },
+                                    onArtist = { open(ArtistKey(it)) },
+                                    onPlaylist = { open(PlaylistKey(it)) },
+                                    contentPadding = padding,
+                                    onSmart = { open(SmartListKey(it)) },
+                                    onNewSmart = { open(SmartEditKey(it, isNew = true)) },
+                                )
+                            }
+                        }
+                        if (!expanded) library(androidx.compose.ui.Modifier)
+                        else androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxSize()) {
+                            androidx.compose.runtime.CompositionLocalProvider(
+                                dev.jotnar.skald.ui.components.LocalListPane provides true,
+                                dev.jotnar.skald.ui.components.LocalSelectedAlbum provides paneAlbum,
+                            ) { library(androidx.compose.ui.Modifier.width(472.dp)) }
+                            val id = paneAlbum
+                            if (id == null) androidx.compose.foundation.layout.Box(
+                                androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 16.dp, bottom = padding.calculateBottomPadding()),
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                            ) {
+                                androidx.compose.material3.Text("Pick an album to see its songs here.", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                val vm = viewModel(key = id) { AlbumViewModel(graph.music, id) }
+                                dev.jotnar.skald.ui.music.AlbumPane(vm, onArtist = { open(ArtistKey(it)) },
+                                    modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 4.dp))
+                            }
+                        }
                     },
                     books = { padding ->
                         signInAgain { BooksScreen(booksVm, absConnected, onBook = { open(BookKey(it)) }, contentPadding = padding) }

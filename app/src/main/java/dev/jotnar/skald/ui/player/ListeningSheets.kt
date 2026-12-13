@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -280,6 +282,8 @@ fun BookmarksSheet(
     onRename: suspend (Bookmark, String) -> Unit,
     onDelete: suspend (Bookmark) -> Unit,
     onDismiss: () -> Unit,
+    /** En el panel del reproductor (tablet y tele) en vez de en una hoja. */
+    inline: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -296,8 +300,11 @@ fun BookmarksSheet(
         }
         Unit
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer) {
-        SheetTitle(if (canBookmark) "Bookmarks" else "History", title, onDismiss)
+    val wrap: @Composable (@Composable ColumnScope.() -> Unit) -> Unit =
+        if (inline) { body -> Column(Modifier.fillMaxSize()) { body() } }
+        else { body -> ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer) { body() } }
+    wrap {
+        if (!inline) SheetTitle(if (canBookmark) "Bookmarks" else "History", title, onDismiss)
         if (canBookmark) Segmented(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
             Segment(tab == 0, Icons.Outlined.Bookmarks, "Bookmarks" + (bookmarks?.let { " · ${it.size}" } ?: "")) { tab = 0 }
             Segment(tab == 1, Icons.Outlined.History, "History") { tab = 1 }
@@ -305,7 +312,7 @@ fun BookmarksSheet(
         val inSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         val outSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
         AnimatedContent(tab, transitionSpec = { fadeIn(inSpec) togetherWith fadeOut(outSpec) }, label = "tab") { t ->
-            LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(0.72f).padding(horizontal = 8.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(if (inline) 1f else 0.72f).padding(horizontal = 8.dp)) {
                 if (t == 0) {
                     item { AddBookmark(chapterAt(chapters, positionSec), positionSec, busy) { note -> run { onAdd(note) } } }
                     (failure ?: bookmarksError)?.let { msg -> item { Text(msg, color = c.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) } }

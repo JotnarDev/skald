@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.ui.components.focusFrame
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.automirrored.rounded.Sort
@@ -185,7 +186,7 @@ fun BookTile(b: Book, modifier: Modifier = Modifier, onClick: () -> Unit) {
         modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = source, indication = null, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Cover(b.cover, Modifier.fillMaxWidth().aspectRatio(116f / 164f), RoundedCornerShape(12.dp), Icons.Rounded.AutoStories)
+        Cover(b.cover, Modifier.fillMaxWidth().aspectRatio(116f / 164f).focusFrame(source, RoundedCornerShape(12.dp)), RoundedCornerShape(12.dp), Icons.Rounded.AutoStories)
         val p = b.progress
         when {
             p?.finished == true -> Row(verticalAlignment = Alignment.CenterVertically) {

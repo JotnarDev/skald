@@ -66,6 +66,11 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 - Voice: "Hey Google, play … on Skald" (songs, albums, audiobooks, podcasts)
 - Home screen widget in three sizes; ▶ resumes your last song, audiobook or episode even when Skald is closed
 
+**Tablets and TV**
+- Tablets get a side navigation rail; on wide screens the library and the open album sit side by side,
+  and the player shows Up next, Lyrics and Details (or Chapters and Bookmarks for audiobooks) next to it
+- Android TV: the same app with the tablet layouts, in the TV's home screen, driven with the remote
+
 **Look and feel**
 - Colours taken from the cover art, or from your wallpaper (Material You)
 - Smooth screen transitions: pages slide in like iOS, the player rises as a sheet, Android's
@@ -123,7 +128,7 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Audiobookshelf sign-in is gentler on the server: after a failed token refresh Skald waits a minute
   instead of retrying on every request
 
-**Next ideas:** equalizer.
+**Next ideas:** a desktop version for Linux and Windows.
 
 Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 

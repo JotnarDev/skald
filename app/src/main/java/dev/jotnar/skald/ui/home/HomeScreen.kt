@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.home
 
+import dev.jotnar.skald.ui.components.focusFrame
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -250,7 +251,7 @@ private fun CardBody(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
-            Cover(cover, Modifier.size(156.dp), RoundedCornerShape(20.dp), icon)
+            Cover(cover, Modifier.size(156.dp).focusFrame(source, RoundedCornerShape(20.dp)), RoundedCornerShape(20.dp), icon)
             Row(
                 Modifier.padding(8.dp).height(26.dp).background(c.surface, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -293,7 +294,7 @@ private fun SmallTile(cover: String?, icon: ImageVector, title: String, subtitle
         Modifier.width(112.dp).graphicsLayer { scaleX = scale; scaleY = scale }
             .clickable(interactionSource = source, indication = null, onClick = onClick),
     ) {
-        Cover(cover, Modifier.size(112.dp), RoundedCornerShape(16.dp), icon)
+        Cover(cover, Modifier.size(112.dp).focusFrame(source, RoundedCornerShape(16.dp)), RoundedCornerShape(16.dp), icon)
         Text(title, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         Text(subtitle, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
