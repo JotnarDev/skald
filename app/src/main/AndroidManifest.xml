@@ -56,6 +56,16 @@
             </intent-filter>
         </service>
 
+        <!-- Botones de auriculares, Bluetooth y del sistema con la app cerrada o el servicio parado:
+             Media3 vuelve a arrancar el servicio y retoma lo último que sonó (onPlaybackResumption). -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Widget "Now playing" -->
         <receiver
             android:name=".widget.NowPlayingWidgetReceiver"
