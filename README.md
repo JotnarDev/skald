@@ -1,4 +1,9 @@
-<p align="center"><img src="brand/lockup-horizontal-color-dark.svg" width="360" alt="Skald"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/lockup-horizontal-white.svg">
+    <img src="brand/lockup-horizontal-color-dark.svg" width="360" alt="Skald">
+  </picture>
+</p>
 
 # Skald
 
@@ -8,10 +13,34 @@ Skald is an Android player built with Kotlin, Jetpack Compose and Material 3 Exp
 music from any Subsonic-compatible server (Navidrome, Gonic, Airsonic…) or from your phone, and
 audiobooks and podcasts from Audiobookshelf, with your progress synced back to the server.
 
-**Website:** [jotnardev.github.io/skald](https://jotnardev.github.io/skald/)
+It runs on phones, tablets and Android TV, and in the car with Android Auto.
 
-> **Status:** all ten planned milestones are done and the app is in daily use. Current work is
-> polish and improvements. See the [roadmap](#roadmap).
+**[Website](https://jotnardev.github.io/skald/)** · **[Download](#download)** · **[Features](#features)** · **[Build](#build)**
+
+<p align="center">
+  <img src="site/img/phone-book.webp" width="230" alt="Audiobook player with chapters, speed and sleep timer">
+  <img src="site/img/phone-lyrics.webp" width="230" alt="Synced lyrics">
+  <img src="site/img/phone-eq.webp" width="230" alt="Parametric equalizer">
+</p>
+<p align="center">
+  <img src="site/img/tablet-music.webp" width="720" alt="Tablet layout: library and album side by side">
+</p>
+
+> **Status:** version 0.2.0. All ten planned milestones are done and the app is in daily use;
+> tablet and TV layouts are new in this version. Next: a desktop version. See the [roadmap](#roadmap).
+
+## Download
+
+Get the latest APK from [Releases](https://github.com/JotnarDev/skald/releases/latest). Android 9 or newer.
+
+| Device | File |
+|---|---|
+| Phones and tablets | `Skald-<version>-phone-tablet-arm64.apk` |
+| Android TV and TV sticks (most run 32-bit Android) | `Skald-<version>-tv-arm32.apk` |
+| Anything else (emulators, Chromebooks, older phones) | `Skald-<version>-universal.apk` |
+
+Skald is not on the Play Store: Android asks once to allow installs from your browser or file manager.
+Updates install over the previous version and keep your accounts and downloads.
 
 ## Features
 
@@ -30,7 +59,9 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 - Smart lists that fill themselves from rules (favourite, stars, year, genre, artist, plays, last played, date added), kept on the phone; rate songs with stars
 - Artist pages with the band's logo from [TheAudioDB](https://www.theaudiodb.com) (the name in the app font
   when there is none), a Cover Flow carousel of albums, top songs and similar artists; favourite an artist
-- Synced lyrics (OpenSubsonic), plays reported to the server ("now playing" and scrobbles)
+- Synced lyrics from your server (OpenSubsonic) or phone (.lrc files or embedded in MP3, FLAC and M4A), and
+  optionally from LRCLIB when there are none
+- Plays reported to the server ("now playing" and scrobbles); each artist and the composer in song details
 - Playlists from your server: play, create, add songs, reorder, rename, delete; save the queue as a playlist.
   Other users' public playlists can be played but not edited
 
@@ -50,18 +81,21 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
   new episodes, downloads
 - Sleep timer: minutes (with fade-out), end of song or end of chapter; **shake the phone** at the end to add 5/10/15 minutes (with Undo)
 - Editable queue: drag to reorder, swipe to remove, play next, add to queue
+- Two queues: switch between your music and a book or podcast and each picks up where it was (song, second, shuffle, repeat); an Up next list for episodes and books that can play the next one on its own
+- Instant mix from a song, album or artist that keeps going
 - One search for everything (servers and phone, accent-insensitive)
+
+**Sound**
+- Parametric equalizer with AutoEq headphone profiles (searched only when you ask) or your own ParametricEQ.txt
+- Volume levelling (ReplayGain: track, album or auto) and a crossfade that leaves albums gapless
+- Each output (Bluetooth, wired, USB, speaker) keeps its own EQ, levelling and crossfade
 
 **Offline**
 - Download albums, audiobooks and episodes and play them with no connection (Wi-Fi only by default)
-- Instant mix from a song, album or artist that keeps going, volume levelling (ReplayGain: track, album or auto), each artist and the composer in song details
-- Lyrics from your server or phone (.lrc files or embedded in MP3, FLAC and M4A), and optionally from LRCLIB when there are none; pure black theme for OLED screens
-- Export and import your settings, equalizer and queues to a file (never passwords or tokens)
-- Two queues: switch between your music and a book or podcast and each picks up where it was (song, second, shuffle, repeat); an Up next list for episodes and books that can play the next one on its own
-- Parametric equalizer with AutoEq headphone profiles (searched only when you ask) or your own ParametricEQ.txt; each output (Bluetooth, wired, USB, speaker) keeps its own EQ, levelling and crossfade; crossfade that leaves albums gapless
 - Keep playlists offline (new songs download, removed ones go) and auto-download the latest podcast episodes, deleting them once heard
 - Lower streaming quality on mobile data (your server converts it), "Get ahead" caching of what plays next, and a cache with a size limit
 - Libraries stay browsable offline from the last copy the servers sent
+- Export and import your settings, equalizer and queues to a file (never passwords or tokens)
 
 **Everywhere**
 - Android Auto: Listen now, Music, Books and Podcasts on the car screen, with search
@@ -74,13 +108,13 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 - Android TV: the same app with the tablet layouts, in the TV's home screen, driven with the remote
 
 **Look and feel**
-- Colours taken from the cover art, or from your wallpaper (Material You)
+- Colours taken from the cover art, or from your wallpaper (Material You, Android 12+); pure black theme for OLED screens
 - Smooth screen transitions: pages slide in like iOS, the player rises as a sheet, Android's
   back gesture follows your finger; Material shapes and colours throughout
 
 ## Getting started
 
-1. Download the APK for your device from [Releases](https://github.com/JotnarDev/skald/releases) (or see [Build](#build)) and open it: the welcome screen asks which sources you use.
+1. Install the APK for your device (see [Download](#download), or [Build](#build) it yourself) and open it: the welcome screen asks which sources you use.
 2. Connect your music server and/or Audiobookshelf with your own account, and allow access to the
    music on your phone if you want it in the library.
 
@@ -130,7 +164,13 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Audiobookshelf sign-in is gentler on the server: after a failed token refresh Skald waits a minute
   instead of retrying on every request
 
-**Next ideas:** a desktop version for Linux and Windows.
+**Version 0.2.0**
+- Tablet layouts (side rail, two panes) and Android TV (remote control, TV home screen)
+- Runs on Android 9 or newer (was 12), so it works on older TV sticks
+- One APK per device type in each release
+- A [website](https://jotnardev.github.io/skald/), built from [`site/`](site/) and published with GitHub Pages
+
+**Next:** a desktop version for Linux and Windows. Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -154,6 +194,12 @@ Auto does and browse its catalogue. They expect a device or emulator with test a
 
 `scripts/api-probe.sh` saves sample responses from your own servers (read-only, secrets removed) into
 `docs/api-samples/`, which is git-ignored because it contains personal data.
+
+## Website
+
+The website is plain HTML, CSS and JavaScript in [`site/`](site/), with no build step. Every push to `main`
+that changes it is published by [`.github/workflows/pages.yml`](.github/workflows/pages.yml). The cover art
+in its screenshots is public-domain artwork, credited in the page footer.
 
 ## Brand
 
