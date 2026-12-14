@@ -120,5 +120,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
      sin pantalla táctil obligatoria; foco del mando visible (marco y la portada crece)
    - [x] Android 9 o superior (antes 12) para que funcione en sticks de tele antiguos; probado en un emulador Android TV 9
    - [x] Releases en GitHub (v0.2.0): un APK para móvil y tablet (arm64), otro para tele (32 bits) y uno universal
+   - [x] Web (2026-12-14): jotnardev.github.io/skald, en `site/` y publicada con GitHub Pages; Material 3 Expressive,
+     modo claro y oscuro, parallax y animaciones con muelle; capturas con portadas de dominio público
    - [ ] Probar en una tele de verdad (el stick Xiaomi) y en una tablet real
    - [ ] PC Linux y Windows: decidir tecnología (Compose Multiplatform o Rust) antes de empezar

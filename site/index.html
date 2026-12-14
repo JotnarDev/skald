@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skald · your music, audiobooks and podcasts on Android</title>
+<meta name="description" content="One Android app for the music on your Navidrome and the audiobooks and podcasts on your Audiobookshelf. For phones, tablets and Android TV. Free and open source.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F5BD6F" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#5C4300" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Skald · Your server. Every screen.">
+<meta property="og:description" content="One Android app for Navidrome music and Audiobookshelf audiobooks and podcasts. Phone, tablet and TV. Free and open source.">
+<meta property="og:image" content="img/og.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-512.png">
+<link rel="preload" href="fonts/gsf.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/material-symbols.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="bar" id="top">
+  <a class="brand" href="#top" aria-label="Skald, back to the top">
+    <svg class="logo" viewBox="40 30 190 196" aria-hidden="true"><path fill="#F5BD6F" d="M84.33,52.53 A170,170 0 0 1 84.33,203.47 L67.62,213.05 Q52.00,222.00 52.00,204.00 L52.00,52.00 Q52.00,34.00 67.62,42.95 Z"/><path fill="#B9C3FF" d="M107.24,65.66 L191.71,114.08 Q216.00,128.00 191.71,141.92 L107.24,190.34 A186,186 0 0 0 107.24,65.66 Z"/></svg>
+    <span>Skald</span>
+  </a>
+  <nav class="tabs" aria-label="Sections">
+    <span class="tabs-ind" aria-hidden="true"></span>
+    <a href="#features">Features</a>
+    <a href="#devices">Devices</a>
+    <a href="#download">Download</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <a class="btn btn-filled btn-sm" href="#download"><span class="ms f" aria-hidden="true">download</span>Get Skald</a>
+</header>
+
+<main id="main">
+
+<!-- Héroe -->
+<section class="box hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <ul class="chips" aria-label="Works with">
+      <li class="chip reveal"><span class="ms" aria-hidden="true">library_music</span>Navidrome</li>
+      <li class="chip reveal"><span class="ms" aria-hidden="true">auto_stories</span>Audiobookshelf</li>
+      <li class="chip reveal"><span class="ms" aria-hidden="true">tv</span>Android TV</li>
+    </ul>
+    <h1 id="hero-title" class="display reveal"><span class="line">Your server.</span> <span class="line">Every screen.</span></h1>
+    <p class="lede reveal">One Android app for the music on your Navidrome and the audiobooks and podcasts on your Audiobookshelf. Free and open source.</p>
+    <div class="actions reveal">
+      <a class="btn btn-filled" href="#download"><span class="ms f" aria-hidden="true">download</span>Get the APK</a>
+      <a class="btn btn-outline" href="https://github.com/JotnarDev/skald"><span class="ms" aria-hidden="true">code</span>Source on GitHub</a>
+    </div>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <svg class="shape morph" data-from="cookie" data-to="clover" data-depth="0.12" data-spin="0.03" style="--c:var(--k-hero)"></svg>
+    <div class="badge badge-sun" data-depth="-0.25"><svg class="shape" data-shape="sunny" data-spin="-0.08" style="--c:#B9C3FF"></svg><span class="ms f">music_note</span></div>
+    <div class="badge badge-clover" data-depth="0.35"><svg class="shape" data-shape="clover" data-spin="0.06" style="--c:var(--k-clover)"></svg><span class="ms f">auto_stories</span></div>
+    <figure class="phone hero-phone" data-depth="-0.08" data-tilt>
+      <img src="img/phone-book.webp" width="412" height="892" alt="Skald playing an audiobook: cover, chapter, speed and sleep timer">
+    </figure>
+  </div>
+</section>
+
+<!-- Dos colas -->
+<section class="box queues" id="features" aria-labelledby="q-title">
+  <div class="q-copy">
+    <h2 id="q-title" class="h2 reveal">Two queues. Nothing lost.</h2>
+    <p class="body reveal">Stop an album to listen to a chapter, then go back: each queue keeps its song, its second, its shuffle. Progress goes back to Audiobookshelf, plays go back to Navidrome.</p>
+    <ul class="list">
+      <li class="item reveal"><span class="ishape"><svg class="shape" data-shape="cookie" style="--c:var(--k-item)"></svg><span class="ms f" aria-hidden="true">bookmark</span></span><div><strong>Chapters, bookmarks and speed</strong><span>Notes saved in Audiobookshelf, speed for each book, skip silence and voice boost</span></div></li>
+      <li class="item reveal"><span class="ishape"><svg class="shape" data-shape="clover" style="--c:var(--k-item)"></svg><span class="ms f" aria-hidden="true">lyrics</span></span><div><strong>Lyrics, ReplayGain and an equalizer</strong><span>Synced lyrics, crossfade, and AutoEq presets for your headphones</span></div></li>
+      <li class="item reveal"><span class="ishape"><svg class="shape" data-shape="sunny" style="--c:var(--k-item)"></svg><span class="ms f" aria-hidden="true">bedtime</span></span><div><strong>A sleep timer you shake</strong><span>Shake the phone when it ends to keep listening</span></div></li>
+      <li class="item reveal"><span class="ishape"><svg class="shape" data-shape="hex" style="--c:var(--k-item)"></svg><span class="ms f" aria-hidden="true">vpn_lock</span></span><div><strong>At home and away</strong><span>A home address and an away one (Tailscale or a VPN); Skald switches on its own</span></div></li>
+    </ul>
+  </div>
+  <div class="q-art">
+    <figure class="tablet q-tablet reveal" data-depth="-0.06">
+      <img src="img/tablet-player.webp" width="1280" height="800" loading="lazy" alt="Skald on a tablet: the player with Up next, Lyrics and Details beside it">
+    </figure>
+    <figure class="phone q-phone reveal" data-depth="0.1">
+      <img src="img/phone-lyrics.webp" width="412" height="892" loading="lazy" alt="Synced lyrics on a phone">
+    </figure>
+  </div>
+  <svg class="shape q-blob" data-shape="hex" data-depth="0.18" data-spin="0.04" aria-hidden="true" style="--c:var(--k-qblob)"></svg>
+</section>
+
+<!-- Dispositivos -->
+<section class="devices" id="devices" aria-labelledby="d-title">
+  <div class="d-head">
+    <div>
+      <h2 id="d-title" class="h2 reveal">Phone, tablet, TV.</h2>
+      <p class="body muted reveal">The same app gets a side rail and two panes on a tablet, and the remote on Android TV. In the car it is Android Auto.</p>
+    </div>
+    <div class="seg reveal" role="tablist" aria-label="Choose a device">
+      <span class="seg-ind" aria-hidden="true"></span>
+      <button role="tab" id="t-phone" aria-controls="p-phone" aria-selected="false" tabindex="-1"><span class="ms" aria-hidden="true">smartphone</span>Phone</button>
+      <button role="tab" id="t-tablet" aria-controls="p-tablet" aria-selected="true"><span class="ms" aria-hidden="true">tablet</span>Tablet</button>
+      <button role="tab" id="t-tv" aria-controls="p-tv" aria-selected="false" tabindex="-1"><span class="ms" aria-hidden="true">tv</span>TV</button>
+    </div>
+  </div>
+  <div class="stage reveal">
+    <svg class="shape st-a" data-shape="cookie" data-depth="0.2" data-spin="0.05" aria-hidden="true" style="--c:var(--k-sta)"></svg>
+    <svg class="shape st-b" data-shape="clover" data-depth="-0.15" data-spin="-0.05" aria-hidden="true" style="--c:var(--k-stb)"></svg>
+    <div class="panel" id="p-phone" role="tabpanel" aria-labelledby="t-phone" hidden>
+      <figure class="phone"><img src="img/phone-lyrics.webp" width="412" height="892" loading="lazy" alt="Synced lyrics on a phone"></figure>
+      <figure class="phone"><img src="img/phone-eq.webp" width="412" height="892" loading="lazy" alt="The equalizer with an AutoEq preset"></figure>
+      <p class="caption">Lyrics that follow the song, and a parametric equalizer.</p>
+    </div>
+    <div class="panel" id="p-tablet" role="tabpanel" aria-labelledby="t-tablet">
+      <figure class="tablet"><img src="img/tablet-music.webp" width="1280" height="800" loading="lazy" alt="The music library and an album side by side on a tablet"></figure>
+      <p class="caption">The library and the album you opened, side by side.</p>
+    </div>
+    <div class="panel" id="p-tv" role="tabpanel" aria-labelledby="t-tv" hidden>
+      <figure class="tv"><img src="img/tv-home.webp" width="1280" height="720" loading="lazy" alt="Skald's home screen on a TV"><span class="tv-foot"></span></figure>
+      <p class="caption">On the TV home screen, driven with the remote.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Descarga -->
+<section class="box download" id="download" aria-labelledby="dl-title">
+  <svg class="shape dl-sun" data-shape="sunny" data-depth="0.2" data-spin="0.05" aria-hidden="true" style="--c:var(--k-dl)"></svg>
+  <div class="dl-copy">
+    <h2 id="dl-title" class="h2 reveal">Pick your screen.</h2>
+    <p class="body reveal">The same app in every file. TV sticks run 32-bit Android, so they get their own.</p>
+    <ul class="chips reveal">
+      <li class="chip"><span class="ms" aria-hidden="true">android</span>Android 9 or newer</li>
+      <li class="chip"><span class="ms" aria-hidden="true">new_releases</span>v0.2.0 · 9.5 MB</li>
+    </ul>
+  </div>
+  <ul class="files">
+    <li class="reveal"><a class="file" data-kind="phone" href="https://github.com/JotnarDev/skald/releases/download/v0.2.0/Skald-0.2.0-phone-tablet-arm64.apk">
+      <span class="ishape"><svg class="shape" data-shape="cookie" style="--c:currentColor"></svg><span class="ms f" aria-hidden="true">smartphone</span></span>
+      <span class="ft"><strong>Phone and tablet</strong><span>Skald-0.2.0-phone-tablet-arm64.apk</span></span>
+      <span class="pick">For this device</span>
+      <span class="dl"><span class="ms f" aria-hidden="true">download</span></span></a></li>
+    <li class="reveal"><a class="file" data-kind="tv" href="https://github.com/JotnarDev/skald/releases/download/v0.2.0/Skald-0.2.0-tv-arm32.apk">
+      <span class="ishape"><svg class="shape" data-shape="clover" style="--c:currentColor"></svg><span class="ms f" aria-hidden="true">tv</span></span>
+      <span class="ft"><strong>Android TV and TV sticks</strong><span>Skald-0.2.0-tv-arm32.apk</span></span>
+      <span class="pick">For this device</span>
+      <span class="dl"><span class="ms f" aria-hidden="true">download</span></span></a></li>
+    <li class="reveal"><a class="file" data-kind="other" href="https://github.com/JotnarDev/skald/releases/download/v0.2.0/Skald-0.2.0-universal.apk">
+      <span class="ishape"><svg class="shape" data-shape="sunny" style="--c:currentColor"></svg><span class="ms f" aria-hidden="true">devices</span></span>
+      <span class="ft"><strong>Anything else</strong><span>Skald-0.2.0-universal.apk</span></span>
+      <span class="pick">For this device</span>
+      <span class="dl"><span class="ms f" aria-hidden="true">download</span></span></a></li>
+  </ul>
+</section>
+
+<!-- Preguntas -->
+<section class="faq" id="faq" aria-labelledby="faq-title">
+  <h2 id="faq-title" class="h2 reveal">Questions</h2>
+  <div class="qs">
+    <details class="reveal" open><summary>Do I need a server?<span class="ms" aria-hidden="true">expand_more</span></summary>
+      <p>Yes, for streaming: Navidrome (or any Subsonic server, such as Gonic or Airsonic) for music, and Audiobookshelf for audiobooks and podcasts. Music stored on the phone also plays with no server at all.</p></details>
+    <details class="reveal"><summary>Does it work away from home?<span class="ms" aria-hidden="true">expand_more</span></summary>
+      <p>Give each server a home address and an away address, for example through Tailscale or a VPN. Skald checks both, uses the one that answers and switches when the network changes. Downloads and offline playlists play with no connection.</p></details>
+    <details class="reveal"><summary>Which devices?<span class="ms" aria-hidden="true">expand_more</span></summary>
+      <p>Android 9 or newer: phones, tablets, Android TV and TV sticks, plus Android Auto in the car and a home screen widget.</p></details>
+    <details class="reveal"><summary>How do I install it?<span class="ms" aria-hidden="true">expand_more</span></summary>
+      <p>Download the APK for your device and open it. Android asks you once to allow installs from your browser or file manager. On a TV, copy it with a USB stick or a file manager app, or use <code>adb install</code>.</p></details>
+    <details class="reveal"><summary>What does it cost? Is my data safe?<span class="ms" aria-hidden="true">expand_more</span></summary>
+      <p>Nothing. Skald is open source under the MIT licence, with no account, no ads and no tracking. Passwords stay encrypted on your phone and Skald only talks to your own servers, plus TheAudioDB for artist logos and, if you turn them on, LRCLIB lyrics and AutoEq presets.</p></details>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <svg class="shape foot-cookie" data-shape="cookie" data-depth="0.15" data-spin="0.06" aria-hidden="true" style="--c:#B9C3FF"></svg>
+  <p class="foot-name" aria-hidden="true">Skald</p>
+  <ul class="foot-links">
+    <li><a href="https://github.com/JotnarDev/skald">GitHub</a></li>
+    <li><a href="https://github.com/JotnarDev/skald/releases">All releases</a></li>
+    <li><a href="https://github.com/JotnarDev/skald/blob/main/LICENSE">MIT licence · JotnarDev</a></li>
+    <li class="small">Not affiliated with Navidrome, Audiobookshelf or Google.</li>
+    <li class="small credits">Cover art in the screenshots is in the public domain (CC0 or no known copyright): <a href="https://www.rawpixel.com/image/9084836/the-harvesters-pieter-bruegel-the-elder">Bruegel, The Harvesters</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=88691109">Hokusai, Under the Wave off Kanagawa</a>; <a href="https://www.rawpixel.com/image/3796674/wanderer-above-the-sea-fog-ca-1817-caspar-david-friedrich">Friedrich, Wanderer above the Sea of Fog</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=77875797">Whistler, Nocturne</a>; <a href="https://commons.wikimedia.org/w/index.php?curid=77814410">Monet, Water Lilies (Agapanthus)</a>; <a href="https://www.rawpixel.com/image/3049929/free-illustration-image-art-water-painting">Homer, Northeaster</a>; <a href="https://www.rawpixel.com/image/1015474/young-woman-with-water-pitcher-vermeer">Vermeer, Young Woman with a Water Pitcher</a>; <a href="https://commons.wikimedia.org/wiki/File:The_Wonderful_Wizard_of_Oz_first_edition_cover.jpg">W. W. Denslow, The Wonderful Wizard of Oz cover (1900)</a>.</li>
+  </ul>
+</footer>
+</body>
+</html>

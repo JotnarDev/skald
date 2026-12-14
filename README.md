@@ -8,6 +8,8 @@ Skald is an Android player built with Kotlin, Jetpack Compose and Material 3 Exp
 music from any Subsonic-compatible server (Navidrome, Gonic, Airsonic…) or from your phone, and
 audiobooks and podcasts from Audiobookshelf, with your progress synced back to the server.
 
+**Website:** [jotnardev.github.io/skald](https://jotnardev.github.io/skald/)
+
 > **Status:** all ten planned milestones are done and the app is in daily use. Current work is
 > polish and improvements. See the [roadmap](#roadmap).
 
