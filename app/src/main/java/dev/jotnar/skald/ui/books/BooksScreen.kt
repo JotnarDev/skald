@@ -80,7 +80,7 @@ fun BooksScreen(vm: BooksViewModel, connected: Boolean, onBook: (String) -> Unit
     val player = LocalPlayer.current
     val m = MaterialTheme.motionScheme
     val px = with(LocalDensity.current) { 24.dp.toPx() }
-    PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
+    dev.jotnar.skald.ui.components.RefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
         when (val s = vm.books) {
             Loadable.Loading -> CenteredLoading()
             is Loadable.Failed -> ErrorMessage(s.message, vm::refresh)
@@ -89,7 +89,7 @@ fun BooksScreen(vm: BooksViewModel, connected: Boolean, onBook: (String) -> Unit
                 val shown = remember(s.value, vm.filter, vm.sort) { s.value.filter { it.matches(vm.filter) }.sortedFor(vm.sort) }
                 val enter = List(3) { entrance(40L + it * 70L, m.defaultSpatialSpec()) }
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(104.dp),
+                    columns = GridCells.Adaptive(if (dev.jotnar.skald.ui.components.LocalLayout.current.tv) 118.dp else 104.dp),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = contentPadding.calculateBottomPadding() + 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),

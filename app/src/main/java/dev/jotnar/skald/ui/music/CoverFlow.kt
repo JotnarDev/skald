@@ -1,5 +1,20 @@
 package dev.jotnar.skald.ui.music
 
+import androidx.compose.ui.focus.focusRequester
+
+import androidx.compose.ui.unit.Dp
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
@@ -65,7 +80,12 @@ private val ReflectionHeight = 56.dp
  * Tocar el del centro lo abre; tocar otro lo trae al centro.
  */
 @Composable
-fun CoverFlow(albums: List<Album>, onAlbum: (String) -> Unit, modifier: Modifier = Modifier) {
+fun CoverFlow(
+    albums: List<Album>, onAlbum: (String) -> Unit, modifier: Modifier = Modifier,
+    /** Tele: portadas más pequeñas para que todo quepa sin desplazar la pantalla. */
+    coverSize: Dp = CoverSize, reflectionHeight: Dp = ReflectionHeight,
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+) {
     if (albums.isEmpty()) return
     val c = MaterialTheme.colorScheme
     val m = MaterialTheme.motionScheme
@@ -74,8 +94,8 @@ fun CoverFlow(albums: List<Album>, onAlbum: (String) -> Unit, modifier: Modifier
     val haptics = LocalHapticFeedback.current
     val pos = remember(albums) { Animatable(0f) }
     val last = (albums.size - 1).toFloat()
-    val centerGap = with(density) { 118.dp.toPx() }   // del centro al primer vecino
-    val sideStep = with(density) { 40.dp.toPx() }     // entre los apilados
+    val centerGap = with(density) { (coverSize * 118f / 180f).toPx() }   // del centro al primer vecino
+    val sideStep = with(density) { (coverSize * 40f / 180f).toPx() }     // entre los apilados
     val current by remember { derivedStateOf { pos.value.roundToInt().coerceIn(0, albums.lastIndex) } }
 
     LaunchedEffect(albums) {
@@ -89,9 +109,24 @@ fun CoverFlow(albums: List<Album>, onAlbum: (String) -> Unit, modifier: Modifier
         scope.launch { pos.snapTo((pos.value - dx / centerGap * 1.2f).coerceIn(-0.3f, last + 0.3f)) }
     }
 
+    // Con el mando (tele): el carrusel entero es un solo elemento con foco; ◀ ▶ mueve un álbum y OK
+    // abre el del centro, que lleva un marco blanco. En los extremos ◀ ▶ deja salir el foco.
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().height(CoverSize + ReflectionHeight + 8.dp).clipToBounds()
+            Modifier.fillMaxWidth().height(coverSize + reflectionHeight + 8.dp).clipToBounds()
+                .onPreviewKeyEvent { e ->
+                    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (e.key) {
+                        Key.DirectionLeft -> if (current > 0) { settle(current - 1f); true } else false
+                        Key.DirectionRight -> if (current < albums.lastIndex) { settle(current + 1f); true } else false
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { onAlbum(albums[current].id); true }
+                        else -> false
+                    }
+                }
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .focusable(interactionSource = source)
                 .draggable(drag, Orientation.Horizontal, onDragStopped = { v ->
                     // La velocidad del gesto decide cuántos álbumes avanza.
                     settle(pos.value - v / centerGap * 0.35f)
@@ -112,20 +147,28 @@ fun CoverFlow(albums: List<Album>, onAlbum: (String) -> Unit, modifier: Modifier
                             cameraDistance = 10f * density.density
                             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.38f)
                         }
-                        .clickable(remember { MutableInteractionSource() }, indication = null) {
-                            if (i == current && abs(d) < 0.1f) onAlbum(a.id) else settle(i.toFloat())
+                        // Toque sin foco propio: así el mando no salta de portada en portada.
+                        .pointerInput(a.id) {
+                            detectTapGestures {
+                                val dd = i - pos.value
+                                if (i == pos.value.roundToInt() && abs(dd) < 0.1f) onAlbum(a.id) else settle(i.toFloat())
+                            }
                         },
                 ) {
                     Column {
-                        Cover(a.cover, Modifier.size(CoverSize), RoundedCornerShape(12.dp))
+                        Cover(
+                            a.cover,
+                            Modifier.size(coverSize).then(if (focused && i == current) Modifier.border(3.dp, c.onSurface, RoundedCornerShape(12.dp)) else Modifier),
+                            RoundedCornerShape(12.dp),
+                        )
                         // Reflejo: la portada invertida que se funde con el fondo.
-                        Box(Modifier.padding(top = 4.dp).size(CoverSize, ReflectionHeight).clipToBounds()) {
-                            Cover(a.cover, Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).size(CoverSize).graphicsLayer { scaleY = -1f }, RoundedCornerShape(12.dp))
+                        Box(Modifier.padding(top = 4.dp).size(coverSize, reflectionHeight).clipToBounds()) {
+                            Cover(a.cover, Modifier.wrapContentSize(Alignment.TopCenter, unbounded = true).size(coverSize).graphicsLayer { scaleY = -1f }, RoundedCornerShape(12.dp))
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.surface.copy(alpha = 0.55f), 1f to c.surface)))
                         }
                     }
                     // Los de los lados se oscurecen un poco, como en el iPod.
-                    Box(Modifier.size(CoverSize).background(c.surface.copy(alpha = 0.35f * abs(near) + 0.1f * (abs(d) - 1f).coerceIn(0f, 1f)), RoundedCornerShape(12.dp)))
+                    Box(Modifier.size(coverSize).background(c.surface.copy(alpha = 0.35f * abs(near) + 0.1f * (abs(d) - 1f).coerceIn(0f, 1f)), RoundedCornerShape(12.dp)))
                 }
             }
         }

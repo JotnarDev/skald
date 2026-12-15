@@ -66,6 +66,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -148,7 +154,22 @@ fun NowPlayingScreen(
             val expanded = dev.jotnar.skald.ui.components.LocalLayout.current.expanded
             var panelTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
             var queueTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
-            // Tablet y tele: el reproductor a la izquierda y Up next / Lyrics / Details a la derecha.
+            // Tele (tablero TV · Now playing): portada a la izquierda, controles grandes con foco blanco.
+            if (dev.jotnar.skald.ui.components.LocalLayout.current.tv) TvMusicPlayer(
+                starred = starred.takeIf { fromServer },
+                onStar = { on ->
+                    starred = on
+                    scope.launch {
+                        runCatching { repo.setStarred(now.id, on) }.onFailure {
+                            starred = !on
+                            Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                onLyrics = onLyrics, onQueue = onQueue, onDetails = { details = true }, onSleep = { sleep = true },
+                sleepLabel = sleepLabel,
+            ) else {
+            // Tablet: el reproductor a la izquierda y Up next / Lyrics / Details a la derecha.
             Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             val coverMax = if (expanded) (maxHeight - 360.dp).coerceIn(160.dp, 420.dp) else androidx.compose.ui.unit.Dp.Unspecified
@@ -286,6 +307,7 @@ fun NowPlayingScreen(
             }
             }
 
+            }
             if (sleep) SleepTimerSheet(chapterEnd = null, spoken = false, onDismiss = { sleep = false })
             if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(now.id)) { addTo = false }
             val musicPrefs by settings.music.collectAsStateWithLifecycle(initialValue = dev.jotnar.skald.data.settings.MusicPrefs())
@@ -426,3 +448,84 @@ private fun DetailAction(icon: ImageVector, label: String, onClick: () -> Unit) 
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp),
 )
+
+/**
+ * Reproductor de música en la tele: la portada a la izquierda sobre el fondo del color de la portada;
+ * a la derecha título, artista y álbum, la barra (◀ ▶ adelanta o atrasa con el mando), aleatorio,
+ * anterior, play/pausa (con el foco al abrir), siguiente y repetir; debajo Letra, Cola, Detalles,
+ * Me gusta y Temporizador.
+ */
+@Composable
+private fun TvMusicPlayer(
+    starred: Boolean?, onStar: (Boolean) -> Unit, onLyrics: () -> Unit, onQueue: () -> Unit, onDetails: () -> Unit, onSleep: () -> Unit, sleepLabel: String?,
+) {
+    val player = LocalPlayer.current
+    val now = player.current ?: return
+    val c = MaterialTheme.colorScheme
+    val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().padding(start = 60.dp, end = 60.dp, top = 56.dp), verticalAlignment = Alignment.Top) {
+            Cover(now.cover, Modifier.size(300.dp).shadow(24.dp, RoundedCornerShape(28.dp)), RoundedCornerShape(28.dp))
+            Column(Modifier.weight(1f).padding(start = 40.dp, top = 16.dp)) {
+                Text(now.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight(700)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(now.artist, fontFamily = GoogleSans, fontSize = 18.sp, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                Text(now.album, fontFamily = GoogleSans, fontSize = 15.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                MusicSeek(Modifier.padding(top = 36.dp))
+                Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvRound(Icons.Rounded.Shuffle, "Shuffle", player::toggleShuffle, 48.dp, tint = if (player.shuffle) c.primary else c.onSurfaceVariant)
+                    TvRound(Icons.Rounded.SkipPrevious, "Previous", player::previous, 56.dp)
+                    TvRound(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) "Pause" else "Play", player::toggle, 76.dp,
+                        main = true, modifier = Modifier.focusRequester(playFocus))
+                    TvRound(Icons.Rounded.SkipNext, "Next", player::next, 56.dp, enabled = player.hasNext)
+                    TvRound(if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Repeat", player::cycleRepeat, 48.dp,
+                        tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) c.primary else c.onSurfaceVariant)
+                }
+                player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
+            }
+        }
+        Row(Modifier.align(Alignment.BottomStart).padding(start = 60.dp, end = 60.dp, bottom = 36.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TvChip(Icons.Outlined.Lyrics, "Lyrics", onLyrics)
+            TvChip(Icons.AutoMirrored.Rounded.QueueMusic, "Up next", onQueue)
+            TvChip(Icons.Outlined.Info, "Details", onDetails)
+            if (starred != null) TvChip(if (starred) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (starred) "Liked" else "Like", { onStar(!starred) })
+            Spacer(Modifier.weight(1f))
+            TvChip(Icons.Outlined.Bedtime, sleepLabel ?: "Sleep", onSleep)
+        }
+    }
+}
+
+/** Botón redondo de la tele: translúcido y blanco con el foco; el principal, del color de la portada. */
+@Composable
+internal fun TvRound(
+    icon: ImageVector, description: String, onClick: () -> Unit, size: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier, main: Boolean = false, enabled: Boolean = true, tint: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (focused) 1.1f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tvRound")
+    Surface(
+        onClick = onClick, enabled = enabled, interactionSource = source, shape = RoundedCornerShape(if (main) size * 0.34f else size / 2),
+        color = when { focused -> c.onSurface; main -> c.primary; else -> c.onSurface.copy(alpha = 0.08f) },
+        contentColor = when { focused -> c.surface; main -> c.onPrimary; else -> tint },
+        modifier = modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale },
+    ) {
+        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = description, modifier = Modifier.size(size * 0.5f)) }
+    }
+}
+
+/** Píldora con icono y texto de la tele (Letra, Cola…): blanca con el foco. */
+@Composable
+internal fun TvChip(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    Surface(onClick = onClick, interactionSource = source, shape = RoundedCornerShape(22.dp),
+        color = if (focused) c.onSurface else c.onSurface.copy(alpha = 0.08f), contentColor = if (focused) c.surface else c.onSurface,
+        modifier = Modifier.height(44.dp)) {
+        Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(20.dp)); Text(label, fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+}

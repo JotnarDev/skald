@@ -184,6 +184,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     showBooks = absShow.books,
                     showPodcasts = absShow.podcasts,
                     miniPlayer = mini,
+                    onOpenPlayer = { backStack.add(NowPlayingKey) },
                     home = { padding, selectTab -> signInAgain {
                         HomeScreen(
                             vm = homeVm,
@@ -200,7 +201,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     } },
                     music = { padding ->
                         // Tablet/tele en horizontal: biblioteca a la izquierda y el álbum al lado (lienzo "14 · Tablet").
-                        val expanded = dev.jotnar.skald.ui.components.LocalLayout.current.expanded
+                        // En la tele no: biblioteca a pantalla completa y el álbum en su propia pantalla (lienzo "16 · TV").
+                        val expanded = dev.jotnar.skald.ui.components.LocalLayout.current.let { it.expanded && !it.tv }
                         var paneAlbum by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
                         val library: @Composable (androidx.compose.ui.Modifier) -> Unit = { m ->
                             androidx.compose.foundation.layout.Box(m) {

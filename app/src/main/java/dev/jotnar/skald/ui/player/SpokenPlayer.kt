@@ -1,5 +1,11 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.ui.focus.focusRequester
+
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -275,6 +281,20 @@ fun SpokenPlayer(
                 }
 
                 Spacer(Modifier.weight(0.5f))
+                val tv = dev.jotnar.skald.ui.components.LocalLayout.current.tv
+                // Tele: los mismos controles como botones redondos con foco blanco; el foco empieza en play.
+                if (tv) {
+                    val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TvRound(Icons.Rounded.SkipPrevious, "Previous chapter", { chapters.getOrNull(if (pos - segStart > 3) chapterIndex else chapterIndex - 1)?.let { player.seekGlobal(it.startSec) } ?: player.seekGlobal(0.0) }, 48.dp)
+                        TvRound(Icons.Rounded.Replay, "Back ${listening.skipBack} seconds", { player.skip(-listening.skipBack) }, 56.dp)
+                        TvRound(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) "Pause" else "Play", player::toggle, 72.dp,
+                            main = true, modifier = Modifier.focusRequester(playFocus))
+                        TvRound(Icons.Rounded.Forward30, "Forward ${listening.skipForward} seconds", { player.skip(listening.skipForward) }, 56.dp)
+                        TvRound(Icons.Rounded.SkipNext, "Next chapter", { chapters.getOrNull(chapterIndex + 1)?.let { player.seekGlobal(it.startSec) } }, 48.dp, enabled = chapterIndex + 1 < chapters.size)
+                    }
+                } else {
                 Row(Modifier.fillMaxWidth().rise(parts[2].value, px), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     SkipButton(
                         Icons.Rounded.SkipPrevious, "Previous chapter",
@@ -294,9 +314,14 @@ fun SpokenPlayer(
                         tint = c.onSurfaceVariant, box = 48.dp, iconSize = 30.dp, enabled = chapterIndex + 1 < chapters.size,
                     )
                 }
+                }
                 player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
                 Spacer(Modifier.weight(0.5f))
 
+                if (tv) Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TvChip(Icons.Rounded.Speed, speedText(player.speed).replace(".0×", "×"), { showSpeed = true })
+                    TvChip(Icons.Outlined.Bedtime, sleepLabel ?: "Sleep", { showSleep = true })
+                } else {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).rise(parts[3].value, px), horizontalArrangement = Arrangement.SpaceAround) {
                     val pill = c.surfaceContainerHighest
                     ActionPill("Speed", { showSpeed = true }, c.primary, pill) {
@@ -314,6 +339,7 @@ fun SpokenPlayer(
                     }, c.onSurfaceVariant, pill) {
                         Icon(if (canBookmark) Icons.Outlined.BookmarkAdd else Icons.Outlined.History, contentDescription = null)
                     }
+                }
                 }
             }
           }

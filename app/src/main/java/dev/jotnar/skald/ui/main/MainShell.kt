@@ -87,6 +87,8 @@ fun MainShell(
     showBooks: Boolean = true,
     showPodcasts: Boolean = true,
     miniPlayer: @Composable () -> Unit,
+    /** Tele: lo que suena, en el menú lateral, abre el reproductor (no hay mini reproductor). */
+    onOpenPlayer: () -> Unit = {},
     home: @Composable (PaddingValues, selectTab: (Int) -> Unit) -> Unit,
     music: @Composable (PaddingValues) -> Unit,
     books: @Composable (PaddingValues) -> Unit,
@@ -95,10 +97,13 @@ fun MainShell(
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val visible = tabs.indices.filter { (it != 2 || showBooks) && (it != 3 || showPodcasts) }
     if (selected !in visible) selected = 0
-    val wide = dev.jotnar.skald.ui.components.LocalLayout.current.wide
+    val layout = dev.jotnar.skald.ui.components.LocalLayout.current
+    val wide = layout.wide
+    val tv = layout.tv
     // Tablet y tele: columna de navegación a la izquierda; buscar arriba, descargas y ajustes abajo.
-    Row(Modifier.fillMaxSize()) {
-    if (wide) NavigationRail(
+    Box(Modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxSize().padding(start = if (tv) TvRailWidth else 0.dp)) {
+    if (wide && !tv) NavigationRail(
         header = {
             FloatingActionButton(
                 onClick = onSearch, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation(),
@@ -124,7 +129,7 @@ fun MainShell(
         modifier = Modifier.weight(1f),
         bottomBar = {
           Column {
-            miniPlayer()
+            if (!tv) miniPlayer()
             if (!wide) NavigationBar {
                 visible.forEach { i ->
                     val t = tabs[i]
@@ -193,6 +198,14 @@ fun MainShell(
             }
         }
     }
+    }
+    // Tele: el menú va encima del contenido para poder abrirse sin empujarlo.
+    if (tv) TvRail(
+        items = visible.map { Triple(tabs[it].label, tabs[it].icon, tabs[it].selectedIcon) },
+        selected = visible.indexOf(selected),
+        onSelect = { selected = visible[it] },
+        onSearch = onSearch, onOpenPlayer = onOpenPlayer, onDownloads = onDownloads, onSettings = onOpenSettings,
+    )
     }
 }
 

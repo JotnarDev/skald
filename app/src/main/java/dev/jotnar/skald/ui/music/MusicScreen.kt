@@ -1,5 +1,10 @@
 package dev.jotnar.skald.ui.music
 
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+
 import dev.jotnar.skald.ui.components.focusFrame
 import dev.jotnar.skald.ui.components.LocalSelectedAlbum
 import dev.jotnar.skald.ui.components.LocalListPane
@@ -176,7 +181,7 @@ fun MusicScreen(
             ErrorMessage("Connect a music server in Settings, or allow access to the music on this phone.", onRetry = null)
             return@Column
         }
-        PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.weight(1f)) {
+        dev.jotnar.skald.ui.components.RefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.weight(1f)) {
             AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "lib") { t ->
                 when (t) {
                     LibTab.Albums -> AlbumsView(
@@ -211,9 +216,13 @@ private fun Segmented(tabs: List<LibTab>, selected: LibTab, onSelect: (LibTab) -
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             tabs.forEach { t ->
                 val on = t == selected
-                val color by animateColorAsState(if (on) c.onPrimary else c.onSurfaceVariant, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "segText")
+                val source = remember { MutableInteractionSource() }
+                val focused by source.collectIsFocusedAsState()
+                val color by animateColorAsState(if (focused) c.surface else if (on) c.onPrimary else c.onSurfaceVariant, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "segText")
                 Box(
-                    Modifier.width(w).fillMaxHeight().clip(RoundedCornerShape(18.dp)).clickable { onSelect(t) },
+                    // Con el mando, la pestaña con el foco se pinta en blanco (tablero "16 · TV").
+                    Modifier.width(w).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(if (focused) c.onSurface else Color.Transparent)
+                        .clickable(interactionSource = source, indication = null) { onSelect(t) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(t.label, fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(if (on) 650 else 550), color = color, maxLines = 1)
@@ -251,18 +260,35 @@ private fun AlbumsView(
         is Loadable.Failed -> ErrorMessage(state.message, onRetry)
         is Loadable.Ready -> {
             val albums = remember(state.value, sort) { state.value.sorted(sort) }
+            val tv = dev.jotnar.skald.ui.components.LocalLayout.current.tv
+            val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            // Tele, ordenado por nombre o artista: barra A–Z a la derecha para saltar de letra con el mando.
+            val letterOf: ((Album) -> String)? = if (tv && grid) when (sort) {
+                AlbumSort.Name -> { a -> initial(a.title) }
+                AlbumSort.Artist -> { a -> initial(a.artist) }
+                else -> null
+            } else null
+            Row(Modifier.fillMaxSize()) {
             LazyVerticalGrid(
-                columns = if (grid) GridCells.Adaptive(if (LocalListPane.current) 124.dp else 160.dp) else GridCells.Fixed(1),
+                state = gridState,
+                columns = if (grid) GridCells.Adaptive(if (tv) 118.dp else if (LocalListPane.current) 124.dp else 160.dp) else GridCells.Fixed(1),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = padding.calculateBottomPadding() + 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(if (grid) 16.dp else 4.dp),
-                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(if (grid) if (tv) 22.dp else 16.dp else 4.dp),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "toolbar") { AlbumToolbar(sort, grid, albums.size, onSort, onGrid, onShuffle) }
                 items(albums, key = { it.id }) { a ->
                     if (grid) AlbumTile(a, Modifier.animateItem()) { onAlbum(a.id) }
                     else AlbumRow(a, Modifier.animateItem()) { onAlbum(a.id) }
                 }
+            }
+            if (letterOf != null) {
+                val scope = rememberCoroutineScope()
+                // Primera posición de cada letra (+1 por la barra de herramientas).
+                val first = remember(albums, sort) { buildMap { albums.forEachIndexed { i, a -> putIfAbsent(letterOf(a), i + 1) } } }
+                AzStrip(first.keys) { l -> first[l]?.let { scope.launch { gridState.scrollToItem(it) } } }
+            }
             }
         }
     }
@@ -458,4 +484,36 @@ private fun PlaylistsList(
         }
     }
     if (naming) dev.jotnar.skald.ui.playlists.NameDialog("New playlist", "", "Create", { naming = false }) { naming = false; onCreate(it) }
+}
+
+private const val AZ = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+/** Letra para la barra A–Z: la primera letra sin acentos; números y símbolos van a "#". */
+private fun initial(text: String): String {
+    val ch = java.text.Normalizer.normalize(text.trim().removePrefix("The ").take(1), java.text.Normalizer.Form.NFD).firstOrNull()?.uppercaseChar() ?: return "#"
+    return if (ch in 'A'..'Z') ch.toString() else "#"
+}
+
+/**
+ * Barra A–Z de la tele (tablero TV · Music): cada letra con álbumes recibe el foco y con OK salta a
+ * ella; las letras sin álbumes se ven apagadas y el mando se las salta.
+ */
+@Composable
+private fun AzStrip(available: Set<String>, onLetter: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxHeight().padding(start = 4.dp, end = 12.dp, bottom = 12.dp).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        AZ.forEach { ch ->
+            val l = ch.toString()
+            val on = l in available
+            val source = remember { MutableInteractionSource() }
+            val focused by source.collectIsFocusedAsState()
+            Box(
+                Modifier.size(width = 22.dp, height = 18.dp).clip(RoundedCornerShape(9.dp)).background(if (focused) c.onSurface else Color.Transparent)
+                    .then(if (on) Modifier.clickable(interactionSource = source, indication = null) { onLetter(l) } else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(l, fontFamily = GoogleSans, fontSize = 11.sp, fontWeight = FontWeight(650), color = when { focused -> c.surface; on -> c.onSurfaceVariant; else -> c.outlineVariant })
+            }
+        }
+    }
 }

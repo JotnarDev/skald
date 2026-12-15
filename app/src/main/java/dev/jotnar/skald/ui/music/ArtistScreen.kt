@@ -33,7 +33,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import dev.jotnar.skald.data.music.Artist
+import dev.jotnar.skald.ui.components.LocalLayout
+import dev.jotnar.skald.ui.components.focusFrame
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -114,11 +127,15 @@ fun ArtistScreen(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> U
             var logoFailed by remember(vm.logo) { mutableStateOf(false) }
             val logo = vm.logo?.takeIf { !logoFailed }
             var rootTop by remember { mutableFloatStateOf(0f) }
+            // Tele y tablet en horizontal: dos columnas en vez de la foto a pantalla completa.
+            val layout = LocalLayout.current
             Box(Modifier.fillMaxSize().onGloballyPositioned { rootTop = it.positionInWindow().y }) {
                 when (val s = vm.state) {
                     Loadable.Loading -> CenteredLoading()
                     is Loadable.Failed -> ErrorMessage(s.message, vm::load)
-                    is Loadable.Ready -> ArtistContent(vm, s.value, padding, list, onAlbum, onArtist) {
+                    is Loadable.Ready -> if (layout.tv) {
+                        ArtistTv(vm, s.value, padding, logo, { logoFailed = true }, onAlbum, onArtist)
+                    } else ArtistContent(vm, s.value, padding, list, onAlbum, onArtist) {
                         // Hueco invisible del nombre: mide su sitio para el logo que viaja.
                         ArtistName(s.value.artist.name, logo, { logoFailed = true }, Modifier.graphicsLayer { alpha = 0f }.onGloballyPositioned {
                             slot.top = it.positionInWindow().y - rootTop
@@ -127,12 +144,12 @@ fun ArtistScreen(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> U
                     }
                 }
                 // Barra superior: fija, con una sombra suave para que se lea sobre fotos claras.
-                Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent))))
+                if (!layout.tv) Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent))))
                 // Al pasar la foto, la barra toma el color del fondo para no quedar encima de la lista.
                 val heroPx = with(LocalDensity.current) { 300.dp.toPx() }
                 val solid by remember { androidx.compose.runtime.derivedStateOf { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / heroPx).coerceIn(0f, 1f) } }
-                Box(Modifier.fillMaxWidth().graphicsLayer { alpha = solid }.background(c.surface).statusBarsPadding().height(64.dp))
-                if (detail != null) CollapsingName(detail.artist.name, logo, { logoFailed = true }, slot, list)
+                if (!layout.tv) Box(Modifier.fillMaxWidth().graphicsLayer { alpha = solid }.background(c.surface).statusBarsPadding().height(64.dp))
+                if (detail != null && !layout.tv) CollapsingName(detail.artist.name, logo, { logoFailed = true }, slot, list)
                 Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
                     Spacer(Modifier.weight(1f))
@@ -215,21 +232,7 @@ private fun ArtistContent(
             }
         }
         item(key = "actions") {
-            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).rise(parts[1].value, px), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeroButton(Icons.Rounded.PlayArrow, "Play", c.primary, c.onPrimary, 28) {
-                    // Sin canciones populares (artistas pequeños o del teléfono): todas, álbum por álbum.
-                    if (d.topTracks.isNotEmpty()) player.play(d.topTracks) else scope.launch { player.play(vm.allTracks(d)) }
-                }
-                HeroButton(Icons.Rounded.Shuffle, "Shuffle", c.secondaryContainer, c.onSecondaryContainer, 16) {
-                    scope.launch { player.play(vm.allTracks(d), shuffled = true) }
-                }
-                if (canMix(d.artist.id)) {
-                    val startMix = rememberStartMix()
-                    HeroButton(Icons.Rounded.Radio, "Mix", c.secondaryContainer, c.onSecondaryContainer, 16) {
-                        startMix(MixSeed(d.artist.id, d.artist.name, d.artist.name))
-                    }
-                }
-            }
+            ArtistActions(vm, d, Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).rise(parts[1].value, px))
         }
         if (d.topTracks.isNotEmpty()) {
             item(key = "topTitle") { SectionTitle("Top songs", Modifier.rise(parts[2].value, px)) }
@@ -253,16 +256,122 @@ private fun ArtistContent(
                 Column(Modifier.rise(parts[4].value, px)) {
                     SectionTitle("Similar artists")
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        items(d.similar, key = { "sim" + it.id }) { a ->
-                            Column(Modifier.width(96.dp).clickable { onArtist(a.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Cover(a.cover, Modifier.size(96.dp), CircleShape, Icons.Rounded.Person)
-                                Text(a.name, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 2,
-                                    textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                            }
+                        items(d.similar, key = { "sim" + it.id }) { a -> SimilarArtist(a, onArtist) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Play, Shuffle y Mix (si el servidor sabe hacer mezclas de este artista). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ArtistActions(vm: ArtistViewModel, d: ArtistDetail, modifier: Modifier = Modifier, playFocus: FocusRequester? = null) {
+    val player = LocalPlayer.current
+    val scope = rememberCoroutineScope()
+    val c = MaterialTheme.colorScheme
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HeroButton(
+            Icons.Rounded.PlayArrow, "Play", c.primary, c.onPrimary, 28,
+            modifier = if (playFocus != null) Modifier.focusRequester(playFocus) else Modifier,
+        ) {
+            // Sin canciones populares (artistas pequeños o del teléfono): todas, álbum por álbum.
+            if (d.topTracks.isNotEmpty()) player.play(d.topTracks) else scope.launch { player.play(vm.allTracks(d)) }
+        }
+        HeroButton(Icons.Rounded.Shuffle, "Shuffle", c.secondaryContainer, c.onSecondaryContainer, 16) {
+            scope.launch { player.play(vm.allTracks(d), shuffled = true) }
+        }
+        if (canMix(d.artist.id)) {
+            val startMix = rememberStartMix()
+            HeroButton(Icons.Rounded.Radio, "Mix", c.secondaryContainer, c.onSecondaryContainer, 16) {
+                startMix(MixSeed(d.artist.id, d.artist.name, d.artist.name))
+            }
+        }
+    }
+}
+
+/** Artista parecido: foto redonda y nombre; con el mando, un marco marca el foco. */
+@Composable
+private fun SimilarArtist(a: Artist, onArtist: (String) -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Column(
+        Modifier.width(96.dp).clickable(interactionSource = source, indication = null) { onArtist(a.id) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Cover(a.cover, Modifier.size(96.dp).focusFrame(source, CircleShape), CircleShape, Icons.Rounded.Person)
+        Text(a.name, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 2,
+            textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/**
+ * Artista en la tele: la foto queda fija de fondo (a la derecha, fundida con el color de la pantalla)
+ * y nada se desplaza, así el foco nunca la saca de la vista. Arriba a la izquierda el logo (o el
+ * nombre), los datos y Play / Shuffle / Mix (foco inicial en Play); abajo, "Albums" en Cover Flow
+ * (◀ ▶ y OK) o "Similar artists", según la pestaña. ↑ y ↓ pasan de los botones a las pestañas y al
+ * carrusel.
+ */
+@Composable
+private fun ArtistTv(
+    vm: ArtistViewModel, d: ArtistDetail, padding: PaddingValues, logo: String?, onLogoError: () -> Unit,
+    onAlbum: (String) -> Unit, onArtist: (String) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val songs = d.albums.sumOf { it.songCount }
+    val playFocus = remember { FocusRequester() }
+    LaunchedEffect(d.artist.id) { kotlinx.coroutines.delay(80); runCatching { playFocus.requestFocus() } }
+    val tabs = buildList { if (d.albums.isNotEmpty()) add("Albums"); if (d.similar.isNotEmpty()) add("Similar artists") }
+    var tab by remember(d.artist.id) { mutableStateOf(0) }
+    Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+        Cover(d.image, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).fillMaxHeight(), androidx.compose.ui.graphics.RectangleShape, Icons.Rounded.Person)
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to c.surface, 0.28f to c.surface, 0.55f to c.surface.copy(alpha = 0.6f), 0.85f to Color.Transparent)))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 0.62f to c.surface.copy(alpha = 0.85f), 1f to c.surface)))
+        Column(Modifier.fillMaxSize().padding(start = 40.dp, top = 36.dp)) {
+            Column(Modifier.width(500.dp)) {
+                ArtistName(d.artist.name, logo, onLogoError)
+                Text(
+                    listOfNotNull(
+                        if (d.albums.size == 1) "1 album" else "${d.albums.size} albums",
+                        songs.takeIf { it > 0 }?.let { if (it == 1) "1 song" else "$it songs" },
+                    ).joinToString(" · "),
+                    fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
+                )
+                ArtistActions(vm, d, Modifier.padding(top = 18.dp), playFocus)
+            }
+            Spacer(Modifier.weight(1f))
+            if (tabs.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tabs.forEachIndexed { i, t -> TvTab(t, tab == i) { tab = i } }
+                }
+                Box(Modifier.fillMaxWidth().height(232.dp).padding(top = 10.dp, end = 40.dp)) {
+                    when (tabs.getOrNull(tab)) {
+                        "Albums" -> CoverFlow(d.albums, onAlbum, coverSize = 140.dp, reflectionHeight = 26.dp)
+                        "Similar artists" -> LazyRow(contentPadding = PaddingValues(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                            items(d.similar, key = { "sim" + it.id }) { a -> SimilarArtist(a, onArtist) }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Pestaña de la tele (Albums / Similar artists): elegida con fondo tonal, blanca con el foco; el foco la elige. */
+@Composable
+private fun TvTab(label: String, selected: Boolean, onSelect: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    LaunchedEffect(focused) { if (focused) onSelect() }
+    Surface(
+        onClick = onSelect, interactionSource = source, shape = RoundedCornerShape(18.dp),
+        color = when { focused -> c.onSurface; selected -> c.secondaryContainer; else -> Color.Transparent },
+        contentColor = when { focused -> c.surface; selected -> c.onSecondaryContainer; else -> c.onSurfaceVariant },
+        modifier = Modifier.height(36.dp),
+    ) {
+        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            Text(label, fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(600))
         }
     }
 }
@@ -330,13 +439,19 @@ private class NameSlot {
 }
 
 @Composable
-private fun HeroButton(icon: ImageVector, label: String, container: Color, content: Color, radius: Int, enabled: Boolean = true, onClick: () -> Unit) {
+private fun HeroButton(
+    icon: ImageVector, label: String, container: Color, content: Color, radius: Int, enabled: Boolean = true,
+    modifier: Modifier = Modifier, onClick: () -> Unit,
+) {
     val source = remember { MutableInteractionSource() }
+    // Con el mando: un borde claro marca el botón con el foco (el ripple apenas se ve).
+    val focused by source.collectIsFocusedAsState()
     val scale by pressScale(source)
     val bg by animateColorAsState(if (enabled) container else container.copy(alpha = 0.4f), label = "btn")
     Surface(
         onClick = onClick, enabled = enabled, shape = RoundedCornerShape(radius.dp), color = bg, contentColor = content, interactionSource = source,
-        modifier = Modifier.height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+        border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null,
+        modifier = modifier.height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale },
     ) {
         Row(Modifier.padding(horizontal = if (radius > 20) 22.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))

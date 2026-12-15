@@ -1,5 +1,13 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -112,7 +120,10 @@ fun WaveSeek(
     val shown = (drag ?: progress).coerceIn(0f, 1f)
     val waving = playing && drag == null
     val amp by animateFloatAsState(if (waving) 1f else 0f, m.defaultSpatialSpec(), label = "amp")
-    val thumb by animateDpAsState(if (drag != null) 28.dp else 20.dp, m.fastSpatialSpec(), label = "thumb")
+    // Con el mando: la barra recibe el foco (marca más alta) y ◀ ▶ mueven un 2 %.
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val thumb by animateDpAsState(if (drag != null || focused) 28.dp else 20.dp, m.fastSpatialSpec(), label = "thumb")
     val phase = remember { Animatable(0f) }
     // La onda avanza una longitud cada 1,2 s solo mientras suena (en pausa no se redibuja).
     LaunchedEffect(waving) {
@@ -123,6 +134,15 @@ fun WaveSeek(
     }
     Canvas(
         modifier.fillMaxWidth().height(32.dp)
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    Key.DirectionLeft -> { onSeek((shown - 0.02f).coerceAtLeast(0f)); true }
+                    Key.DirectionRight -> { onSeek((shown + 0.02f).coerceAtMost(1f)); true }
+                    else -> false
+                }
+            }
+            .focusable(interactionSource = source)
             .pointerInput(Unit) { detectTapGestures { o -> onSeek((o.x / size.width).coerceIn(0f, 1f)) } }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
@@ -152,6 +172,7 @@ fun WaveSeek(
         val lineStart = x + 8.dp.toPx()
         if (lineStart < size.width - stroke / 2) drawLine(track, Offset(lineStart, mid), Offset(size.width - stroke / 2, mid), stroke, StrokeCap.Round)
         val h = thumb.toPx()
+        if (focused) drawCircle(color.copy(alpha = 0.25f), 18.dp.toPx(), Offset(x, mid))
         drawRoundRect(color, Offset(x - 2.dp.toPx(), mid - h / 2), Size(4.dp.toPx(), h), CornerRadius(2.dp.toPx()))
     }
 }

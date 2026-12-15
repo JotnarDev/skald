@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.home
 
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+
 import dev.jotnar.skald.ui.components.focusFrame
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateDpAsState
@@ -105,7 +107,7 @@ fun HomeScreen(
     val downloadsRepo = dev.jotnar.skald.ui.components.LocalDownloads.current
     val allDownloads by (downloadsRepo?.groups ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())).collectAsStateWithLifecycle()
     val downloaded = allDownloads.filter { it.complete }
-    PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
+    dev.jotnar.skald.ui.components.RefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
         val empty = vm.continueItems.isEmpty() && vm.recentlyPlayed.isEmpty() && vm.recentlyAdded.isEmpty() && vm.newEpisodes.isEmpty() && downloaded.isEmpty()
         when {
             vm.loading && empty -> CenteredLoading()
@@ -242,6 +244,10 @@ private fun CardBody(
     modifier: Modifier, cover: String?, icon: ImageVector, label: String, title: String, subtitle: String, progress: Progress?,
     playing: Boolean, isPlaying: Boolean, starting: Boolean, onOpen: () -> Unit, onPlay: () -> Unit,
 ) {
+    if (dev.jotnar.skald.ui.components.LocalLayout.current.tv) {
+        TvContinueCard(modifier, cover, icon, label, title, subtitle, progress, playing, isPlaying, starting, onPlay)
+        return
+    }
     val c = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val scale by pressScale(source)
@@ -359,4 +365,43 @@ private fun NothingYet() = Column(
     Text("Play something and it will show up here.", style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
     Spacer(Modifier.height(8.dp))
+}
+
+/**
+ * "Continue listening" en la tele (tablero TV · Home): tarjeta ancha con la portada, el tipo, el
+ * título, lo que queda y la barra; OK reanuda (o pausa si ya suena). Con foco crece y lleva marco blanco.
+ */
+@Composable
+private fun TvContinueCard(
+    modifier: Modifier, cover: String?, icon: ImageVector, label: String, title: String, subtitle: String, progress: Progress?,
+    playing: Boolean, isPlaying: Boolean, starting: Boolean, onPlay: () -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (focused) 1.05f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tvCard")
+    Surface(
+        onClick = onPlay, interactionSource = source, shape = RoundedCornerShape(22.dp), color = c.primaryContainer.copy(alpha = 0.35f),
+        border = if (focused) androidx.compose.foundation.BorderStroke(3.dp, c.onSurface) else null,
+        modifier = modifier.width(300.dp).height(112.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(contentAlignment = Alignment.Center) {
+                Cover(cover, Modifier.size(84.dp), RoundedCornerShape(14.dp), icon)
+                if (starting) LoadingIndicator(Modifier.size(32.dp))
+            }
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (playing) Box(Modifier.padding(end = 6.dp).size(15.dp), contentAlignment = Alignment.Center) { EqualizerBars(c.primary, isPlaying) }
+                    else Icon(icon, null, tint = c.primary, modifier = Modifier.padding(end = 6.dp).size(15.dp))
+                    Text(label, fontFamily = GoogleSans, fontSize = 12.sp, fontWeight = FontWeight(600), color = c.primary)
+                }
+                Text(title, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight(600), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                Text(subtitle, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (progress != null) Box(Modifier.padding(top = 9.dp).fillMaxWidth().height(4.dp).background(c.outlineVariant, RoundedCornerShape(4.dp))) {
+                    Box(Modifier.fillMaxWidth(progress.fraction.toFloat().coerceIn(0f, 1f)).height(4.dp).background(c.primary, RoundedCornerShape(4.dp)))
+                }
+            }
+        }
+    }
 }

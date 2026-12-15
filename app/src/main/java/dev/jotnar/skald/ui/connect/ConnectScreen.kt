@@ -1,5 +1,9 @@
 package dev.jotnar.skald.ui.connect
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material.icons.outlined.Home
@@ -139,9 +143,11 @@ fun ConnectScreen(
         unfocusedBorderColor = c.outline, unfocusedLabelColor = c.onSurfaceVariant,
     )
 
+    // En la tele el teclado ocupa la pantalla: hacerle hueco sube y baja el formulario sin parar (temblor).
+    val tv = dev.jotnar.skald.ui.components.LocalLayout.current.tv
+    androidx.compose.runtime.CompositionLocalProvider(LocalTvKeyboard provides tv) {
     Surface(color = c.background, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+        val intro: @Composable ColumnScope.() -> Unit = {
                 SetupHeader(onBack, step, total, accent)
                 if (total == 0) Spacer(Modifier.height(20.dp))
                 StepIcon(
@@ -162,6 +168,8 @@ fun ConnectScreen(
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp).rise(parts[1].value, px),
                 )
 
+        }
+        val fields: @Composable ColumnScope.() -> Unit = {
                 val port = if (music) 4533 else 13378
                 AddressField(
                     value = vm.url, onChange = { vm.url = it; vm.edited() },
@@ -195,7 +203,7 @@ fun ConnectScreen(
                         enabled = !working,
                         shape = SkaldShapes.field,
                         colors = fieldColors,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false),
+                        keyboardOptions = KeyboardOptions(showKeyboardOnFocus = !LocalTvKeyboard.current, imeAction = ImeAction.Next, autoCorrectEnabled = false),
                         modifier = Modifier.fillMaxWidth().padding(top = 20.dp).rise(parts[4].value, px)
                             .semantics { contentType = ContentType.Username },
                     )
@@ -217,7 +225,7 @@ fun ConnectScreen(
                             )
                         }
                     },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+                    keyboardOptions = KeyboardOptions(showKeyboardOnFocus = !LocalTvKeyboard.current, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
                     onKeyboardAction = { if (vm.canContinue) proceed() },
                     modifier = Modifier.fillMaxWidth().padding(top = 20.dp).rise(parts[5].value, px)
                         .semantics { contentType = ContentType.Password },
@@ -240,10 +248,8 @@ fun ConnectScreen(
                     LibrariesCard(absShow, accent, onAbsShow, Modifier.padding(top = 20.dp).rise(parts[6].value, px))
                 }
                 Spacer(Modifier.height(20.dp))
-            }
-
-            // Pie fijo: nota del cifrado y botones (suben con el teclado).
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) {
+        }
+        val footer: @Composable ColumnScope.() -> Unit = {
                 KeystoreNote(Modifier.rise(parts[7].value, px))
                 Row(Modifier.rise(parts[8].value, px), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     PillButton(
@@ -271,10 +277,27 @@ fun ConnectScreen(
                         ButtonMorph(shown, if (total > 0) "Continue" else "Save", 600, color)
                     }
                 }
+        }
+        // Tele (tablero TV · Connect server): explicación a la izquierda y los campos a la derecha; el
+        // teclado de la tele solo sale al pulsar OK en un campo, y el formulario no se mueve.
+        if (tv) Row(Modifier.fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 24.dp)) {
+            Column(Modifier.width(330.dp).verticalScroll(rememberScrollState())) { intro() }
+            Column(Modifier.weight(1f).fillMaxHeight().padding(start = 40.dp).verticalScroll(rememberScrollState())) {
+                fields()
+                footer()
             }
+        } else Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+                intro()
+                fields()
+            }
+
+            // Pie fijo: nota del cifrado y botones (suben con el teclado).
+            Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) { footer() }
         }
     }
 
+    }
     if (state is ConnectState.ConfirmCleartext) {
         AlertDialog(
             onDismissRequest = vm::dismissCleartext,
@@ -323,7 +346,7 @@ private fun AddressField(
             }
         },
         singleLine = true, enabled = enabled, shape = SkaldShapes.field, colors = colors,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(showKeyboardOnFocus = !LocalTvKeyboard.current, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
         modifier = modifier.fillMaxWidth(),
     )
 }
@@ -455,3 +478,6 @@ private fun StatusRow(icon: ImageVector, title: String, detail: String, containe
         }
     }
 }
+
+/** En la tele, el teclado sale al pulsar OK en un campo, no al pasar por él con el mando. */
+private val LocalTvKeyboard = androidx.compose.runtime.compositionLocalOf { false }

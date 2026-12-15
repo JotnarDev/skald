@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
+
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
@@ -47,6 +49,32 @@ val LocalSelectedAlbum = staticCompositionLocalOf<String?> { null }
  */
 fun Modifier.focusFrame(source: androidx.compose.foundation.interaction.InteractionSource, shape: androidx.compose.ui.graphics.Shape, selected: Boolean = false): Modifier = composed {
     val focused by source.collectIsFocusedAsState()
-    val color = androidx.compose.material3.MaterialTheme.colorScheme.primary
-    if (focused || selected) this.border(if (focused) 3.dp else 2.dp, if (focused) color else color.copy(alpha = 0.7f), shape) else this
+    val c = androidx.compose.material3.MaterialTheme.colorScheme
+    // Tablero "16 · TV": con foco, marco blanco (el color del texto) y la portada crece un 8 %.
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        if (focused) 1.08f else 1f, androidx.compose.material3.MaterialTheme.motionScheme.fastSpatialSpec(), label = "focusFrame",
+    )
+    this.graphicsLayer { scaleX = scale; scaleY = scale }.then(
+        when {
+            focused -> Modifier.border(3.dp, c.onSurface, shape)
+            selected -> Modifier.border(2.dp, c.primary.copy(alpha = 0.7f), shape)
+            else -> Modifier
+        },
+    )
+}
+
+/**
+ * "Tirar para refrescar" solo con el dedo: en la tele, subir mucho con el mando lo hacía aparecer.
+ * Allí es una caja normal (cada pantalla tiene su propio botón o se refresca sola).
+ */
+@androidx.compose.material3.ExperimentalMaterial3Api
+@Composable
+fun RefreshBox(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    if (LocalLayout.current.tv) androidx.compose.foundation.layout.Box(modifier, content = content)
+    else androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = modifier, content = content)
 }
