@@ -151,6 +151,13 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, skipper, object : MediaLibrarySession.Callback {
                 override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
                     val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                    // Controles de otras apps con un MediaController de Android (islas, widgets, relojes): para
+                    // tener uno, el usuario ya les dio acceso a las notificaciones. Media3 no puede comprobarlo
+                    // (Android ya no deja leer esa lista) y los trataría como desconocidos: solo lectura, y
+                    // play, pausa o siguiente se ignorarían sin avisar.
+                    if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+                        result.setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+                    }
                     // Solo la propia app (y su notificación) recibe además las órdenes del temporizador.
                     if (session.isMediaNotificationController(controller) || controller.packageName == packageName) {
                         result.setAvailableSessionCommands(
