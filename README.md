@@ -26,7 +26,7 @@ It runs on phones, tablets and Android TV, and in the car with Android Auto.
   <img src="site/img/tablet-music.webp" width="720" alt="Tablet layout: library and album side by side">
 </p>
 
-> **Status:** version 0.2.0. All ten planned milestones are done and the app is in daily use;
+> **Status:** version 0.3.0. All ten planned milestones are done and the app is in daily use;
 > tablet and TV layouts are new in this version. Next: a desktop version. See the [roadmap](#roadmap).
 
 ## Download
@@ -169,6 +169,13 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Runs on Android 9 or newer (was 12), so it works on older TV sticks
 - One APK per device type in each release
 - A [website](https://jotnardev.github.io/skald/), built from [`site/`](site/) and published with GitHub Pages
+
+**Version 0.3.0**
+- Android TV screens designed for the remote: a side menu that opens when you reach it, white focus,
+  an A–Z strip in the library, an on-screen keyboard with voice search, and big player controls
+- Artist pages on TV with a fixed backdrop and the Cover Flow driven by the remote
+- Headphone buttons resume playback even after the player has been idle for a long time
+- Media controls from other apps (dynamic islands, widgets, watches) work
 
 **Next:** a desktop version for Linux and Windows. Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
