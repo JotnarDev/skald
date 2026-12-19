@@ -122,6 +122,7 @@ class SettingsStore(private val context: Context) {
         val cacheMb = intPreferencesKey("cache_mb")
         val taggerUrl = stringPreferencesKey("tagger_url")
         val showMissingAlbums = booleanPreferencesKey("show_missing_albums")
+        val showTranslation = booleanPreferencesKey("show_translation")
         fun bookSpeed(id: String) = floatPreferencesKey("book_speed:$id")
         fun bookSilence(id: String) = booleanPreferencesKey("book_silence:$id")
         fun bookBoost(id: String) = booleanPreferencesKey("book_boost:$id")
@@ -153,6 +154,11 @@ class SettingsStore(private val context: Context) {
     val showMissingAlbums: Flow<Boolean> = context.settingsStore.data.map { it[K.showMissingAlbums] ?: true }.distinctUntilChanged()
 
     suspend fun setShowMissingAlbums(on: Boolean) { context.settingsStore.edit { it[K.showMissingAlbums] = on } }
+
+    /** Traducción de Music Tags debajo de la letra (se recuerda entre canciones). */
+    val showTranslation: Flow<Boolean> = context.settingsStore.data.map { it[K.showTranslation] ?: true }.distinctUntilChanged()
+
+    suspend fun setShowTranslation(on: Boolean) { context.settingsStore.edit { it[K.showTranslation] = on } }
 
     val data: Flow<DataPrefs> = context.settingsStore.data.map {
         DataPrefs(it[K.wifiKbps] ?: 0, it[K.mobileKbps] ?: 0, it[K.aheadSongs] ?: 3, it[K.aheadMinutes] ?: 30, it[K.cacheMb] ?: 2048)

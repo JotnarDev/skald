@@ -117,6 +117,7 @@ fun NowPlayingScreen(
     onQueue: () -> Unit,
     onArtist: (String) -> Unit,
     onAlbum: (String) -> Unit,
+    translations: dev.jotnar.skald.data.music.TranslationSource? = null,
 ) {
     val player = LocalPlayer.current
     val now = player.current
@@ -291,7 +292,7 @@ fun NowPlayingScreen(
                     val musicPrefs by settings.music.collectAsStateWithLifecycle(initialValue = dev.jotnar.skald.data.settings.MusicPrefs())
                     when (panelTab) {
                         0 -> QueueTabs(queueTab, { queueTab = it }, settings, Modifier.fillMaxSize())
-                        1 -> LyricsPanel(repo, musicPrefs.lyricsOnline, Modifier.fillMaxSize())
+                        1 -> LyricsPanel(repo, musicPrefs.lyricsOnline, Modifier.fillMaxSize(), translations, settings)
                         else -> {
                             val startMix = dev.jotnar.skald.ui.music.rememberStartMix()
                             DetailsSheet(

@@ -85,6 +85,7 @@ import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SurroundSound
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -285,7 +286,7 @@ private fun PlayerBottom(
 
 /** Cabecera compacta de Letra y Cola: portada 56 (vuelve al reproductor), título, consola y favorito. */
 @Composable
-private fun CompactHeader(cover: String?, title: String, sub: String, onBack: () -> Unit, onConsole: () -> Unit, heart: (@Composable () -> Unit)?, modifier: Modifier) {
+private fun CompactHeader(cover: String?, title: String, sub: String, onBack: () -> Unit, onConsole: () -> Unit, heart: (@Composable () -> Unit)?, modifier: Modifier, extra: (@Composable () -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     Row(modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp).height(64.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Cover(cover, Modifier.size(56.dp).clickable(onClick = onBack), RoundedCornerShape(16.dp))
@@ -293,6 +294,7 @@ private fun CompactHeader(cover: String?, title: String, sub: String, onBack: ()
             Text(title, style = rd(18, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, style = rd(14), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        extra?.invoke()
         RdIconButton(Icons.Rounded.Tune, "Sound console", onConsole, size = 44.dp, bg = c.s2, fg = c.onSurface, iconSize = 22.dp)
         heart?.invoke()
     }
@@ -353,6 +355,7 @@ fun RdMusicPlayer(graph: AppGraph, onClose: () -> Unit, onArtist: (String) -> Un
         value = null
         value = runCatching { repo.lyrics(now.id, now.title, now.artist, now.album, player.durationMs, prefs.lyricsOnline) }
     }
+    val tr = dev.jotnar.skald.ui.player.rememberTranslation(graph.translations, graph.settings, now.artist, now.album, now.title)
     var mode by rememberSaveable { mutableIntStateOf(0) }
     var console by remember { mutableStateOf(false) }
     var output by remember { mutableStateOf(false) }
@@ -385,17 +388,21 @@ fun RdMusicPlayer(graph: AppGraph, onClose: () -> Unit, onArtist: (String) -> Un
                     1 -> Box(Modifier.fillMaxSize()) {
                         RdBackdrop(now.cover, 0.5f)
                         Column(Modifier.fillMaxSize()) {
-                            CompactHeader(now.cover, now.title, now.artist, { mode = 0 }, { console = true }, heart, Modifier.dragToClose(drag, onClose))
+                            CompactHeader(now.cover, now.title, now.artist, { mode = 0 }, { console = true }, heart, Modifier.dragToClose(drag, onClose), extra = if (tr.available) ({
+                                // "Show translation": se enciende con el color primario y se recuerda entre canciones.
+                                RdIconButton(Icons.Rounded.Translate, if (tr.show) "Hide translation" else "Show translation", tr.toggle, size = 44.dp,
+                                    bg = if (tr.show) c.primary else c.s2, fg = if (tr.show) c.onPrimary else c.onSurface, iconSize = 22.dp)
+                            }) else null)
                             Box(Modifier.weight(1f).padding(top = 8.dp)) {
                                 val l = lyrics?.getOrNull()
                                 when {
                                     lyrics == null -> dev.jotnar.skald.ui.music.CenteredLoading()
                                     l == null -> Text(if (lyrics?.isFailure == true) "Couldn't load the lyrics." else "No lyrics for this song.", style = rd(16), color = c.onv, modifier = Modifier.align(Alignment.Center))
-                                    else -> LyricLines(l, 1f, start = 24.dp)
+                                    else -> LyricLines(l, 1f, start = 24.dp, translation = tr.shown)
                                 }
                             }
                             lyrics?.getOrNull()?.let { l ->
-                                Text(listOfNotNull(if (l.synced) "Synced" else "Not synced", l.source).joinToString(" · "), style = rd(13), color = c.onv, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
+                                Text(listOfNotNull(if (l.synced) "Synced" else "Not synced", l.source, tr.shown?.let { "${it.language} translation by Music Tags" }).joinToString(" · "), style = rd(13), color = c.onv, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
                             }
                         }
                     }

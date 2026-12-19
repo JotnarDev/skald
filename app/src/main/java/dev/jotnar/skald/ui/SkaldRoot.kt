@@ -367,6 +367,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     onQueue = { backStack.add(QueueKey) },
                     onArtist = { open(ArtistKey(it)) },
                     onAlbum = { open(AlbumKey(it)) },
+                    translations = graph.translations,
                 )
             }
             entry<SearchKey> {
@@ -451,7 +452,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<QueueKey>(metadata = slideUp) { QueueScreen(onClose = back, settings = graph.settings) }
             entry<LyricsKey>(metadata = slideUp) {
                 val music by graph.settings.music.collectAsStateWithLifecycle(initialValue = null)
-                music?.let { LyricsScreen(graph.music, onClose = back, online = it.lyricsOnline) }
+                music?.let { LyricsScreen(graph.music, onClose = back, online = it.lyricsOnline, translations = graph.translations, settings = graph.settings) }
             }
             entry<SettingsKey> {
                 if (phone) dev.jotnar.skald.ui.rd.RdSettings(
