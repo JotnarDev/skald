@@ -63,8 +63,11 @@ class ServerRoutesTest {
         setUp()
         assertEquals(Which.Away, routes.routes.value["srv"]!!.using)
         assertEquals("away", get("/rest/stream?id=42"))
-        val last = generateSequence { away.takeRequest(0, java.util.concurrent.TimeUnit.MILLISECONDS) }.last()
-        assertEquals("/rest/stream?id=42", last.target)
+        // El servidor de prueba puede registrar la petición un instante después de responder: se espera
+        // hasta 1 s a la del stream en vez de leer lo que haya en ese momento (fallaba a veces).
+        val stream = generateSequence { away.takeRequest(1, java.util.concurrent.TimeUnit.SECONDS) }
+            .firstOrNull { it.target.startsWith("/rest/stream") }
+        assertEquals("/rest/stream?id=42", stream?.target)
     }
 
     @Test fun failedRequestSwitchesAndRetriesOnce() {
