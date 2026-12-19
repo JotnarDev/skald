@@ -112,14 +112,16 @@ fun NewSmartSheet(onDismiss: () -> Unit, onPick: (SmartList) -> Unit) {
 
 // ---------- Lista ----------
 
-class SmartListViewModel(private val repo: MusicRepository, private val store: SmartListStore, val id: String) : ViewModel() {
-    var list by mutableStateOf(store.get(id))
+class SmartListViewModel(private val repo: MusicRepository, private val store: SmartListStore, val id: String, private val preset: SmartList? = null) : ViewModel() {
+    /** Lista fija de la pestaña Música del teléfono (Songs, Most played…): no se edita ni se borra. */
+    val isPreset get() = preset != null
+    var list by mutableStateOf(preset ?: store.get(id))
         private set
     var state by mutableStateOf<Loadable<List<Track>>>(Loadable.Loading)
         private set
 
     init {
-        viewModelScope.launch {
+        if (preset != null) load() else viewModelScope.launch {
             store.state.collect { s ->
                 val l = s.lists.firstOrNull { it.id == id }
                 if (l != list || state is Loadable.Loading) { list = l; load() }
@@ -153,7 +155,7 @@ fun SmartListScreen(vm: SmartListViewModel, onBack: () -> Unit, onEdit: (SmartLi
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
                 actions = {
                     IconButton(onClick = { vm.load(fresh = true) }) { Icon(Icons.Rounded.Refresh, contentDescription = "Refresh") }
-                    Box {
+                    if (!vm.isPreset) Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Smart list options") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Edit rules") }, leadingIcon = { Icon(Icons.Rounded.Tune, null) }, onClick = { menu = false; onEdit(l) })

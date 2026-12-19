@@ -55,6 +55,20 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
         }
     }
 
+    /**
+     * Sesiones de escucha del usuario (GET /api/me/listening-sessions), las más recientes primero.
+     * Solo lectura: es el tiempo que Audiobookshelf ya guarda; Replay lo suma a lo contado en el teléfono.
+     */
+    suspend fun listeningSessions(pages: Int = 3): List<AListeningSession> {
+        val out = mutableListOf<AListeningSession>()
+        for (page in 0 until pages) {
+            val r = get(AListeningSessions.serializer(), "api/me/listening-sessions", "itemsPerPage" to "100", "page" to "$page") ?: break
+            out += r.sessions
+            if (r.sessions.size < 100 || page + 1 >= r.numPages) break
+        }
+        return out
+    }
+
     fun coverUrl(itemId: String, width: Int = 600) = url("api/items/$itemId/cover", "width" to "$width").toString()
 
     /** Marcador en el libro (POST /api/me/item/:id/bookmark), solo al tocar "Bookmark". */

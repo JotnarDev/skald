@@ -108,3 +108,19 @@ import kotlinx.serialization.Serializable
     val sdkVersion: Int,
 )
 @Serializable data class ASyncRequest(val currentTime: Double, val timeListened: Double, val duration: Double)
+
+@Serializable data class AListeningSessions(val sessions: List<AListeningSession> = emptyList(), val numPages: Int = 1)
+
+/** Una sesión de escucha: [timeListening] en segundos, [updatedAt] en milisegundos. */
+@Serializable data class AListeningSession(
+    val libraryItemId: String? = null,
+    val episodeId: String? = null,
+    val mediaType: String? = null,
+    val displayTitle: String? = null,
+    val displayAuthor: String? = null,
+    val timeListening: Double = 0.0,
+    val startedAt: Long = 0,
+    val updatedAt: Long = 0,
+    val duration: Double = 0.0,
+    val currentTime: Double = 0.0,
+)

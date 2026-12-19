@@ -184,6 +184,11 @@ class BookRepository(
         l.setFinished(itemId, episodeId, finished)
     }
 
+    /** Para Replay: sesiones de escucha de Audiobookshelf (solo lectura). Vacío sin conexión. */
+    suspend fun listeningSessions(): List<dev.jotnar.skald.data.abs.AListeningSession> = lib()?.listeningSessions().orEmpty()
+
+    suspend fun coverOf(itemId: String): String? = lib()?.coverUrl(itemId, 300)
+
     suspend fun addBookmark(itemId: String, timeSec: Int, title: String) {
         (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).addBookmark(itemId, timeSec, title)
     }

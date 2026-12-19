@@ -40,10 +40,10 @@ fun rememberCoverSeed(url: String?): Color? {
  * se animan al cambiar de canción. Sin portada usa el tema de la app.
  */
 @Composable
-fun CoverTheme(url: String?, dark: Boolean = true, content: @Composable () -> Unit) {
+fun CoverTheme(url: String?, dark: Boolean = true, style: PaletteStyle = PaletteStyle.Vibrant, content: @Composable () -> Unit) {
     val seed = rememberCoverSeed(url.takeIf { LocalCoverColors.current })
     val base = MaterialTheme.colorScheme
-    val target = seed?.let { dynamicColorScheme(seedColor = it, isDark = dark, style = PaletteStyle.Vibrant) }
+    val target = seed?.let { dynamicColorScheme(seedColor = it, isDark = dark, style = style) }
         ?.let { if (dark && LocalPureBlack.current) it.pureBlack() else it } ?: base
     MaterialTheme(colorScheme = target.animated(MaterialTheme.motionScheme.slowEffectsSpec()), content = content)
 }
@@ -55,7 +55,10 @@ private fun ColorScheme.animated(spec: AnimationSpec<Color>): ColorScheme {
         primary = a(primary), onPrimary = a(onPrimary),
         primaryContainer = a(primaryContainer), onPrimaryContainer = a(onPrimaryContainer),
         secondaryContainer = a(secondaryContainer), onSecondaryContainer = a(onSecondaryContainer),
-        tertiary = a(tertiary),
+        secondary = a(secondary), onSecondary = a(onSecondary),
+        tertiary = a(tertiary), tertiaryContainer = a(tertiaryContainer), onTertiaryContainer = a(onTertiaryContainer),
+        onBackground = a(onBackground), surfaceDim = a(surfaceDim), surfaceBright = a(surfaceBright),
+        surfaceContainerLowest = a(surfaceContainerLowest), outline = a(outline), surfaceVariant = a(surfaceVariant),
         background = a(background), surface = a(surface), onSurface = a(onSurface), onSurfaceVariant = a(onSurfaceVariant),
         surfaceContainerLow = a(surfaceContainerLow), surfaceContainer = a(surfaceContainer),
         surfaceContainerHigh = a(surfaceContainerHigh), surfaceContainerHighest = a(surfaceContainerHighest),

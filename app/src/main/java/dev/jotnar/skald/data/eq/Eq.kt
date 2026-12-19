@@ -37,6 +37,8 @@ import kotlin.math.sqrt
 }
 
 object Presets {
+    /** Las diez bandas de la consola (Hz). */
+    val BANDS = listOf(32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
     val Flat = EqPreset("flat", "Flat", 0.0, emptyList())
     val BassBoost = EqPreset("bass", "Bass boost", -5.0, listOf(EqFilter(FilterType.LowShelf, 105.0, 6.0, 0.7)))
     val Treble = EqPreset("treble", "Treble", -4.0, listOf(EqFilter(FilterType.HighShelf, 8000.0, 5.0, 0.7)))
@@ -44,8 +46,21 @@ object Presets {
         "vocal", "Vocal", -3.0,
         listOf(EqFilter(FilterType.LowShelf, 120.0, -2.0, 0.7), EqFilter(FilterType.Peak, 2500.0, 3.0, 1.0), EqFilter(FilterType.Peak, 7000.0, -1.0, 2.0)),
     )
-    val builtIn = listOf(Flat, BassBoost, Treble, Vocal)
+    val Rock get() = graphic(listOf(4.0, 3.0, 1.0, -1.0, -2.0, -1.0, 1.0, 3.0, 4.0, 4.0), "rock", "Rock")
+    val builtIn by lazy { listOf(Flat, BassBoost, Treble, Vocal, Rock) }
     const val CUSTOM = "custom"
+
+    /** Un ajuste de diez bandas (picos de Q 1.4) con el preamp justo para no saturar. */
+    fun graphic(gains: List<Double>, id: String = CUSTOM, name: String = "Custom"): EqPreset {
+        val p = EqPreset(id, name, 0.0, BANDS.zip(gains).map { (f, g) -> EqFilter(FilterType.Peak, f, g, 1.4) })
+        return p.copy(preamp = p.safePreamp())
+    }
+}
+
+/** Las diez bandas de un ajuste: las suyas si es de la consola; si no, su curva leída en esas frecuencias. */
+fun EqPreset.bandGains(): List<Double> {
+    val own = filters.size == Presets.BANDS.size && filters.zip(Presets.BANDS).all { (f, b) -> f.type == FilterType.Peak && f.freq == b }
+    return if (own) filters.map { it.gain } else Presets.BANDS.map { (copy(preamp = 0.0).responseDb(it) * 10).toInt() / 10.0 }
 }
 
 /** Coeficientes de un biquad (normalizados por a0), según el "Audio EQ Cookbook" de R. Bristow-Johnson. */

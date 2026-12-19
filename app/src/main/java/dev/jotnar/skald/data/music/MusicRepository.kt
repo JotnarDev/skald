@@ -278,6 +278,11 @@ class MusicRepository(
         if (originOf(artistId) == Origin.Server) server()?.setStarred(rawId(artistId), on, "artistId")
     }
 
+    /** Álbum favorito (solo del servidor; al tocar el corazón). */
+    suspend fun setAlbumStarred(albumId: String, on: Boolean) {
+        if (originOf(albumId) == Origin.Server) server()?.setStarred(rawId(albumId), on, "albumId")
+    }
+
     /** Favoritos del servidor; null si no hay servidor. */
     suspend fun starred(): Starred? = server()?.starred()
 

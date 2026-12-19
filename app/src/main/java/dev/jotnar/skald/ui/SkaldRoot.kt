@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -92,11 +93,17 @@ import kotlinx.serialization.Serializable
 @Serializable data class PodcastKey(val id: String) : NavKey
 @Serializable data object QueueKey : NavKey
 @Serializable data object EqKey : NavKey
+/** Teléfono: una parte de Ajustes (secciones separadas por comas). */
+@Serializable data class SettingsSectionKey(val sections: String, val title: String) : NavKey
 @Serializable data object DevicesKey : NavKey
 @Serializable data object SearchKey : NavKey
 @Serializable data object DownloadsKey : NavKey
 @Serializable data class PlaylistKey(val id: String) : NavKey
 @Serializable data class SmartListKey(val id: String) : NavKey
+@Serializable data object ReplayKey : NavKey
+@Serializable data object ReplayStoryKey : NavKey
+/** Teléfono: una fila de la pestaña Música (Artists, Albums, Songs…). */
+@Serializable data class MusicListKey(val section: String) : NavKey
 @Serializable data class SmartEditKey(val list: dev.jotnar.skald.data.smart.SmartList, val isNew: Boolean) : NavKey
 
 /** Navegación de nivel superior (Navigation 3). */
@@ -111,6 +118,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     val absShow by graph.settings.absShow.collectAsStateWithLifecycle(initialValue = AbsShow())
     val player = LocalPlayer.current
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    val phone = dev.jotnar.skald.ui.rd.isPhone()
 
     // Configuración inicial: servidor de música → Audiobookshelf → música del teléfono → inicio.
     fun setupSteps(chosen: Sources): List<NavKey> {
@@ -129,7 +138,15 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
         while (backStack.lastOrNull().let { it is NowPlayingKey || it is LyricsKey || it is QueueKey }) backStack.removeAt(backStack.lastIndex)
         backStack.add(key)
     }
-    val mini: @Composable () -> Unit = { MiniPlayer(onOpen = { backStack.add(NowPlayingKey) }, onQueue = { backStack.add(QueueKey) }) }
+    // Teléfono: barra plegada (pestaña actual, mini reproductor y buscar) en las pantallas de detalle.
+    val toMain: () -> Unit = { while (backStack.size > 1 && backStack.last() !is MainKey) backStack.removeAt(backStack.lastIndex) }
+    val detailBar: @Composable () -> Unit = {
+        dev.jotnar.skald.ui.rd.RdDetailBar(dev.jotnar.skald.ui.rd.rdTab(tab), onNavigation = toMain,
+            onSearch = { if (backStack.lastOrNull() !is SearchKey) open(SearchKey) }, onOpenPlayer = { backStack.add(NowPlayingKey) })
+    }
+    val mini: @Composable () -> Unit = {
+        if (phone) detailBar() else MiniPlayer(onOpen = { backStack.add(NowPlayingKey) }, onQueue = { backStack.add(QueueKey) })
+    }
     // Tocar el widget abre el reproductor (si hay algo cargado y ya se pasó la bienvenida).
     LaunchedEffect(openPlayer) {
         if (openPlayer > 0 && backStack.lastOrNull() !is NowPlayingKey && backStack.firstOrNull() is MainKey) backStack.add(NowPlayingKey)
@@ -138,6 +155,9 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     val slideUp = NavDisplay.transitionSpec { sheetUp() } + NavDisplay.popTransitionSpec { sheetDown() } +
         NavDisplay.predictivePopTransitionSpec { _ -> sheetDown() }
 
+    // Teléfono: toda la app toma los colores de lo que suena (lienzo §17).
+    val baseDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    dev.jotnar.skald.ui.theme.CoverTheme(player.current?.cover.takeIf { phone }, dark = baseDark, style = com.materialkolor.PaletteStyle.TonalSpot) {
     NavDisplay(
         backStack = backStack,
         onBack = back,
@@ -169,7 +189,9 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 val absAcct by graph.accounts.audiobookshelf.collectAsStateWithLifecycle(initialValue = null)
                 val booksVm = viewModel(key = "books" + (absLibrary?.account?.id ?: "")) { BooksViewModel(graph.books, graph.settings) }
                 val podcastsVm = viewModel(key = "podcasts" + (absLibrary?.account?.id ?: "")) { PodcastsViewModel(graph.books, graph.settings) }
+                val replayVm = viewModel(key = "replay") { dev.jotnar.skald.ui.rd.ReplayViewModel(graph.replay, graph.books, absConnected) }
                 MainShell(
+                    selectedTab = tab, onSelectTab = { tab = it },
                     tabActions = { tab ->
                         if (tab == 2 && absConnected) dev.jotnar.skald.ui.books.BookSortButton(booksVm)
                         if (tab == 3 && absConnected) androidx.compose.material3.IconButton(onClick = podcastsVm::refresh) {
@@ -186,7 +208,19 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     miniPlayer = mini,
                     onOpenPlayer = { backStack.add(NowPlayingKey) },
                     home = { padding, selectTab -> signInAgain {
-                        HomeScreen(
+                        if (phone) {
+                            val plays by graph.replay.plays.collectAsStateWithLifecycle()
+                            val summary = remember(plays, replayVm.spoken) { replayVm.summary(plays, dev.jotnar.skald.data.replay.ReplayPeriod.Month) }
+                            dev.jotnar.skald.ui.rd.RdHome(
+                                vm = homeVm,
+                                sources = HomeSources(server = server != null && sources.server, local = sources.local, abs = absConnected),
+                                replay = summary, offline = offline.isNotEmpty(),
+                                onAlbum = { open(AlbumKey(it)) }, onBook = { open(BookKey(it)) }, onPodcast = { open(PodcastKey(it)) },
+                                onBooksTab = { selectTab(2) }, onMusicTab = { selectTab(1) },
+                                onSettings = { backStack.add(SettingsKey) }, onReplay = { backStack.add(ReplayKey) },
+                                contentPadding = padding,
+                            )
+                        } else HomeScreen(
                             vm = homeVm,
                             sources = HomeSources(server = server != null && sources.server, local = sources.local, abs = absConnected),
                             onAlbum = { open(AlbumKey(it)) },
@@ -200,6 +234,19 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         )
                     } },
                     music = { padding ->
+                        if (phone) {
+                            val smartState by graph.smart.state.collectAsStateWithLifecycle()
+                            var newSmart by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                            if (newSmart) dev.jotnar.skald.ui.smart.NewSmartSheet({ newSmart = false }) { newSmart = false; open(SmartEditKey(it, isNew = true)) }
+                            dev.jotnar.skald.ui.rd.RdMusicTab(
+                                vm = library, serverConnected = server != null && sources.server, localEnabled = sources.local,
+                                smartLists = smartState.lists, offline = offline.isNotEmpty(),
+                                onSection = { open(MusicListKey(it)) }, onDownloads = { backStack.add(DownloadsKey) }, onSettings = { backStack.add(SettingsKey) },
+                                onPlaylist = { open(PlaylistKey(it)) }, onSmart = { open(SmartListKey(it)) }, onNewSmart = { newSmart = true },
+                                contentPadding = padding,
+                            )
+                            return@MainShell
+                        }
                         // Tablet/tele en horizontal: biblioteca a la izquierda y el álbum al lado (lienzo "14 · Tablet").
                         // En la tele no: biblioteca a pantalla completa y el álbum en su propia pantalla (lienzo "16 · TV").
                         val expanded = dev.jotnar.skald.ui.components.LocalLayout.current.let { it.expanded && !it.tv }
@@ -240,10 +287,13 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         }
                     },
                     books = { padding ->
-                        signInAgain { BooksScreen(booksVm, absConnected, onBook = { open(BookKey(it)) }, contentPadding = padding) }
+                        if (phone) signInAgain { dev.jotnar.skald.ui.rd.RdBooksTab(booksVm, absConnected, offline.isNotEmpty(), onBook = { open(BookKey(it)) }, contentPadding = padding) }
+                        else signInAgain { BooksScreen(booksVm, absConnected, onBook = { open(BookKey(it)) }, contentPadding = padding) }
                     },
                     podcasts = { padding ->
-                        signInAgain { PodcastsScreen(podcastsVm, absConnected, onPodcast = { open(PodcastKey(it)) }, contentPadding = padding) }
+                        if (phone) signInAgain {
+                            dev.jotnar.skald.ui.rd.RdPodcastsTab(offline.isNotEmpty(), podcastsVm::refresh, { p -> PodcastsScreen(podcastsVm, absConnected, onPodcast = { open(PodcastKey(it)) }, contentPadding = p) }, padding)
+                        } else signInAgain { PodcastsScreen(podcastsVm, absConnected, onPodcast = { open(PodcastKey(it)) }, contentPadding = padding) }
                     },
                 )
             }
@@ -257,7 +307,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             }
             entry<AlbumKey> { key ->
                 val vm = viewModel(key = key.id) { AlbumViewModel(graph.music, key.id) }
-                AlbumScreen(vm, onBack = back, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
+                if (phone) dev.jotnar.skald.ui.rd.RdAlbum(vm, onBack = back, onArtist = { open(ArtistKey(it)) }, onAlbum = { open(AlbumKey(it)) }, bar = mini)
+                else AlbumScreen(vm, onBack = back, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }
             entry<PlaylistKey> { key ->
                 val vm = viewModel(key = "pl" + key.id) { dev.jotnar.skald.ui.playlists.PlaylistViewModel(graph.music, key.id, graph.offline) }
@@ -277,11 +328,18 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             }
             entry<ArtistKey> { key ->
                 val vm = viewModel(key = key.id) { ArtistViewModel(graph.music, key.id, graph.logos) }
-                ArtistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
+                if (phone) dev.jotnar.skald.ui.rd.RdArtist(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bar = mini)
+                else ArtistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }
             entry<NowPlayingKey>(metadata = slideUp) {
                 val playing = LocalPlayer.current.current
-                if (playing?.isSpoken == true) SpokenPlayer(
+                if (phone && playing?.isSpoken == true) dev.jotnar.skald.ui.rd.RdBookPlayer(
+                    graph, rememberChapters(graph), onClose = back,
+                    onOpenItem = playing.absItemId?.let { id -> { open(if (playing.isPodcast) PodcastKey(id) else BookKey(id)) } },
+                    onAutoEq = { backStack.add(EqKey) },
+                ) else if (phone) dev.jotnar.skald.ui.rd.RdMusicPlayer(
+                    graph, onClose = back, onArtist = { open(ArtistKey(it)) }, onAlbum = { open(AlbumKey(it)) }, onAutoEq = { backStack.add(EqKey) },
+                ) else if (playing?.isSpoken == true) SpokenPlayer(
                     graph = graph,
                     chapters = rememberChapters(graph),
                     onClose = back,
@@ -300,9 +358,15 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<SearchKey> {
                 val vm = viewModel(key = "search") {
                     SearchViewModel(graph.music, graph.books, graph.settings,
-                        server = server != null && sources.server, local = sources.local, abs = absLibrary != null && sources.audiobookshelf)
+                        server = server != null && sources.server, local = sources.local, abs = absLibrary != null && sources.audiobookshelf,
+                        recent = if (phone) graph.recentSearches else null, replay = graph.replay)
                 }
-                SearchScreen(
+                if (phone) dev.jotnar.skald.ui.rd.RdSearch(
+                    vm, onBack = back,
+                    onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) },
+                    onBook = { open(BookKey(it)) }, onPodcast = { open(PodcastKey(it)) },
+                    onGenre = { open(MusicListKey("genre:$it")) }, bar = mini,
+                ) else SearchScreen(
                     vm, onBack = back,
                     onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) },
                     onBook = { open(BookKey(it)) }, onPodcast = { open(PodcastKey(it)) },
@@ -324,6 +388,50 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     bottomBar = mini,
                 )
             }
+            entry<MusicListKey> { key ->
+                val back2 = back
+                val serverOn = server != null && sources.server
+                when (key.section) {
+                    "artists", "albums", "favorites", "local" -> {
+                        val vm = viewModel(key = "lib-" + key.section) { LibraryViewModel(graph.music) }
+                        androidx.compose.runtime.LaunchedEffect(Unit) { if (key.section == "local") vm.changeFilter(dev.jotnar.skald.data.music.SourceFilter.Local) }
+                        dev.jotnar.skald.ui.rd.RdSectionScreen(
+                            when (key.section) { "artists" -> "Artists"; "albums" -> "Albums"; "favorites" -> "Favourites"; else -> "On this phone" }, back2, detailBar,
+                        ) { p ->
+                            MusicScreen(
+                                vm = vm, serverConnected = serverOn && key.section != "local", localEnabled = sources.local, mixed = localOptions.mixed,
+                                onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, onPlaylist = { open(PlaylistKey(it)) },
+                                contentPadding = p, onSmart = { open(SmartListKey(it)) }, onNewSmart = { open(SmartEditKey(it, isNew = true)) },
+                                only = if (key.section == "local") "albums" else key.section,
+                            )
+                        }
+                    }
+                    else -> {
+                        val preset = when (key.section) {
+                            "mostplayed" -> dev.jotnar.skald.data.smart.SmartList("preset-most", "Most played", listOf(dev.jotnar.skald.data.smart.SmartRule.PlaysAtLeast(1)), dev.jotnar.skald.data.smart.SmartSort.MostPlayed, 100)
+                            "recent" -> dev.jotnar.skald.data.smart.SmartList("preset-recent", "Recently played", listOf(dev.jotnar.skald.data.smart.SmartRule.PlayedWithin(90)), dev.jotnar.skald.data.smart.SmartSort.RecentlyPlayed, 100)
+                            else -> if (key.section.startsWith("genre:")) key.section.removePrefix("genre:").let { g ->
+                                dev.jotnar.skald.data.smart.SmartList("preset-genre-$g", g, listOf(dev.jotnar.skald.data.smart.SmartRule.Genre(setOf(g))), dev.jotnar.skald.data.smart.SmartSort.Random, null)
+                            } else dev.jotnar.skald.data.smart.SmartList("preset-songs", "Songs", emptyList(), dev.jotnar.skald.data.smart.SmartSort.Title, null)
+                        }
+                        val vm = viewModel(key = preset.id) { dev.jotnar.skald.ui.smart.SmartListViewModel(graph.music, graph.smart, preset.id, preset) }
+                        dev.jotnar.skald.ui.smart.SmartListScreen(vm, onBack = back2, onEdit = {}, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
+                    }
+                }
+            }
+            entry<ReplayKey> {
+                val absConnected = absLibrary != null && sources.audiobookshelf
+                val vm = viewModel(key = "replay") { dev.jotnar.skald.ui.rd.ReplayViewModel(graph.replay, graph.books, absConnected) }
+                dev.jotnar.skald.ui.rd.RdReplay(
+                    vm, bar = detailBar, onStory = { backStack.add(ReplayStoryKey) },
+                    onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, onBook = { open(BookKey(it)) }, onPodcast = { open(PodcastKey(it)) },
+                )
+            }
+            entry<ReplayStoryKey>(metadata = slideUp) {
+                val absConnected = absLibrary != null && sources.audiobookshelf
+                val vm = viewModel(key = "replay") { dev.jotnar.skald.ui.rd.ReplayViewModel(graph.replay, graph.books, absConnected) }
+                dev.jotnar.skald.ui.rd.RdReplayStory(vm, onClose = back)
+            }
             entry<EqKey> { dev.jotnar.skald.ui.sound.EqScreen(graph, onBack = back, onDevices = { backStack.add(DevicesKey) }) }
             entry<DevicesKey> { dev.jotnar.skald.ui.sound.DevicesScreen(graph, onBack = back) }
             entry<QueueKey>(metadata = slideUp) { QueueScreen(onClose = back, settings = graph.settings) }
@@ -332,6 +440,25 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 music?.let { LyricsScreen(graph.music, onClose = back, online = it.lyricsOnline) }
             }
             entry<SettingsKey> {
+                if (phone) dev.jotnar.skald.ui.rd.RdSettings(
+                    graph, onBack = back, onSection = { sec, t -> backStack.add(SettingsSectionKey(sec, t)) },
+                    onReplay = { backStack.add(ReplayKey) }, onAutoEq = { backStack.add(EqKey) },
+                ) else SettingsScreen(
+                    graph = graph,
+                    onBack = back,
+                    onConnectMusic = { backStack.add(ConnectKey(ServerKind.Music, setup = false)) },
+                    onConnectAbs = { backStack.add(ConnectKey(ServerKind.Audiobookshelf, setup = false)) },
+                    onDownloads = { backStack.add(DownloadsKey) },
+                    onLocalOptions = { backStack.add(LocalSetupKey(setup = false)) },
+                    onEqualizer = { backStack.add(EqKey) },
+                    onDevices = { backStack.add(DevicesKey) },
+                    onReplayWelcome = {
+                        scope.launch { graph.settings.resetOnboarding() }
+                        backStack.resetTo(WelcomeKey)
+                    },
+                )
+            }
+            entry<SettingsSectionKey> { key ->
                 SettingsScreen(
                     graph = graph,
                     onBack = back,
@@ -345,6 +472,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         scope.launch { graph.settings.resetOnboarding() }
                         backStack.resetTo(WelcomeKey)
                     },
+                    only = key.sections, title = key.title,
                 )
             }
             entry<ConnectKey> { key ->
@@ -376,6 +504,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             }
         },
     )
+    }
 }
 
 /** Capítulos de lo que suena: los de la sesión abierta o, si la app se reinició, los del libro. */

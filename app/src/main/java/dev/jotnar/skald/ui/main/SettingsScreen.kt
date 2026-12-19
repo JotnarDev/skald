@@ -154,7 +154,12 @@ fun SettingsScreen(
     onReplayWelcome: () -> Unit,
     onEqualizer: () -> Unit = {},
     onDevices: () -> Unit = {},
+    /** Teléfono: solo estas secciones (separadas por comas) y este título. */
+    only: String? = null,
+    title: String = "Settings",
 ) {
+    val shown = only?.split(",")?.map { it.trim() }?.toSet()
+    fun show(section: String) = shown == null || section in shown
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val c = MaterialTheme.colorScheme
@@ -186,11 +191,12 @@ fun SettingsScreen(
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
             }
             Text(
-                "Settings", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
+                title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp).rise(parts[0].value, px),
             )
 
             // Fuentes
+            if (show("Sources")) {
             Section("Sources", Modifier.rise(parts[1].value, px))
             Column(Modifier.rise(parts[1].value, px), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SourceCard(
@@ -226,11 +232,13 @@ fun SettingsScreen(
                     MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.local) "Turn off" else "Turn on") { close(); setSources(sources.copy(local = !sources.local)) }
                 }
             }
+            }
 
             // Escucha (lienzo "Settings · listening + skip picker", aprobado)
             val speed by graph.settings.speechSpeed.collectAsStateWithLifecycle(initialValue = 1f)
             val listening by graph.settings.listening.collectAsStateWithLifecycle(Listening())
             val setListening = { f: (Listening) -> Listening -> scope.launch { graph.settings.setListening(f) }; Unit }
+            if (show("Listening")) {
             Column(Modifier.rise(parts[2].value, px)) {
                 Section("Listening")
                 SettingRow(Icons.Rounded.Replay, "Skip back", "Audiobooks and podcasts", value = "${listening.skipBack} s", onClick = { pickSkip = "back" })
@@ -239,6 +247,7 @@ fun SettingsScreen(
                 SwitchRow(Icons.Outlined.ContentCut, "Skip silence", "Default for new books", listening.silence, { on -> setListening { it.copy(silence = on) } })
                 SwitchRow(Icons.Outlined.RecordVoiceOver, "Voice boost", "Default for new books", listening.boost, { on -> setListening { it.copy(boost = on) } })
                 SwitchRow(Icons.Outlined.Vibration, "Shake to add time", "While the sleep timer fades out", listening.shake, { on -> setListening { it.copy(shake = on) } })
+            }
             }
             pickSkip?.let { which ->
                 val back = which == "back"
@@ -252,6 +261,7 @@ fun SettingsScreen(
             val offline by graph.cache.offline.collectAsStateWithLifecycle()
             var waiting by remember { mutableIntStateOf(0) }
             LaunchedEffect(offline) { waiting = graph.books.pending.all().size }
+            if (show("Sync")) {
             Column(Modifier.rise(parts[3].value, px)) {
                 Section("Sync")
                 SettingRow(Icons.Outlined.Sync, "Progress sync", "Saved to Audiobookshelf while you listen", value = "Every 15 s")
@@ -266,12 +276,14 @@ fun SettingsScreen(
                     else "Showing the saved copy of ${offline.joinToString { if (it == "music") "music" else "audiobooks and podcasts" }}.",
                 )
             }
+            }
 
             // Música (lienzo "Settings · volume levelling, lyrics online, pure black", aprobado)
             val musicPrefs by graph.settings.music.collectAsStateWithLifecycle(initialValue = MusicPrefs())
             val setMusic = { f: (MusicPrefs) -> MusicPrefs -> scope.launch { graph.settings.setMusic(f) }; Unit }
             // Sonido (lienzo "Settings · Sound", aprobado; bit-perfect queda fuera por ahora)
             val eqState by graph.eq.state.collectAsStateWithLifecycle()
+            if (show("Sound")) {
             Column(Modifier.rise(parts[4].value, px)) {
                 Section("Sound")
                 SettingRow(
@@ -293,7 +305,9 @@ fun SettingsScreen(
                 )
                 if (musicPrefs.crossfadeSec > 0) SwitchRow(Icons.Outlined.Album, "Keep albums gapless", "No crossfade when an album plays in order", musicPrefs.gaplessAlbums) { on -> setMusic { it.copy(gaplessAlbums = on) } }
             }
+            }
 
+            if (show("Music playback")) {
             Column(Modifier.rise(parts[4].value, px)) {
                 Section("Music playback")
                 SettingRow(Icons.Outlined.Equalizer, "Volume levelling", "Uses ReplayGain so songs play at the same loudness")
@@ -321,10 +335,12 @@ fun SettingsScreen(
                 )
                 SwitchRow(Icons.Outlined.Lyrics, "Find lyrics online", "When your server has none · LRCLIB", musicPrefs.lyricsOnline) { on -> setMusic { it.copy(lyricsOnline = on) } }
             }
+            }
 
             // Aspecto
             val wallpaper by graph.settings.wallpaperColors.collectAsStateWithLifecycle(initialValue = false)
             val cover by graph.settings.coverColors.collectAsStateWithLifecycle(initialValue = true)
+            if (show("Appearance")) {
             Column(Modifier.rise(parts[4].value, px)) {
                 Section("Appearance")
                 if (android.os.Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Outlined.Wallpaper, "Wallpaper colours", "Use your wallpaper colours instead of Skald's", wallpaper) { scope.launch { graph.settings.setWallpaperColors(it) } }
@@ -348,6 +364,7 @@ fun SettingsScreen(
                     },
                 )
             }
+            }
 
             // Datos y almacenamiento (lienzo "Settings · data & storage", aprobado)
             val wifiOnly by graph.settings.downloadWifiOnly.collectAsStateWithLifecycle(initialValue = true)
@@ -355,6 +372,7 @@ fun SettingsScreen(
             val groups by graph.downloads.groups.collectAsStateWithLifecycle()
             var storage by remember { mutableStateOf<Storage?>(null) }
             LaunchedEffect(groups, data.cacheMb, dataDialog) { storage = graph.downloads.storage() }
+            if (show("Data & storage")) {
             Column(Modifier.rise(parts[5].value, px)) {
                 Section("Data & storage")
                 StorageCard(storage, onClick = onDownloads)
@@ -370,9 +388,11 @@ fun SettingsScreen(
                     onClick = { scope.launch { graph.downloads.clearCache(); storage = graph.downloads.storage() } })
                 SwitchRow(Icons.Outlined.WifiLock, "Download on Wi-Fi only", "Includes automatic downloads", wifiOnly) { scope.launch { graph.settings.setDownloadWifiOnly(it) } }
             }
+            }
 
             // Acerca de
             // Copia de ajustes (lienzo "Backup · export / import", aprobado)
+            if (show("Backup")) {
             Column(Modifier.rise(parts[6].value, px)) {
                 val backup = remember { dev.jotnar.skald.data.backup.BackupService(graph) }
                 var importText by remember { mutableStateOf<String?>(null) }
@@ -433,11 +453,14 @@ fun SettingsScreen(
                     )
                 }
             }
+            }
 
+            if (show("About")) {
             Column(Modifier.rise(parts[6].value, px)) {
                 Section("About")
                 SettingRow(Icons.Outlined.Info, "Skald", "Version ${BuildConfig.VERSION_NAME} · github.com/JotnarDev/skald")
                 SettingRow(Icons.Outlined.Replay, "Show welcome again", "Choose your sources again; accounts stay signed in", onClick = onReplayWelcome)
+            }
             }
             Spacer(Modifier.height(24.dp))
         }

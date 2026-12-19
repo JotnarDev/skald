@@ -52,6 +52,8 @@ class HomeViewModel(
     var recentlyPlayed by mutableStateOf<List<Album>>(emptyList()); private set
     var recentlyAdded by mutableStateOf<List<Album>>(emptyList()); private set
     var newEpisodes by mutableStateOf<List<InProgress>>(emptyList()); private set
+    /** Libros a medias (rediseño del teléfono: "Your books"). */
+    var yourBooks by mutableStateOf<List<dev.jotnar.skald.data.books.Book>>(emptyList()); private set
     /** true hasta la primera carga completa (para no enseñar "nada aún" mientras llega). */
     var loading by mutableStateOf(true); private set
     var refreshing by mutableStateOf(false); private set
@@ -83,6 +85,7 @@ class HomeViewModel(
         }
         continueItems = (cont.await().filter { it.book != null || it.episode != null }.map { ContinueItem.Spoken(it) } +
             listOfNotNull(lastMusic?.let { ContinueItem.Music(it) })).sortedByDescending { it.at }.take(12)
+        yourBooks = cont.await().mapNotNull { it.book }
         recentlyPlayed = played.await()
         recentlyAdded = added.await()
         newEpisodes = eps.await()

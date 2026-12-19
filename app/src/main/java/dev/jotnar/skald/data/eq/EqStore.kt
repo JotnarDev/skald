@@ -21,6 +21,10 @@ data class EqState(
     /** Los del usuario: "Custom" e importados (AutoEq o archivo). */
     val saved: List<EqPreset> = emptyList(),
     val devices: List<DeviceProfile> = emptyList(),
+    /** Consola de sonido: realce de graves 0–100 %, anchura estéreo 0–200 % (100 = tal cual), balance −100…100. */
+    val bass: Int = 0,
+    val width: Int = 100,
+    val balance: Int = 0,
     /** Salida por la que suena ahora (no se guarda). */
     @Transient val current: String? = null,
 ) {
@@ -61,6 +65,11 @@ class EqStore(private val file: File, private val json: Json, private val scope:
     fun replace(saved: EqState) = change { now -> saved.copy(current = now.current) }
 
     fun setEnabled(on: Boolean) = change { it.copy(enabled = on) }
+    fun setShape(bass: Int? = null, width: Int? = null, balance: Int? = null) = change { s ->
+        s.copy(bass = (bass ?: s.bass).coerceIn(0, 100), width = (width ?: s.width).coerceIn(0, 200), balance = (balance ?: s.balance).coerceIn(-100, 100))
+    }
+    /** Consola: vuelve a lo neutro (ecualizador plano, sin graves extra, estéreo y balance tal cual). */
+    fun resetConsole() = change { it.copy(selected = Presets.Flat.id, bass = 0, width = 100, balance = 0) }
     fun select(id: String) = change { it.copy(selected = id, enabled = true) }
 
     /** Guarda un ajuste del usuario (lo reemplaza si ya existe) y lo elige. */

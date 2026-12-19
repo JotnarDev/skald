@@ -204,7 +204,7 @@ fun LyricsPanel(repo: MusicRepository, online: Boolean, modifier: Modifier = Mod
 }
 
 @Composable
-private fun LyricLines(l: Lyrics, scaleText: Float) {
+fun LyricLines(l: Lyrics, scaleText: Float, start: androidx.compose.ui.unit.Dp = 28.dp) {
     val player = LocalPlayer.current
     val c = MaterialTheme.colorScheme
     val m = MaterialTheme.motionScheme
@@ -215,7 +215,7 @@ private fun LyricLines(l: Lyrics, scaleText: Float) {
         // La línea actual se queda a un cuarto de la altura: se ven las dos anteriores y las siguientes.
         val lead = with(LocalDensity.current) { (maxHeight * 0.26f).roundToPx() }
         LaunchedEffect(current) { if (current >= 0) list.animateScrollToItem(current, -lead) }
-        LazyColumn(state = list, contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 28.dp, bottom = maxHeight * 0.7f), modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = list, contentPadding = PaddingValues(start = start, end = start, top = 28.dp, bottom = maxHeight * 0.7f), modifier = Modifier.fillMaxSize()) {
             itemsIndexed(l.lines) { i, line ->
                 val active = l.synced && i == current
                 val past = l.synced && current >= 0 && i < current

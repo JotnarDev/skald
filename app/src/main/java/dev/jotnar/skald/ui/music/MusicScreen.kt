@@ -140,6 +140,8 @@ fun MusicScreen(
     contentPadding: PaddingValues,
     onSmart: (String) -> Unit = {},
     onNewSmart: (dev.jotnar.skald.data.smart.SmartList) -> Unit = {},
+    /** Teléfono: una sola sección ("Artists", "Albums", "Favorites"), sin el selector de arriba. */
+    only: String? = null,
 ) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED) }
@@ -149,7 +151,7 @@ fun MusicScreen(
     LaunchedEffect(mixed, serverConnected, localEnabled) {
         if (!mixed && serverConnected && localEnabled && vm.filter == SourceFilter.All) vm.changeFilter(SourceFilter.Server)
     }
-    var tab by rememberSaveable { mutableStateOf(LibTab.Albums) }
+    var tab by rememberSaveable { mutableStateOf(only?.let { o -> LibTab.entries.firstOrNull { it.name.equals(o, true) } } ?: LibTab.Albums) }
     var sort by rememberSaveable { mutableStateOf(AlbumSort.Added) }
     var grid by rememberSaveable { mutableStateOf(true) }
     val tabs = LibTab.entries.filter { serverConnected || !it.serverOnly }
@@ -159,7 +161,7 @@ fun MusicScreen(
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize()) {
-        Segmented(tabs, tab) { tab = it }
+        if (only == null) Segmented(tabs, tab) { tab = it }
         if (serverConnected && localEnabled && tab != LibTab.Playlists && tab != LibTab.Favorites) {
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(SourceFilter.All to "All sources", SourceFilter.Server to "Server", SourceFilter.Local to "This phone")

@@ -20,7 +20,7 @@ private fun gsf(weight: Int, rond: Float) = Font(
     ),
 )
 
-val GoogleSans = FontFamily(gsf(400, 0f), gsf(500, 0f), gsf(550, 0f), gsf(600, 0f), gsf(650, 0f), gsf(700, 0f))
+val GoogleSans = FontFamily(gsf(400, 0f), gsf(500, 0f), gsf(550, 0f), gsf(600, 0f), gsf(650, 0f), gsf(700, 0f), gsf(750, 0f), gsf(800, 0f), gsf(850, 0f))
 val GoogleSansRounded = FontFamily(gsf(400, 100f), gsf(500, 100f), gsf(550, 100f), gsf(600, 100f), gsf(650, 100f), gsf(700, 100f))
 
 private val base = Typography()

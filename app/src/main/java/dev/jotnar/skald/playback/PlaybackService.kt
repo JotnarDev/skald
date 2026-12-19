@@ -59,6 +59,7 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var tree: LibraryTree
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var scrobbleJob: Job? = null
+    private var replay: ReplayTracker? = null
     private var absTracker: AbsSessionTracker? = null
     private var spokenKeeper: SpokenKeeper? = null
     private var crossfader: Crossfader? = null
@@ -73,7 +74,7 @@ class PlaybackService : MediaLibraryService() {
             androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
-                .setAudioProcessors(arrayOf(EqProcessor().also { it.preset = (application as SkaldApplication).graph.eq.state.value.effective(); eqs += it }))
+                .setAudioProcessors(arrayOf(EqProcessor().also { val st = (application as SkaldApplication).graph.eq.state.value; it.preset = st.effective(); it.shape = EqProcessor.Shape(st.bass, st.width, st.balance); eqs += it }))
                 .build()
     }
     private var sleep: SleepTimer? = null
@@ -106,6 +107,7 @@ class PlaybackService : MediaLibraryService() {
         absTracker = AbsSessionTracker(player, graph.books, scope, graph.scope)
         boost = VoiceBoost(player)
         recorder = PositionRecorder(player, graph.positions)
+        replay = ReplayTracker(player, graph.replay)
         prefetcher = Prefetcher(player, graph.downloads, http, { graph.downloads.dataPrefs }, scope)
         leveller = Leveller(player) { musicPrefs }
         // Fase 5: crossfade con un segundo reproductor (sin pedir el foco de audio, para no pausar al primero).
@@ -121,7 +123,7 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             kotlinx.coroutines.flow.combine(graph.settings.music, graph.eq.state) { m, eq ->
                 val d = eq.currentDevice
-                eqs.forEach { it.preset = eq.effective() }
+                eqs.forEach { it.preset = eq.effective(); it.shape = EqProcessor.Shape(eq.bass, eq.width, eq.balance) }
                 m.copy(levelling = d?.levelling ?: m.levelling, crossfadeSec = d?.crossfade ?: m.crossfadeSec)
             }.collect { musicPrefs = it; leveller?.apply(); secondLeveller?.apply(); mixKeeper?.check() }
         }
@@ -413,6 +415,7 @@ class PlaybackService : MediaLibraryService() {
         sleep?.release()
         boost?.close()
         recorder?.release()
+        replay?.release()
         prefetcher?.release()
         leveller?.close()
         mixKeeper?.close()

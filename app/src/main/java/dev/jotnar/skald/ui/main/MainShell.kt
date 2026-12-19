@@ -75,6 +75,9 @@ private val tabs = listOf(
 /** Estructura principal: cabecera (saludo, aviso sin conexión, ajustes), pestañas y barra inferior. */
 @Composable
 fun MainShell(
+    /** Pestaña elegida (vive en SkaldRoot: las pantallas de detalle del teléfono la enseñan en su barra). */
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onSearch: () -> Unit,
     /** Inicial de la cuenta para el avatar de Inicio (abre Ajustes); null = icono de ajustes. */
@@ -94,10 +97,28 @@ fun MainShell(
     books: @Composable (PaddingValues) -> Unit,
     podcasts: @Composable (PaddingValues) -> Unit,
 ) {
-    var selected by rememberSaveable { mutableIntStateOf(0) }
     val visible = tabs.indices.filter { (it != 2 || showBooks) && (it != 3 || showPodcasts) }
-    if (selected !in visible) selected = 0
+    val current = if (selectedTab in visible) selectedTab else 0
     val layout = dev.jotnar.skald.ui.components.LocalLayout.current
+    // Teléfono: el rediseño (lienzo §17), con la barra flotante que se pliega al bajar.
+    if (!layout.wide && !layout.tv) {
+        dev.jotnar.skald.ui.rd.RdMainShell(
+            tabs = visible.map { dev.jotnar.skald.ui.rd.RdTab(tabs[it].label, tabs[it].icon, tabs[it].selectedIcon) },
+            selected = visible.indexOf(current),
+            onSelect = { onSelectTab(visible[it]) },
+            onSearch = onSearch, onOpenPlayer = onOpenPlayer,
+        ) { tab, padding ->
+            when (visible.getOrElse(tab) { 0 }) {
+                0 -> home(padding) { if (it in visible) onSelectTab(it) }
+                1 -> music(padding)
+                2 -> books(padding)
+                else -> podcasts(padding)
+            }
+        }
+        return
+    }
+    var selected by androidx.compose.runtime.remember(current) { androidx.compose.runtime.mutableIntStateOf(current) }
+    androidx.compose.runtime.LaunchedEffect(selected) { if (selected != selectedTab) onSelectTab(selected) }
     val wide = layout.wide
     val tv = layout.tv
     // Tablet y tele: columna de navegación a la izquierda; buscar arriba, descargas y ajustes abajo.
