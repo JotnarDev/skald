@@ -2,6 +2,8 @@ package dev.jotnar.skald.ui
 
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -120,6 +122,16 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
     var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     val phone = dev.jotnar.skald.ui.rd.isPhone()
+    // Tablet: el reproductor se abre en un panel a la derecha y lo de detrás sigue usable (como Voxtrona).
+    val wide = dev.jotnar.skald.ui.rd.rdWide()
+    var sidePlayer by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val showPlayer: () -> Unit = { if (wide) sidePlayer = true else backStack.add(NowPlayingKey) }
+    // Al girar: el panel pasa a pantalla completa y al revés.
+    LaunchedEffect(wide) {
+        if (!wide && sidePlayer) { sidePlayer = false; if (backStack.lastOrNull() !is NowPlayingKey) backStack.add(NowPlayingKey) }
+        if (wide && backStack.lastOrNull() is NowPlayingKey) { backStack.removeAt(backStack.lastIndex); sidePlayer = true }
+    }
+    if (player.current == null && sidePlayer) LaunchedEffect(Unit) { sidePlayer = false }
 
     // Configuración inicial: servidor de música → Audiobookshelf → música del teléfono → inicio.
     fun setupSteps(chosen: Sources): List<NavKey> {
@@ -142,14 +154,14 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     val toMain: () -> Unit = { while (backStack.size > 1 && backStack.last() !is MainKey) backStack.removeAt(backStack.lastIndex) }
     val detailBar: @Composable () -> Unit = {
         dev.jotnar.skald.ui.rd.RdDetailBar(dev.jotnar.skald.ui.rd.rdTab(tab), onNavigation = toMain,
-            onSearch = { if (backStack.lastOrNull() !is SearchKey) open(SearchKey) }, onOpenPlayer = { backStack.add(NowPlayingKey) })
+            onSearch = { if (backStack.lastOrNull() !is SearchKey) open(SearchKey) }, onOpenPlayer = showPlayer)
     }
     val mini: @Composable () -> Unit = {
-        if (phone) detailBar() else MiniPlayer(onOpen = { backStack.add(NowPlayingKey) }, onQueue = { backStack.add(QueueKey) })
+        if (phone) detailBar() else MiniPlayer(onOpen = showPlayer, onQueue = { backStack.add(QueueKey) })
     }
     // Tocar el widget abre el reproductor (si hay algo cargado y ya se pasó la bienvenida).
     LaunchedEffect(openPlayer) {
-        if (openPlayer > 0 && backStack.lastOrNull() !is NowPlayingKey && backStack.firstOrNull() is MainKey) backStack.add(NowPlayingKey)
+        if (openPlayer > 0 && backStack.lastOrNull() !is NowPlayingKey && backStack.firstOrNull() is MainKey) showPlayer()
     }
     // Hojas que suben (reproductor, cola, letra, capítulos); el resto se empuja de lado.
     val slideUp = NavDisplay.transitionSpec { sheetUp() } + NavDisplay.popTransitionSpec { sheetDown() } +
@@ -158,6 +170,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     // Teléfono: toda la app toma los colores de lo que suena (lienzo §17).
     val baseDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     dev.jotnar.skald.ui.theme.CoverTheme(player.current?.cover.takeIf { phone }, dark = baseDark, style = com.materialkolor.PaletteStyle.TonalSpot) {
+    androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight()) {
     NavDisplay(
         backStack = backStack,
         onBack = back,
@@ -206,7 +220,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     showBooks = absShow.books,
                     showPodcasts = absShow.podcasts,
                     miniPlayer = mini,
-                    onOpenPlayer = { backStack.add(NowPlayingKey) },
+                    onOpenPlayer = showPlayer,
                     home = { padding, selectTab -> signInAgain {
                         if (phone) {
                             val plays by graph.replay.plays.collectAsStateWithLifecycle()
@@ -504,6 +518,29 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             }
         },
     )
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        wide && sidePlayer && player.current != null,
+        enter = androidx.compose.animation.expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = androidx.compose.ui.Alignment.Start) + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.shrinkHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec(), shrinkTowards = androidx.compose.ui.Alignment.Start) + androidx.compose.animation.fadeOut(),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.width(400.dp).fillMaxHeight()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)),
+        ) {
+            val playing = player.current
+            val closeSide: () -> Unit = { sidePlayer = false }
+            if (playing?.isSpoken == true) dev.jotnar.skald.ui.rd.RdBookPlayer(
+                graph, rememberChapters(graph), onClose = closeSide,
+                onOpenItem = playing.absItemId?.let { id -> { open(if (playing.isPodcast) PodcastKey(id) else BookKey(id)) } },
+                onAutoEq = { backStack.add(EqKey) },
+            ) else dev.jotnar.skald.ui.rd.RdMusicPlayer(
+                graph, onClose = closeSide, onArtist = { open(ArtistKey(it)) }, onAlbum = { open(AlbumKey(it)) }, onAutoEq = { backStack.add(EqKey) },
+            )
+        }
+    }
+    }
+    androidx.activity.compose.BackHandler(wide && sidePlayer) { sidePlayer = false }
     }
 }
 

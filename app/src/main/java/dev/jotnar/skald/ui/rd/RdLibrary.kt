@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -215,8 +216,15 @@ fun RdMusicTab(
                             if (serverConnected) add(Triple(Icons.AutoMirrored.Rounded.TrendingUp, "Most played", "") to "mostplayed")
                             if (serverConnected) add(Triple(Icons.Rounded.History, "Recently played", "") to "recent")
                         }
-                        rows.forEachIndexed { i, (r, key) ->
-                            LibraryRow(r.first, r.second, r.third, Modifier.rdEnter(i)) { if (key == "downloaded") onDownloads() else onSection(key) }
+                        // Tablet: en dos columnas (a todo el ancho, el número quedaba lejísimos del nombre).
+                        val open: (String) -> Unit = { key -> if (key == "downloaded") onDownloads() else onSection(key) }
+                        if (rdWide()) rows.chunked(2).forEachIndexed { i, pair ->
+                            Row(Modifier.padding(horizontal = 8.dp)) {
+                                pair.forEach { (r, key) -> Box(Modifier.weight(1f)) { LibraryRow(r.first, r.second, r.third, Modifier.rdEnter(i)) { open(key) } } }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        } else rows.forEachIndexed { i, (r, key) ->
+                            LibraryRow(r.first, r.second, r.third, Modifier.rdEnter(i)) { open(key) }
                         }
                     }
                 }
@@ -290,6 +298,7 @@ fun RdSectionScreen(title: String, onBack: () -> Unit, bar: @Composable () -> Un
 @Composable
 fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook: (String) -> Unit, contentPadding: PaddingValues) {
     val c = MaterialTheme.colorScheme
+    val wideLib = rdWide()
     val player = LocalPlayer.current
     LaunchedEffect(connected) { if (connected) vm.load() }
     var series by rememberSaveable { mutableStateOf(false) }
@@ -356,10 +365,11 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
                                 RdH2("In your library", Modifier.padding(top = 24.dp), action = if (vm.sort == BookSort.Author) "Recent" else "Authors",
                                     onAction = { vm.sort = if (vm.sort == BookSort.Author) BookSort.Recent else BookSort.Author })
                             }
-                            itemsIndexed(books.chunked(3), key = { _, row -> row.first().id }) { i, row ->
+                            val cols = if (wideLib) 6 else 3
+                            itemsIndexed(books.chunked(cols), key = { _, row -> row.first().id }) { i, row ->
                                 Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp).rdEnter(i), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     row.forEach { b -> Box(Modifier.weight(1f)) { BookCover(b, null) { onBook(b.id) } } }
-                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                             if (books.isEmpty()) item(key = "nobooks") { Text("No books here.", style = rd(15), color = c.onv, modifier = Modifier.padding(20.dp)) }
@@ -400,7 +410,7 @@ private fun ContinueBook(b: Book, starting: Boolean, onOpen: () -> Unit, onPlay:
     val playing = player.current?.absItemId == b.id && player.isPlaying
     Surface(
         onClick = onOpen, shape = RoundedCornerShape(32.dp), color = c.s2,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp).fillMaxWidth().height(196.dp).rdEnter(0),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp).then(if (rdWide()) Modifier.widthIn(max = 640.dp) else Modifier).fillMaxWidth().height(196.dp).rdEnter(0),
     ) {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Cover(b.cover, Modifier.width(110.dp).fillMaxHeight(), RoundedCornerShape(18.dp), Icons.Rounded.AutoStories)

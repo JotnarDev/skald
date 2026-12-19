@@ -118,9 +118,10 @@ fun RdSettings(graph: AppGraph, onBack: () -> Unit, onSection: (sections: String
     )
     val query = rememberTextFieldState()
     Surface(color = c.background, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             RdBackdrop(LocalPlayer.current.current?.cover, 0.2f)
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
+            val side = rdCenterPad(maxWidth)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = side, end = side, bottom = 24.dp)) {
                 RdTopRow(start = 12.dp, leading = { RdIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack) })
                 RdH1("Settings")
                 Row(

@@ -80,9 +80,20 @@ import dev.jotnar.skald.ui.theme.GoogleSans
  * bg, s1, s2, s3, on, onv, outline, dim, p, onp, pc, onpc, sc, onsc, t, tc, ontc.
  */
 
-/** Teléfono (ni tablet ni tele): aquí se usa el rediseño; en lo demás, las pantallas de siempre. */
+/**
+ * Teléfono y tablet (no la tele): aquí se usa el rediseño; en la tele, las pantallas de siempre.
+ * (Antes solo el teléfono; la tablet sigue a Voxtrona en horizontal desde 2026-12-19.)
+ */
 @Composable
-fun isPhone(): Boolean = LocalLayout.current.let { !it.wide && !it.tv }
+fun isPhone(): Boolean = !LocalLayout.current.tv
+
+/** Tablet: margen a cada lado para que listas de lectura (Ajustes, Replay) queden en una columna centrada de [max]. */
+@Composable
+fun rdCenterPad(available: Dp, max: Dp = 760.dp): Dp = if (rdWide()) ((available - max) / 2).coerceAtLeast(0.dp) else 0.dp
+
+/** Tablet (≥ 600 dp de ancho): barra centrada, cabeceras en dos columnas, reproductor en panel lateral. */
+@Composable
+fun rdWide(): Boolean = LocalLayout.current.let { it.wide && !it.tv }
 
 val ColorScheme.bg get() = background
 val ColorScheme.s1 get() = surfaceContainerLow
@@ -106,7 +117,8 @@ val LocalBarSpace = staticCompositionLocalOf { 0.dp }
 fun RdBackdrop(url: String?, alpha: Float = 0.4f, top: Dp = (-80).dp, scroll: Float = 0f) {
     if (url == null) return
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val side = maxWidth * (592f / 412f)
+        // Tablet: un cuadrado del ancho de la pantalla basta (y desenfocar menos píxeles va más fluido).
+        val side = if (maxWidth >= 600.dp) maxWidth else maxWidth * (592f / 412f)
         val shift = with(LocalDensity.current) { scroll.coerceIn(0f, 900f).toDp() } * 0.25f
         val saturate = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.3f) }) }
         AsyncImage(

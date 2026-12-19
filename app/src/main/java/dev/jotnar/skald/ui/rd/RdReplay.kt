@@ -111,9 +111,10 @@ fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Un
     val list = rememberLazyListState()
     val scroll by remember { derivedStateOf { if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 900f } }
     Surface(color = c.background, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             RdBackdrop(s.topSongs.firstOrNull()?.play?.cover ?: s.spoken.firstOrNull()?.let { vm.covers[it.itemId] }, 0.32f, scroll = scroll)
-            LazyColumn(state = list, contentPadding = PaddingValues(bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
+            val side = rdCenterPad(maxWidth)
+            LazyColumn(state = list, contentPadding = PaddingValues(start = side, end = side, bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
                 item(key = "top") {
                     Column {
                         RdTopRow { RdIconButton(Icons.Outlined.Share, "Share", { share(context, s) }, bg = c.s2, iconSize = 22.dp) }

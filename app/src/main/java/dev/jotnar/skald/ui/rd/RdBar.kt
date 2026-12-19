@@ -93,12 +93,16 @@ fun RdFloatingBar(
     val hasMini = player.current != null
     val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
     BoxWithConstraints(modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
-        val full = maxWidth - 100.dp
+        // Tablet: grupo de ~400 dp centrado (como Voxtrona en horizontal), no de borde a borde.
+        // Plegada y sin nada sonando, el grupo se estrecha para que inicio y buscar queden juntos.
+        val wide = maxWidth >= 600.dp
+        val full = (if (wide) 400.dp else maxWidth) - 100.dp
+        val group by animateDpAsState(if (!wide) maxWidth else if (collapsed && !hasMini) 164.dp else 400.dp, spring, label = "barGroup")
         val navW by animateDpAsState(if (collapsed) 64.dp else full, spring, label = "navW")
         val miniSide by animateDpAsState(if (collapsed) 84.dp else 12.dp, spring, label = "miniSide")
         val miniY by animateDpAsState(if (collapsed) 0.dp else (-76).dp, spring, label = "miniY")
         val height by animateDpAsState(rdBarHeight(collapsed, hasMini), spring, label = "barH")
-        Box(Modifier.fillMaxWidth().height(height)) {
+        Box(Modifier.align(Alignment.BottomCenter).width(group).height(height)) {
             NavPill(tabs, selected, navW, full, onSelect, onExpand, Modifier.align(Alignment.BottomStart).padding(start = 12.dp))
             SearchCircle(onSearch, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp))
             AnimatedVisibility(
@@ -113,7 +117,8 @@ fun RdFloatingBar(
 @Composable
 fun RdDetailBar(tab: RdTab, onNavigation: () -> Unit, onSearch: (() -> Unit)?, onOpenPlayer: () -> Unit, modifier: Modifier = Modifier) {
     val player = LocalPlayer.current
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp).height(64.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp).height(64.dp)) {
+    Box(Modifier.align(Alignment.BottomCenter).width(if (maxWidth < 600.dp) maxWidth else if (player.current == null) 164.dp else 400.dp).height(64.dp)) {
         Surface(
             onClick = onNavigation, shape = CircleShape, color = MaterialTheme.colorScheme.s3, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             shadowElevation = 6.dp, modifier = Modifier.padding(start = 12.dp).size(64.dp),
@@ -123,6 +128,7 @@ fun RdDetailBar(tab: RdTab, onNavigation: () -> Unit, onSearch: (() -> Unit)?, o
             player.current != null, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f),
             modifier = Modifier.padding(start = 84.dp, end = if (onSearch != null) 84.dp else 12.dp),
         ) { RdMiniPill(onOpenPlayer, showNext = onSearch == null) }
+    }
     }
 }
 

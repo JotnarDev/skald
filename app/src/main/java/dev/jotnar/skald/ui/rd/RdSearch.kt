@@ -79,6 +79,7 @@ fun RdSearch(
     bar: @Composable () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
+    val wideSearch = rdWide()
     val player = LocalPlayer.current
     val focus = remember { FocusRequester() }
     val keyboard = LocalFocusManager.current
@@ -152,15 +153,16 @@ fun RdSearch(
                             Column(Modifier.padding(top = 22.dp)) {
                                 RdH2("Genres")
                                 val tones = listOf(c.primaryContainer to c.onPrimaryContainer, c.secondaryContainer to c.onSecondaryContainer, c.tertiaryContainer to c.onTertiaryContainer, c.s3 to c.onSurface)
-                                vm.genres.chunked(2).forEachIndexed { row, pair ->
+                                val per = if (wideSearch) 4 else 2
+                                vm.genres.chunked(per).forEachIndexed { row, pair ->
                                     Row(Modifier.padding(horizontal = 20.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         pair.forEachIndexed { col, g ->
-                                            val (bg, fg) = tones[(row * 2 + col + row) % tones.size]
-                                            Surface(onClick = { onGenre(g) }, shape = RoundedCornerShape(18.dp), color = bg, contentColor = fg, modifier = Modifier.weight(1f).height(56.dp).rdEnter(row * 2 + col)) {
+                                            val (bg, fg) = tones[(row * per + col + row) % tones.size]
+                                            Surface(onClick = { onGenre(g) }, shape = RoundedCornerShape(18.dp), color = bg, contentColor = fg, modifier = Modifier.weight(1f).height(56.dp).rdEnter(row * per + col)) {
                                                 Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) { Text(g, style = rd(16, 650), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                             }
                                         }
-                                        if (pair.size == 1) Box(Modifier.weight(1f))
+                                        repeat(per - pair.size) { Box(Modifier.weight(1f)) }
                                     }
                                 }
                             }

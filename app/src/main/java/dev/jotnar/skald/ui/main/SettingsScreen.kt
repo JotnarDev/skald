@@ -186,7 +186,10 @@ fun SettingsScreen(
     var pickNoInfo by remember { mutableStateOf(false) }
 
     Surface(color = c.background, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+        // Tablet: columna centrada de 760 dp, como la pantalla de Ajustes nueva.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = dev.jotnar.skald.ui.rd.rdCenterPad(maxWidth)
+        Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = side)) {
             Row(Modifier.height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
             }
@@ -494,6 +497,7 @@ fun SettingsScreen(
             }
             }
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 

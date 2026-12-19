@@ -100,8 +100,8 @@ fun MainShell(
     val visible = tabs.indices.filter { (it != 2 || showBooks) && (it != 3 || showPodcasts) }
     val current = if (selectedTab in visible) selectedTab else 0
     val layout = dev.jotnar.skald.ui.components.LocalLayout.current
-    // Teléfono: el rediseño (lienzo §17), con la barra flotante que se pliega al bajar.
-    if (!layout.wide && !layout.tv) {
+    // Teléfono y tablet: el rediseño (lienzo §17), con la barra flotante que se pliega al bajar.
+    if (!layout.tv) {
         dev.jotnar.skald.ui.rd.RdMainShell(
             tabs = visible.map { dev.jotnar.skald.ui.rd.RdTab(tabs[it].label, tabs[it].icon, tabs[it].selectedIcon) },
             selected = visible.indexOf(current),

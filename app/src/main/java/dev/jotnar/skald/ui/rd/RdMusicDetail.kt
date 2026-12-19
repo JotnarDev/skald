@@ -126,15 +126,24 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                     val tracks = d.albums.sumOf { it.songCount }
                     val secs = d.albums.sumOf { it.durationSec }
                     fun withAll(block: (List<Track>) -> Unit) = scope.launch { vm.allTracks(d).takeIf { it.isNotEmpty() }?.let(block) }
+                    // Tablet: foto a lo ancho, nombre y botones abajo a la izquierda (Voxtrona en horizontal).
+                    val wide = rdWide()
+                    val side = if (wide) 32.dp else 20.dp
                     LazyColumn(contentPadding = PaddingValues(bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
                         item(key = "hero") {
-                            Box(Modifier.fillMaxWidth().height(460.dp)) {
-                                RdHeroImage(d.image ?: d.artist.cover, 460.dp, 240.dp, placeholder = Icons.Rounded.Person)
-                                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            val heroH = if (wide) 400.dp else 460.dp
+                            Box(Modifier.fillMaxWidth().height(heroH)) {
+                                RdHeroImage(d.image ?: d.artist.cover, heroH, if (wide) 200.dp else 240.dp, placeholder = Icons.Rounded.Person)
+                                Column(
+                                    Modifier.align(if (wide) Alignment.BottomStart else Alignment.BottomCenter).fillMaxWidth().padding(start = if (wide) side else 0.dp),
+                                    horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
+                                ) {
                                     val logo = vm.logo
                                     var logoFailed by remember(logo) { mutableStateOf(false) }
-                                    if (logo != null && !logoFailed) AsyncImage(logo, d.artist.name, contentScale = ContentScale.Fit, onError = { logoFailed = true }, modifier = Modifier.width(280.dp).height(64.dp))
-                                    else Text(d.artist.name, style = rd(36, 800, 42.sp, (-0.5).sp), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
+                                    if (logo != null && !logoFailed) AsyncImage(logo, d.artist.name, contentScale = ContentScale.Fit, onError = { logoFailed = true }, modifier = Modifier.width(if (wide) 360.dp else 280.dp).height(if (wide) 80.dp else 64.dp),
+                                        alignment = if (wide) Alignment.CenterStart else Alignment.Center)
+                                    else Text(d.artist.name, style = if (wide) rd(52, 800, 58.sp, (-1).sp) else rd(36, 800, 42.sp, (-0.5).sp), textAlign = if (wide) TextAlign.Start else TextAlign.Center,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = if (wide) 0.dp else 24.dp))
                                     Text(
                                         listOfNotNull(if (d.albums.size == 1) "1 album" else "${d.albums.size} albums", songs(tracks).takeIf { tracks > 0 }, formatLong(secs).takeIf { secs > 0 }).joinToString(" · "),
                                         style = rd(14), color = c.onv, modifier = Modifier.padding(top = 8.dp, bottom = 0.dp),
@@ -147,13 +156,13 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                         }
                         vm.info?.takeIf { it.hasFacts }?.let { info ->
                             item(key = "info") {
-                                Box(Modifier.fillMaxWidth().padding(top = 12.dp, start = 20.dp, end = 20.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.fillMaxWidth().padding(top = 12.dp, start = side, end = side), contentAlignment = if (wide) Alignment.CenterStart else Alignment.Center) {
                                     ArtistInfoPill(info, { infoOpen = true })
                                 }
                             }
                         }
                         item(key = "actions") {
-                            Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().padding(top = 18.dp, start = if (wide) side else 0.dp), horizontalArrangement = Arrangement.spacedBy(20.dp, if (wide) Alignment.Start else Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                                 RdIconButton(Icons.Rounded.AllInclusive, "Start mix", {
                                     if (canMix(d.artist.id)) startMix(MixSeed(d.artist.id, d.artist.name, d.artist.name)) else withAll { player.play(it, shuffled = true) }
                                 }, size = 56.dp, bg = c.s2)
@@ -241,8 +250,45 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                     val a = s.value.album
                     val tracks = s.value.tracks
                     val fromServer = a.id.startsWith(SRV)
+                    val wide = rdWide()
+                    val playPill: @Composable () -> Unit = {
+                        val source = remember { MutableInteractionSource() }
+                        val scale by pressScale(source)
+                        Surface(
+                            onClick = { player.play(tracks) }, enabled = tracks.isNotEmpty(), interactionSource = source, shape = CircleShape, color = c.primary, contentColor = c.onPrimary,
+                            modifier = Modifier.height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+                        ) {
+                            Row(Modifier.padding(horizontal = 30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(28.dp))
+                                Text("Play", style = rd(17, 700))
+                            }
+                        }
+                    }
+                    if (wide) RdBackdrop(a.cover, alpha = 0.35f)
                     LazyColumn(contentPadding = PaddingValues(bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
-                        item(key = "hero") {
+                        // Tablet: portada a la izquierda y todo lo demás a su lado (Voxtrona en horizontal).
+                        if (wide) item(key = "heroWide") {
+                            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 32.dp, end = 32.dp, top = 72.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                                dev.jotnar.skald.ui.components.Cover(a.cover, Modifier.size(220.dp), RoundedCornerShape(20.dp), Icons.Rounded.Album)
+                                Column(Modifier.padding(start = 28.dp).weight(1f)) {
+                                    Text(a.title, style = rd(36, 750, 42.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(a.artist, style = rd(18, 600), color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = a.artistId != null) { a.artistId?.let(onArtist) })
+                                    val format = tracks.firstNotNullOfOrNull { it.format }?.uppercase()
+                                    Text(
+                                        listOfNotNull(a.year?.toString(), songs(tracks.size), formatLong((tracks.sumOf { it.durationMs } / 1000).toInt()), format).joinToString(" · "),
+                                        style = rd(14), color = c.onv, modifier = Modifier.padding(top = 6.dp),
+                                    )
+                                    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        playPill()
+                                        RdIconButton(Icons.Rounded.Shuffle, "Shuffle", { player.play(tracks, shuffled = true) }, size = 56.dp, bg = c.s2, enabled = tracks.isNotEmpty())
+                                        if (fromServer) RdIconButton(Icons.Rounded.AllInclusive, "Start mix", { startMix(MixSeed(a.id, a.title, a.artist)) }, size = 56.dp, bg = c.s2)
+                                        if (fromServer) AlbumDownload(s.value)
+                                    }
+                                }
+                            }
+                        }
+                        if (!wide) item(key = "hero") {
                             Box(Modifier.fillMaxWidth()) {
                                 RdHeroImage(a.cover, 412.dp, 230.dp, Modifier.aspectRatio(1f), placeholder = Icons.Rounded.Album)
                                 Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp).offset(y = 46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -254,25 +300,15 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                                 }
                             }
                         }
-                        item(key = "actions") {
+                        if (!wide) item(key = "actions") {
                             Row(Modifier.fillMaxWidth().padding(top = 66.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                                 RdIconButton(Icons.Rounded.Shuffle, "Shuffle", { player.play(tracks, shuffled = true) }, size = 56.dp, bg = c.s2, enabled = tracks.isNotEmpty())
-                                val source = remember { MutableInteractionSource() }
-                                val scale by pressScale(source)
-                                Surface(
-                                    onClick = { player.play(tracks) }, enabled = tracks.isNotEmpty(), interactionSource = source, shape = CircleShape, color = c.primary, contentColor = c.onPrimary,
-                                    modifier = Modifier.height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-                                ) {
-                                    Row(Modifier.padding(horizontal = 30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Icon(Icons.Rounded.PlayArrow, null, Modifier.size(28.dp))
-                                        Text("Play", style = rd(17, 700))
-                                    }
-                                }
+                                playPill()
                                 if (fromServer) RdIconButton(Icons.Rounded.AllInclusive, "Start mix", { startMix(MixSeed(a.id, a.title, a.artist)) }, size = 56.dp, bg = c.s2)
                                 if (fromServer) AlbumDownload(s.value)
                             }
                         }
-                        item(key = "count") {
+                        if (!wide) item(key = "count") {
                             Text(
                                 listOf(songs(tracks.size), formatLong((tracks.sumOf { it.durationMs } / 1000).toInt())).joinToString(" · "),
                                 style = rd(14, 600), color = c.onv, modifier = Modifier.padding(start = 24.dp, top = 24.dp, bottom = 6.dp),

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -143,7 +144,8 @@ fun RdHome(
                 if (vm.loading && rows.isEmpty()) item(key = "loading") { CenteredLoading(Modifier.padding(top = 80.dp)) }
                 if (rows.isNotEmpty()) item(key = "continue") { ContinueSection(rows) }
                 if (filter == null && replay != null && !replay.isEmpty) item(key = "replay") {
-                    ReplayCard(replay, onReplay, Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).rdEnter(2))
+                    // Tablet: la tarjeta no pasa de 520 dp (a todo el ancho era un bloque enorme).
+                    ReplayCard(replay, onReplay, Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).then(if (rdWide()) Modifier.widthIn(max = 520.dp) else Modifier).rdEnter(2))
                 }
                 if (shows(ContinueKind.Music) && vm.recentlyAdded.isNotEmpty()) item(key = "added") {
                     Column(Modifier.padding(top = 28.dp)) {
