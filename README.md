@@ -18,12 +18,12 @@ It runs on phones, tablets and Android TV, and in the car with Android Auto.
 **[Website](https://jotnardev.github.io/skald/)** · **[Download](#download)** · **[Features](#features)** · **[Build](#build)**
 
 <p align="center">
-  <img src="site/img/phone-book.webp" width="230" alt="Audiobook player with chapters, speed and sleep timer">
-  <img src="site/img/phone-lyrics.webp" width="230" alt="Synced lyrics">
-  <img src="site/img/phone-eq.webp" width="230" alt="Parametric equalizer">
+  <img src="site/img/phone-book.webp" width="230" alt="Audiobook player: cover, chapter and wavy progress bar">
+  <img src="site/img/phone-lyrics.webp" width="230" alt="Synced lyrics with a translation under each line">
+  <img src="site/img/phone-eq.webp" width="230" alt="Sound console: 10-band equalizer, bass boost, stereo width and balance">
 </p>
 <p align="center">
-  <img src="site/img/tablet-music.webp" width="720" alt="Tablet layout: library and album side by side">
+  <img src="site/img/tablet-player.webp" width="720" alt="Tablet layout: an album with the player as a side panel, showing translated lyrics">
 </p>
 
 > **Status:** version 0.4.0. All ten planned milestones are done and the app is in daily use;
@@ -233,8 +233,8 @@ Auto does and browse its catalogue. They expect a device or emulator with test a
 ## Website
 
 The website is plain HTML, CSS and JavaScript in [`site/`](site/), with no build step. Every push to `main`
-that changes it is published by [`.github/workflows/pages.yml`](.github/workflows/pages.yml). The cover art
-in its screenshots is public-domain artwork, credited in the page footer.
+that changes it is published by [`.github/workflows/pages.yml`](.github/workflows/pages.yml). The screenshots
+are of the real app on a demo library: made-up artists with public-domain paintings as covers, credited in the page footer.
 
 ## Brand
 
