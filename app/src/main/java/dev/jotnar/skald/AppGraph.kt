@@ -65,6 +65,8 @@ class AppGraph(context: Context) {
         if (typed != null) listOf(typed) else same.distinct()
     }
     val artistInfo = dev.jotnar.skald.data.music.ArtistInfoSource(rawHttp, json, File(app.filesDir, "artist-info.json"), taggerBases)
+    /** Discografía completa (MusicBrainz, preguntada por Music Tags): qué álbumes faltan. */
+    val discography = dev.jotnar.skald.data.music.DiscographySource(rawHttp, json, File(app.filesDir, "discography.json"), taggerBases)
     val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app) { settings.localOptions.first() }, scope, cache, settings.localOptions).also {
         // Letras de LRCLIB: sin interceptores (no es uno de nuestros servidores).
         it.lrcLib = dev.jotnar.skald.data.music.LrcLib(rawHttp, json)

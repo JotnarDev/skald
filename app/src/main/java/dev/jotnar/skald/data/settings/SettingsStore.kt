@@ -121,6 +121,7 @@ class SettingsStore(private val context: Context) {
         val aheadMinutes = intPreferencesKey("ahead_minutes")
         val cacheMb = intPreferencesKey("cache_mb")
         val taggerUrl = stringPreferencesKey("tagger_url")
+        val showMissingAlbums = booleanPreferencesKey("show_missing_albums")
         fun bookSpeed(id: String) = floatPreferencesKey("book_speed:$id")
         fun bookSilence(id: String) = booleanPreferencesKey("book_silence:$id")
         fun bookBoost(id: String) = booleanPreferencesKey("book_boost:$id")
@@ -147,6 +148,11 @@ class SettingsStore(private val context: Context) {
     val taggerUrl: Flow<String> = context.settingsStore.data.map { it[K.taggerUrl] ?: "" }.distinctUntilChanged()
 
     suspend fun setTaggerUrl(url: String) { context.settingsStore.edit { it[K.taggerUrl] = url.trim() } }
+
+    /** Álbumes que faltan (discografía de Music Tags) en la página del artista. */
+    val showMissingAlbums: Flow<Boolean> = context.settingsStore.data.map { it[K.showMissingAlbums] ?: true }.distinctUntilChanged()
+
+    suspend fun setShowMissingAlbums(on: Boolean) { context.settingsStore.edit { it[K.showMissingAlbums] = on } }
 
     val data: Flow<DataPrefs> = context.settingsStore.data.map {
         DataPrefs(it[K.wifiKbps] ?: 0, it[K.mobileKbps] ?: 0, it[K.aheadSongs] ?: 3, it[K.aheadMinutes] ?: 30, it[K.cacheMb] ?: 2048)

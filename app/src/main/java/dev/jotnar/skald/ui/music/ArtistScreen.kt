@@ -321,8 +321,16 @@ private fun ArtistTv(
     val songs = d.albums.sumOf { it.songCount }
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(d.artist.id) { kotlinx.coroutines.delay(80); runCatching { playFocus.requestFocus() } }
-    val tabs = buildList { if (d.albums.isNotEmpty()) add("Albums"); if (d.similar.isNotEmpty()) add("Similar artists") }
+    val disco = vm.discography
+    // Lo que falta y lo anunciado, en una fila más (sin reproducir: abre una ficha).
+    val missing = disco?.let { it.missing + it.upcoming }.orEmpty()
+    val tabs = buildList {
+        if (d.albums.isNotEmpty()) add("Albums"); if (d.similar.isNotEmpty()) add("Similar artists")
+        if (missing.isNotEmpty()) add("Not in your library")
+    }
     var tab by remember(d.artist.id) { mutableStateOf(0) }
+    var release by remember { mutableStateOf<dev.jotnar.skald.data.music.ReleaseGroup?>(null) }
+    release?.let { TvReleaseDialog(it) { release = null } }
     Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
         Cover(d.image, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.72f).fillMaxHeight(), androidx.compose.ui.graphics.RectangleShape, Icons.Rounded.Person)
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to c.surface, 0.28f to c.surface, 0.55f to c.surface.copy(alpha = 0.6f), 0.85f to Color.Transparent)))
@@ -334,6 +342,7 @@ private fun ArtistTv(
                     listOfNotNull(
                         if (d.albums.size == 1) "1 album" else "${d.albums.size} albums",
                         songs.takeIf { it > 0 }?.let { if (it == 1) "1 song" else "$it songs" },
+                        dev.jotnar.skald.ui.rd.discographyLabel(disco),
                     ).joinToString(" · "),
                     fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                 )
@@ -349,6 +358,9 @@ private fun ArtistTv(
                         "Albums" -> CoverFlow(d.albums, onAlbum, coverSize = 140.dp, reflectionHeight = 26.dp)
                         "Similar artists" -> LazyRow(contentPadding = PaddingValues(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                             items(d.similar, key = { "sim" + it.id }) { a -> SimilarArtist(a, onArtist) }
+                        }
+                        "Not in your library" -> LazyRow(contentPadding = PaddingValues(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                            items(missing, key = { "miss" + it.id }) { g -> TvMissing(g) { release = g } }
                         }
                     }
                 }
@@ -465,3 +477,45 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) = Text(
     text, fontFamily = GoogleSans, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(600),
     modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
 )
+
+/** Álbum que falta en la tele: portada en gris (a color si aún no ha salido), enfocable; OK abre su ficha. */
+@Composable
+private fun TvMissing(g: dev.jotnar.skald.data.music.ReleaseGroup, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.width(128.dp).clickable(interactionSource = source, indication = null, onClick = onClick)) {
+        dev.jotnar.skald.ui.rd.MissingCover(g.coverUrl, Modifier.size(128.dp).focusFrame(source, shape), shape, dim = !g.upcoming)
+        Text(g.title, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 1,
+            overflow = TextOverflow.Ellipsis, color = if (g.upcoming) c.onSurface else c.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+        Text(dev.jotnar.skald.ui.rd.releaseSubtitle(g).let { if (g.upcoming) "Upcoming · $it" else it }, fontFamily = GoogleSans, fontSize = 12.sp,
+            lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Ficha de un álbum que falta (tele): portada grande, título, fecha y tipo; MusicBrainz si hay navegador. */
+@Composable
+private fun TvReleaseDialog(g: dev.jotnar.skald.data.music.ReleaseGroup, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val intent = remember(g.id) { android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(g.musicbrainzUrl)) }
+    val canOpen = remember(g.id) { intent.resolveActivity(context.packageManager) != null }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        text = {
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                dev.jotnar.skald.ui.rd.MissingCover(g.bigCoverUrl ?: g.coverUrl, Modifier.size(180.dp), RoundedCornerShape(20.dp), dim = false)
+                Column {
+                    Text(g.title, fontFamily = GoogleSans, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(700), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(dev.jotnar.skald.ui.rd.prettyDate(g.date.ifBlank { g.year }).ifBlank { null }, g.kindLabel).joinToString(" · "),
+                        fontFamily = GoogleSans, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                    Text(if (g.upcoming) "Not out yet" else "Not in your library", fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(600),
+                        color = if (g.upcoming) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+                }
+            }
+        },
+        confirmButton = {
+            if (canOpen) androidx.compose.material3.TextButton(onClick = { runCatching { context.startActivity(intent) }; onDismiss() }) { Text("Open on MusicBrainz") }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } },
+    )
+}

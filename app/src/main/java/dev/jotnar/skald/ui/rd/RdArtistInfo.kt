@@ -75,7 +75,7 @@ fun ArtistInfoPill(info: ArtistInfo, onClick: () -> Unit, modifier: Modifier = M
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArtistInfoSheet(name: String, logo: String?, albums: Int, info: ArtistInfo, onDismiss: () -> Unit) {
+fun ArtistInfoSheet(name: String, logo: String?, albums: Int, info: ArtistInfo, discography: dev.jotnar.skald.data.music.Discography? = null, onDismiss: () -> Unit) {
     val c = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.s1, contentColor = c.onSurface,
@@ -129,6 +129,7 @@ fun ArtistInfoSheet(name: String, logo: String?, albums: Int, info: ArtistInfo, 
                     row.forEach { FactCard(it) }
                 }
             }
+            discography?.let { DiscographyCard(it, Modifier.padding(top = if (facts.isEmpty()) 16.dp else 8.dp)) }
             Text("About", style = rd(16, 700), modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
             if (info.summary.isNotBlank()) {
                 info.summary.split(Regex("\\n\\s*\\n")).forEachIndexed { i, p ->

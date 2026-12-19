@@ -115,6 +115,7 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
     val startMix = rememberStartMix()
     val context = LocalContext.current
     var infoOpen by remember { mutableStateOf(false) }
+    var release by remember { mutableStateOf<dev.jotnar.skald.data.music.ReleaseGroup?>(null) }
     Surface(color = c.background, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
             when (val s = vm.state) {
@@ -138,6 +139,9 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                                         listOfNotNull(if (d.albums.size == 1) "1 album" else "${d.albums.size} albums", songs(tracks).takeIf { tracks > 0 }, formatLong(secs).takeIf { secs > 0 }).joinToString(" · "),
                                         style = rd(14), color = c.onv, modifier = Modifier.padding(top = 8.dp, bottom = 0.dp),
                                     )
+                                    vm.discography?.takeIf { discographyLabel(it) != null }?.let { disco ->
+                                        DiscographyBadge(disco, { infoOpen = true }, Modifier.padding(top = 10.dp))
+                                    }
                                 }
                             }
                         }
@@ -167,6 +171,10 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                                 }
                             }
                         }
+                        vm.discography?.let { disco ->
+                            if (disco.missing.isNotEmpty()) item(key = "missing") { MissingSection("Not in your library", disco.missing) { release = it } }
+                            if (disco.upcoming.isNotEmpty()) item(key = "upcoming") { MissingSection("Upcoming", disco.upcoming) { release = it } }
+                        }
                         if (d.similar.isNotEmpty()) item(key = "similar") {
                             Column(Modifier.padding(top = 26.dp)) {
                                 RdH2("Fans also like")
@@ -176,8 +184,8 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                             }
                         }
                     }
-                    val info = vm.info
-                    if (infoOpen && info != null) ArtistInfoSheet(d.artist.name, vm.logo, d.albums.size, info) { infoOpen = false }
+                    if (infoOpen) ArtistInfoSheet(d.artist.name, vm.logo, d.albums.size, vm.info ?: dev.jotnar.skald.data.music.ArtistInfo(), vm.discography) { infoOpen = false }
+                    release?.let { ReleaseSheet(it) { release = null } }
                     if (vm.starError) LaunchedEffect(Unit) { Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show(); vm.starError = false }
                 }
             }

@@ -17,6 +17,7 @@ import dev.jotnar.skald.data.music.MusicRepository
 import dev.jotnar.skald.data.music.Playlist
 import dev.jotnar.skald.data.music.SourceFilter
 import dev.jotnar.skald.data.music.Track
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 sealed interface Loadable<out T> {
@@ -97,7 +98,13 @@ class ArtistViewModel(
     private val id: String,
     private val logos: ArtistLogos? = null,
     private val infoSource: dev.jotnar.skald.data.music.ArtistInfoSource? = null,
+    private val discoSource: dev.jotnar.skald.data.music.DiscographySource? = null,
+    private val showMissing: kotlinx.coroutines.flow.Flow<Boolean>? = null,
 ) : ViewModel() {
+    /** Discografía de Music Tags (null: apagada en Ajustes, o nada guardado ni alcanzable). */
+    var discography by mutableStateOf<dev.jotnar.skald.data.music.Discography?>(null); private set
+    /** Ajuste "Show missing albums on artist pages". */
+    var missingOn by mutableStateOf(true); private set
     /** Lo escrito en Music Tags (null: nada o no se pudo leer). */
     var info by mutableStateOf<dev.jotnar.skald.data.music.ArtistInfo?>(null); private set
     var state by mutableStateOf<Loadable<ArtistDetail>>(Loadable.Loading); private set
@@ -115,10 +122,27 @@ class ArtistViewModel(
             starred = d.starred
             // Logo: primero el de Music Tags (servidor del usuario), luego TheAudioDB, si no el nombre.
             val name = d.artist.name
+            loadDiscography(name, d.mbid)
             infoSource?.cached(name, d.mbid)?.let { c -> info = c; c.logoUrl?.let { logo = it } }
             val fresh = infoSource?.fetch(name, d.mbid)
             if (fresh != null) info = fresh
             logo = info?.logoUrl ?: logos?.logo(name, d.mbid)
+        }
+    }
+
+    private var discoJob: kotlinx.coroutines.Job? = null
+
+    /** A la vez que lo demás; sigue el ajuste (al encenderlo se pide, al apagarlo desaparece). */
+    private fun loadDiscography(name: String, mbid: String?) {
+        val src = discoSource ?: return
+        discoJob?.cancel()
+        discoJob = viewModelScope.launch {
+            (showMissing ?: kotlinx.coroutines.flow.flowOf(true)).collectLatest { on ->
+                missingOn = on
+                if (!on) { discography = null; return@collectLatest }
+                src.cached(name, mbid)?.let { discography = it }
+                src.fetch(name, mbid)?.let { discography = it }
+            }
         }
     }
 

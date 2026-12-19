@@ -327,7 +327,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 }
             }
             entry<ArtistKey> { key ->
-                val vm = viewModel(key = key.id) { ArtistViewModel(graph.music, key.id, graph.logos, graph.artistInfo) }
+                val vm = viewModel(key = key.id) { ArtistViewModel(graph.music, key.id, graph.logos, graph.artistInfo, graph.discography, graph.settings.showMissingAlbums) }
                 if (phone) dev.jotnar.skald.ui.rd.RdArtist(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bar = mini)
                 else ArtistScreen(vm, onBack = back, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }

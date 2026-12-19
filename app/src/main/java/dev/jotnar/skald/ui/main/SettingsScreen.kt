@@ -371,6 +371,8 @@ fun SettingsScreen(
                     "Summary, years, country and logo · " + tagger.ifBlank { "same server as Navidrome, port 4541" },
                     onClick = { taggerDialog = true },
                 )
+                val showMissing by graph.settings.showMissingAlbums.collectAsStateWithLifecycle(initialValue = true)
+                SwitchRow(Icons.Outlined.LibraryMusic, "Show missing albums on artist pages", "Albums and EPs you don't have yet, from MusicBrainz via Music Tags", showMissing) { scope.launch { graph.settings.setShowMissingAlbums(it) } }
                 if (taggerDialog) {
                     var text by remember { mutableStateOf(tagger) }
                     val bad = text.isNotBlank() && dev.jotnar.skald.data.music.ArtistInfoSource.parse(text) == null
