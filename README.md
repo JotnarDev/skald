@@ -26,8 +26,10 @@ It runs on phones, tablets and Android TV, and in the car with Android Auto.
   <img src="site/img/tablet-music.webp" width="720" alt="Tablet layout: library and album side by side">
 </p>
 
-> **Status:** version 0.3.0. All ten planned milestones are done and the app is in daily use;
-> tablet and TV layouts are new in this version. Next: a desktop version. See the [roadmap](#roadmap).
+> **Status:** version 0.4.0. All ten planned milestones are done and the app is in daily use;
+> this version brings a new look on phones and tablets, Replay listening stats, a sound console and,
+> with Music Tags on your server, artist details, discographies and translated lyrics.
+> Next: a desktop version. See the [roadmap](#roadmap).
 
 ## Download
 
@@ -65,6 +67,16 @@ Updates install over the previous version and keep your accounts and downloads.
 - Playlists from your server: play, create, add songs, reorder, rename, delete; save the queue as a playlist.
   Other users' public playlists can be played but not edited
 
+**With Music Tags** (optional: a tag editor that runs on your server next to Navidrome; Skald only reads from it)
+- Artist details: summary, years active or "Still active", country, genres, and the band's logo from your server first
+- Discography: "Discography 12/13" or "Complete discography" on the artist page, the albums and EPs you don't have yet
+  (greyed out, with a MusicBrainz link), and upcoming releases. Hold a missing album for five seconds to copy
+  `/album <album> <artist>`. A setting turns it all off
+- Translated lyrics: each translated line sits under its original and lights up with it; a translate button
+  shows or hides it, and Skald remembers your choice
+- Set its address in *Settings*, or Skald tries your music server's host on port 4541. What was read is kept for
+  offline use; if Music Tags can't be reached, pages look as they do without it
+
 **Audiobooks and podcasts**
 - Chapters, and skip buttons you choose in Settings (5–30 s back, 10–60 s forward), also in the notification, headphones and the car
 - *Speed & sound*: 0.5–3× in 0.05 steps, for this book only or for all; **skip silence** and **voice boost** per book
@@ -77,8 +89,11 @@ Updates install over the previous version and keep your accounts and downloads.
 
 **Listening**
 - Media3 playback: background, notification, lock screen, Bluetooth headsets
-- Home screen that picks up where you left off: Continue listening, recently played and added albums,
-  new episodes, downloads
+- Home screen ("Listen now") that picks up where you left off: Continue listening, your Replay, recently
+  played and added albums, new episodes, downloads
+- **Replay**: minutes listened, top songs, artists, books and podcasts, and a listening clock, by week, month,
+  year or all time, with a story you can share. Counted on your phone plus the listening time Audiobookshelf
+  keeps; nothing is sent anywhere
 - Sleep timer: minutes (with fade-out), end of song or end of chapter; **shake the phone** at the end to add 5/10/15 minutes (with Undo)
 - Editable queue: drag to reorder, swipe to remove, play next, add to queue
 - Two queues: switch between your music and a book or podcast and each picks up where it was (song, second, shuffle, repeat); an Up next list for episodes and books that can play the next one on its own
@@ -86,6 +101,8 @@ Updates install over the previous version and keep your accounts and downloads.
 - One search for everything (servers and phone, accent-insensitive)
 
 **Sound**
+- A sound console in the player: 10-band equalizer with presets, bass boost, stereo width, balance, volume
+  levelling and speed. *Play on* picks where the sound goes and the streaming quality for the current network
 - Parametric equalizer with AutoEq headphone profiles (searched only when you ask) or your own ParametricEQ.txt
 - Volume levelling (ReplayGain: track, album or auto) and a crossfade that leaves albums gapless
 - Each output (Bluetooth, wired, USB, speaker) keeps its own EQ, levelling and crossfade
@@ -103,11 +120,15 @@ Updates install over the previous version and keep your accounts and downloads.
 - Home screen widget in three sizes; ▶ resumes your last song, audiobook or episode even when Skald is closed
 
 **Tablets and TV**
-- Tablets get a side navigation rail; on wide screens the library and the open album sit side by side,
-  and the player shows Up next, Lyrics and Details (or Chapters and Bookmarks for audiobooks) next to it
-- Android TV: the same app with the tablet layouts, in the TV's home screen, driven with the remote
+- Tablets use the phone's new look laid out for the wide screen: the player opens as a panel on the right so
+  you can keep browsing, albums show the cover beside the title and actions, artist pages get a wide photo,
+  and grids gain columns
+- Android TV: screens built for the remote, with a side menu, a clear white focus, an A–Z strip in the
+  library, an on-screen keyboard with voice search and big player controls; Skald appears in the TV's home screen
 
 **Look and feel**
+- A Material 3 Expressive design: a floating bar that folds away as you scroll with the mini player inside,
+  and the whole app tinted by the cover of what's playing
 - Colours taken from the cover art, or from your wallpaper (Material You, Android 12+); pure black theme for OLED screens
 - Smooth screen transitions: pages slide in like iOS, the player rises as a sheet, Android's
   back gesture follows your finger; Material shapes and colours throughout
@@ -129,7 +150,7 @@ Android Auto settings on your phone: tap *Version* about 10 times to unlock deve
 **Widget:** long-press the home screen › *Widgets* › *Skald* › *Now playing*. Resize it to switch
 between the small, bar and card layouts.
 
-Skald only uses the servers' public APIs. The only changes it makes on your servers are the ones you
+Skald only uses the servers' public APIs (and, if you run it, Music Tags' read-only `/api/skald/` endpoints). The only changes it makes on your servers are the ones you
 ask for: listening progress and plays, playlist edits, favourites, star ratings, and marking a book as finished.
 
 **Artist logos** come from TheAudioDB. If an artist has none, you can upload one there (transparent PNG,
@@ -176,6 +197,13 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Artist pages on TV with a fixed backdrop and the Cover Flow driven by the remote
 - Headphone buttons resume playback even after the player has been idle for a long time
 - Media controls from other apps (dynamic islands, widgets, watches) work
+
+**Version 0.4.0**
+- New look on phones: Listen now, library tabs, search with recent searches, a new player with lyrics and
+  queue inside it, and settings split into sections
+- Replay listening stats and the sound console with *Play on*
+- Tablets get the new look, with the player as a side panel
+- Music Tags support: artist details, discography with missing and upcoming albums, and translated lyrics
 
 **Next:** a desktop version for Linux and Windows. Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
