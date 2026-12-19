@@ -57,6 +57,14 @@ class AppGraph(context: Context) {
     val positions = dev.jotnar.skald.data.history.PositionHistory(File(app.filesDir, "positions.json"), json, scope)
     /** Logos de grupos para la cabecera del artista (TheAudioDB). */
     val logos = dev.jotnar.skald.data.music.ArtistLogos(http, json, File(app.filesDir, "artist-logos.json"))
+    /** Resumen, años, país y logo que el usuario escribe en Music Tags (su servidor). */
+    private val taggerBases: suspend () -> List<okhttp3.HttpUrl> = {
+        val typed = dev.jotnar.skald.data.music.ArtistInfoSource.parse(settings.taggerUrl.first())
+        val r = routes.routes.value[AccountStore.MUSIC_ID]
+        val same = listOfNotNull(r?.active, r?.home, r?.away).map { dev.jotnar.skald.data.music.ArtistInfoSource.sameHost(it) }
+        if (typed != null) listOf(typed) else same.distinct()
+    }
+    val artistInfo = dev.jotnar.skald.data.music.ArtistInfoSource(rawHttp, json, File(app.filesDir, "artist-info.json"), taggerBases)
     val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app) { settings.localOptions.first() }, scope, cache, settings.localOptions).also {
         // Letras de LRCLIB: sin interceptores (no es uno de nuestros servidores).
         it.lrcLib = dev.jotnar.skald.data.music.LrcLib(rawHttp, json)

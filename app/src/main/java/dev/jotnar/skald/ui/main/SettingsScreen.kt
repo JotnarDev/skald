@@ -363,6 +363,35 @@ fun SettingsScreen(
                         }) { Text("Look again") }
                     },
                 )
+                // Music Tags (editor de etiquetas del servidor): resumen, años, país y logo del artista.
+                val tagger by graph.settings.taggerUrl.collectAsStateWithLifecycle(initialValue = "")
+                var taggerDialog by remember { mutableStateOf(false) }
+                SettingRow(
+                    Icons.Outlined.Info, "Artist info (Music Tags)",
+                    "Summary, years, country and logo · " + tagger.ifBlank { "same server as Navidrome, port 4541" },
+                    onClick = { taggerDialog = true },
+                )
+                if (taggerDialog) {
+                    var text by remember { mutableStateOf(tagger) }
+                    val bad = text.isNotBlank() && dev.jotnar.skald.data.music.ArtistInfoSource.parse(text) == null
+                    AlertDialog(
+                        onDismissRequest = { taggerDialog = false },
+                        title = { Text("Music Tags address") },
+                        text = {
+                            Column {
+                                Text("Where Skald reads the artist info and logos you write in Music Tags. Leave it empty to use the Navidrome server on port 4541.", style = MaterialTheme.typography.bodyMedium)
+                                androidx.compose.material3.OutlinedTextField(
+                                    text, { text = it }, singleLine = true, isError = bad, placeholder = { Text("http://192.168.1.10:4541") },
+                                    supportingText = { if (bad) Text("That doesn't look like an address") },
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
+                                    modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
+                                )
+                            }
+                        },
+                        confirmButton = { TextButton(enabled = !bad, onClick = { scope.launch { graph.settings.setTaggerUrl(text) }; taggerDialog = false }) { Text("Save") } },
+                        dismissButton = { TextButton(onClick = { taggerDialog = false }) { Text("Cancel") } },
+                    )
+                }
             }
             }
 

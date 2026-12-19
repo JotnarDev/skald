@@ -92,7 +92,14 @@ class AlbumViewModel(private val repo: MusicRepository, private val id: String) 
     }
 }
 
-class ArtistViewModel(private val repo: MusicRepository, private val id: String, private val logos: ArtistLogos? = null) : ViewModel() {
+class ArtistViewModel(
+    private val repo: MusicRepository,
+    private val id: String,
+    private val logos: ArtistLogos? = null,
+    private val infoSource: dev.jotnar.skald.data.music.ArtistInfoSource? = null,
+) : ViewModel() {
+    /** Lo escrito en Music Tags (null: nada o no se pudo leer). */
+    var info by mutableStateOf<dev.jotnar.skald.data.music.ArtistInfo?>(null); private set
     var state by mutableStateOf<Loadable<ArtistDetail>>(Loadable.Loading); private set
     /** Logo del grupo (null: se escribe el nombre). */
     var logo by mutableStateOf<String?>(null); private set
@@ -106,7 +113,12 @@ class ArtistViewModel(private val repo: MusicRepository, private val id: String,
         state = runCatching { repo.artist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Artist not found") }.getOrElse { Loadable.Failed(it.friendly()) }
         (state as? Loadable.Ready)?.value?.let { d ->
             starred = d.starred
-            logo = logos?.logo(d.artist.name, d.mbid)
+            // Logo: primero el de Music Tags (servidor del usuario), luego TheAudioDB, si no el nombre.
+            val name = d.artist.name
+            infoSource?.cached(name, d.mbid)?.let { c -> info = c; c.logoUrl?.let { logo = it } }
+            val fresh = infoSource?.fetch(name, d.mbid)
+            if (fresh != null) info = fresh
+            logo = info?.logoUrl ?: logos?.logo(name, d.mbid)
         }
     }
 

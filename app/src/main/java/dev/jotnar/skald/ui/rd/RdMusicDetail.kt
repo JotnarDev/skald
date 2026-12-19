@@ -114,6 +114,7 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
     val scope = rememberCoroutineScope()
     val startMix = rememberStartMix()
     val context = LocalContext.current
+    var infoOpen by remember { mutableStateOf(false) }
     Surface(color = c.background, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
             when (val s = vm.state) {
@@ -137,6 +138,13 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                                         listOfNotNull(if (d.albums.size == 1) "1 album" else "${d.albums.size} albums", songs(tracks).takeIf { tracks > 0 }, formatLong(secs).takeIf { secs > 0 }).joinToString(" · "),
                                         style = rd(14), color = c.onv, modifier = Modifier.padding(top = 8.dp, bottom = 0.dp),
                                     )
+                                }
+                            }
+                        }
+                        vm.info?.takeIf { it.hasFacts }?.let { info ->
+                            item(key = "info") {
+                                Box(Modifier.fillMaxWidth().padding(top = 12.dp, start = 20.dp, end = 20.dp), contentAlignment = Alignment.Center) {
+                                    ArtistInfoPill(info, { infoOpen = true })
                                 }
                             }
                         }
@@ -168,6 +176,8 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                             }
                         }
                     }
+                    val info = vm.info
+                    if (infoOpen && info != null) ArtistInfoSheet(d.artist.name, vm.logo, d.albums.size, info) { infoOpen = false }
                     if (vm.starError) LaunchedEffect(Unit) { Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show(); vm.starError = false }
                 }
             }

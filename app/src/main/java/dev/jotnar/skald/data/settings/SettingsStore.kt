@@ -120,6 +120,7 @@ class SettingsStore(private val context: Context) {
         val aheadSongs = intPreferencesKey("ahead_songs")
         val aheadMinutes = intPreferencesKey("ahead_minutes")
         val cacheMb = intPreferencesKey("cache_mb")
+        val taggerUrl = stringPreferencesKey("tagger_url")
         fun bookSpeed(id: String) = floatPreferencesKey("book_speed:$id")
         fun bookSilence(id: String) = booleanPreferencesKey("book_silence:$id")
         fun bookBoost(id: String) = booleanPreferencesKey("book_boost:$id")
@@ -141,6 +142,11 @@ class SettingsStore(private val context: Context) {
             it[K.crossfade] = m.crossfadeSec; it[K.gaplessAlbums] = m.gaplessAlbums
         }
     }
+
+    /** Dirección de Music Tags (vacío = el servidor de Navidrome, puerto 4541). */
+    val taggerUrl: Flow<String> = context.settingsStore.data.map { it[K.taggerUrl] ?: "" }.distinctUntilChanged()
+
+    suspend fun setTaggerUrl(url: String) { context.settingsStore.edit { it[K.taggerUrl] = url.trim() } }
 
     val data: Flow<DataPrefs> = context.settingsStore.data.map {
         DataPrefs(it[K.wifiKbps] ?: 0, it[K.mobileKbps] ?: 0, it[K.aheadSongs] ?: 3, it[K.aheadMinutes] ?: 30, it[K.cacheMb] ?: 2048)
