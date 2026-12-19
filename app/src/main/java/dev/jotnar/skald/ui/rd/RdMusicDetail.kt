@@ -172,8 +172,8 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                             }
                         }
                         vm.discography?.let { disco ->
-                            if (disco.missing.isNotEmpty()) item(key = "missing") { MissingSection("Not in your library", disco.missing) { release = it } }
-                            if (disco.upcoming.isNotEmpty()) item(key = "upcoming") { MissingSection("Upcoming", disco.upcoming) { release = it } }
+                            if (disco.missing.isNotEmpty()) item(key = "missing") { MissingSection("Not in your library", disco.missing, d.artist.name) { release = it } }
+                            if (disco.upcoming.isNotEmpty()) item(key = "upcoming") { MissingSection("Upcoming", disco.upcoming, d.artist.name) { release = it } }
                         }
                         if (d.similar.isNotEmpty()) item(key = "similar") {
                             Column(Modifier.padding(top = 26.dp)) {

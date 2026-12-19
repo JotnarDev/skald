@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.ui.rd.albumCommand
 import dev.jotnar.skald.ui.rd.discographyLabel
 import dev.jotnar.skald.ui.rd.prettyDate
 import kotlinx.serialization.json.Json
@@ -44,5 +45,10 @@ class DiscographyTest {
         assertEquals("Mar 20, 2026", prettyDate("2026-03-20"))
         assertEquals("Feb 2001", prettyDate("2001-02"))
         assertEquals("1998", prettyDate("1998"))
+    }
+
+    @Test fun albumCommandText() {
+        assertEquals("/album Grom Behemoth", albumCommand("Grom", "Behemoth"))
+        assertEquals("/album Sorrow Throughout the Nine Worlds Amon Amarth", albumCommand(" Sorrow Throughout the Nine Worlds ", "Amon Amarth"))
     }
 }

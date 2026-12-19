@@ -55,6 +55,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import dev.jotnar.skald.data.music.Discography
 import dev.jotnar.skald.data.music.ReleaseGroup
 import dev.jotnar.skald.ui.setup.pressScale
@@ -103,14 +120,68 @@ fun MissingCover(url: String?, modifier: Modifier, shape: Shape, dim: Boolean = 
     }
 }
 
-/** Tile de la fila "Not in your library" / "Upcoming": sin botón de reproducir, abre la hoja. */
+/** Lo que se copia al mantener pulsado un álbum que falta: /album Título Artista. */
+fun albumCommand(album: String, artist: String) = "/album ${album.trim()} ${artist.trim()}"
+
+private const val HOLD_MS = 5000
+
+/**
+ * Tile de la fila "Not in your library" / "Upcoming": sin botón de reproducir. Tocar abre la hoja;
+ * mantenerlo pulsado 5 s copia /album Título Artista (un anillo se llena mientras tanto).
+ */
 @Composable
-fun MissingTile(g: ReleaseGroup, onClick: () -> Unit, width: Dp = 140.dp) {
+fun MissingTile(g: ReleaseGroup, artist: String, onClick: () -> Unit, width: Dp = 140.dp) {
     val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val source = remember { MutableInteractionSource() }
     val scale by pressScale(source)
-    Column(Modifier.width(width).graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = source, indication = null, onClickLabel = "Details", onClick = onClick)) {
-        MissingCover(g.coverUrl, Modifier.width(width).height(width), RoundedCornerShape(20.dp), dim = !g.upcoming)
+    val hold = remember { Animatable(0f) }
+    val copy = {
+        val text = albumCommand(g.title, artist)
+        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Album", text))
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        android.widget.Toast.makeText(context, "Copied $text", android.widget.Toast.LENGTH_SHORT).show()
+    }
+    Column(
+        Modifier.width(width).graphicsLayer { scaleX = scale; scaleY = scale }
+            .semantics {
+                onClick("Details") { onClick(); true }
+                onLongClick("Copy /album command") { copy(); true }
+            }
+            .pointerInput(g.id, artist) {
+                var fired = false
+                detectTapGestures(
+                    onPress = { offset ->
+                        fired = false
+                        val press = PressInteraction.Press(offset)
+                        source.emit(press)
+                        val job = scope.launch {
+                            hold.snapTo(0f)
+                            // Un momento sin anillo: un toque normal no debe enseñarlo.
+                            delay(250)
+                            hold.animateTo(1f, tween(HOLD_MS - 250, easing = LinearEasing))
+                            fired = true
+                            copy()
+                        }
+                        val released = tryAwaitRelease()
+                        job.cancel()
+                        source.emit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+                        scope.launch { hold.animateTo(0f, tween(150)) }
+                    },
+                    onTap = { if (!fired) onClick() },
+                )
+            },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            MissingCover(g.coverUrl, Modifier.width(width).height(width), RoundedCornerShape(20.dp), dim = !g.upcoming)
+            if (hold.value > 0f) Box(Modifier.size(64.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(progress = { hold.value }, color = c.primary, trackColor = Color.White.copy(alpha = 0.25f), strokeWidth = 5.dp, modifier = Modifier.size(48.dp))
+                Icon(Icons.Rounded.ContentCopy, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
         Text(g.title, style = rd(14, 600), color = if (g.upcoming) c.onSurface else c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(releaseSubtitle(g), style = rd(12), color = c.onv.copy(alpha = if (g.upcoming) 1f else 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -202,7 +273,7 @@ fun DiscographyCard(d: Discography, modifier: Modifier = Modifier) {
 
 /** Fila "Not in your library" (y "Upcoming") al final de la página del artista en el teléfono. */
 @Composable
-fun MissingSection(title: String, groups: List<ReleaseGroup>, onPick: (ReleaseGroup) -> Unit) {
+fun MissingSection(title: String, groups: List<ReleaseGroup>, artist: String, onPick: (ReleaseGroup) -> Unit) {
     if (groups.isEmpty()) return
     Column(Modifier.padding(top = 26.dp)) {
         RdH2(title, action = "${groups.size}")
@@ -210,7 +281,7 @@ fun MissingSection(title: String, groups: List<ReleaseGroup>, onPick: (ReleaseGr
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp),
         ) {
-            items(groups.size, key = { groups[it].id }) { i -> MissingTile(groups[i], { onPick(groups[i]) }) }
+            items(groups.size, key = { groups[it].id }) { i -> MissingTile(groups[i], artist, { onPick(groups[i]) }) }
         }
     }
 }
