@@ -141,7 +141,11 @@ class SmartListViewModel(private val repo: MusicRepository, private val store: S
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SmartListScreen(vm: SmartListViewModel, onBack: () -> Unit, onEdit: (SmartList) -> Unit, onAlbum: (String) -> Unit, onArtist: (String) -> Unit, bottomBar: @Composable () -> Unit) {
+fun SmartListScreen(
+    vm: SmartListViewModel, onBack: () -> Unit, onEdit: (SmartList) -> Unit, onAlbum: (String) -> Unit, onArtist: (String) -> Unit, bottomBar: @Composable () -> Unit,
+    /** Cabecera en lugar del icono de lista inteligente (los géneros dibujan su tarjeta). */
+    header: (@Composable (Modifier) -> Unit)? = null,
+) {
     val l = vm.list
     LaunchedEffect(l == null) { if (l == null) onBack() }
     if (l == null) return
@@ -176,7 +180,8 @@ fun SmartListScreen(vm: SmartListViewModel, onBack: () -> Unit, onEdit: (SmartLi
         LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SmartTile(Modifier.size(180.dp).rise(head.value, px), 32.dp, 72.dp)
+                    if (header != null) header(Modifier.widthIn(max = 360.dp).fillMaxWidth().rise(head.value, px))
+                    else SmartTile(Modifier.size(180.dp).rise(head.value, px), 32.dp, 72.dp)
                     Spacer(Modifier.height(20.dp))
                     Text(l.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.rise(rest.value, px))
                     Text(summary(l), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,

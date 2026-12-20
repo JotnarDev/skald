@@ -374,7 +374,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 val vm = viewModel(key = "search") {
                     SearchViewModel(graph.music, graph.books, graph.settings,
                         server = server != null && sources.server, local = sources.local, abs = absLibrary != null && sources.audiobookshelf,
-                        recent = if (phone) graph.recentSearches else null, replay = graph.replay)
+                        recent = if (phone) graph.recentSearches else null, replay = graph.replay, genreLook = graph.genreCards)
                 }
                 if (phone) dev.jotnar.skald.ui.rd.RdSearch(
                     vm, onBack = back,
@@ -430,7 +430,14 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                             } else dev.jotnar.skald.data.smart.SmartList("preset-songs", "Songs", emptyList(), dev.jotnar.skald.data.smart.SmartSort.Title, null)
                         }
                         val vm = viewModel(key = preset.id) { dev.jotnar.skald.ui.smart.SmartListViewModel(graph.music, graph.smart, preset.id, preset) }
-                        dev.jotnar.skald.ui.smart.SmartListScreen(vm, onBack = back2, onEdit = {}, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
+                        val genre = key.section.takeIf { it.startsWith("genre:") }?.removePrefix("genre:")
+                        val card = genre?.let { g ->
+                            androidx.compose.runtime.produceState(dev.jotnar.skald.data.music.GenreLook.cardFor(g, emptyMap()), g) {
+                                value = dev.jotnar.skald.data.music.GenreLook.cardFor(g, graph.genreCards.cached())
+                            }.value
+                        }
+                        dev.jotnar.skald.ui.smart.SmartListScreen(vm, onBack = back2, onEdit = {}, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini,
+                            header = card?.let { c -> { m -> dev.jotnar.skald.ui.rd.RdGenreCard(c, null, m) } })
                     }
                 }
             }
