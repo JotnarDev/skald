@@ -42,17 +42,24 @@ class SearchViewModel(
     /** Teléfono (rediseño): búsquedas recientes y atajos cuando no hay nada escrito. */
     val recent: dev.jotnar.skald.data.search.RecentSearches? = null,
     private val replay: dev.jotnar.skald.data.replay.ReplayStore? = null,
+    /** Tarjetas de género de Edda (color y portada); sin Edda se usa el color automático. */
+    private val genreLook: dev.jotnar.skald.data.music.GenreCardSource? = null,
 ) : StartsPlayback(books, settings) {
     /** Un atajo de la pantalla vacía: álbum, libro o episodio para seguir. */
     data class Shortcut(val kind: String, val id: String, val cover: String?, val title: String, val subtitle: String, val podcastId: String? = null)
     var shortcuts by mutableStateOf<List<Shortcut>>(emptyList()); private set
     var artists by mutableStateOf<List<dev.jotnar.skald.data.music.Artist>>(emptyList()); private set
     var genres by mutableStateOf<List<String>>(emptyList()); private set
+    var genreCards by mutableStateOf<Map<String, dev.jotnar.skald.data.music.GenreCard>>(emptyMap()); private set
 
     /** Carga los atajos (una vez) para la pantalla sin texto. */
     fun loadIdle() {
         if (idleLoaded || recent == null) return
         idleLoaded = true
+        if (server && genreLook != null) viewModelScope.launch {
+            genreCards = genreLook.cached()
+            genreLook.fetch()?.let { genreCards = it }
+        }
         viewModelScope.launch {
             val played = async { if (server) runCatching { music.recentlyPlayed(8) }.getOrDefault(emptyList()) else emptyList() }
             val cont = async { if (abs) runCatching { books.continueListening() }.getOrDefault(emptyList()) else emptyList() }
