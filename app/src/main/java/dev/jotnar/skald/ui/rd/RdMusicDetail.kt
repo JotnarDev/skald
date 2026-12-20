@@ -116,6 +116,7 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
     val context = LocalContext.current
     var infoOpen by remember { mutableStateOf(false) }
     var release by remember { mutableStateOf<dev.jotnar.skald.data.music.ReleaseGroup?>(null) }
+    val artistList = rememberLazyListState()
     Surface(color = c.background, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
             when (val s = vm.state) {
@@ -129,9 +130,9 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                     // Tablet: foto a lo ancho, nombre y botones abajo a la izquierda (Voxtrona en horizontal).
                     val wide = rdWide()
                     val side = if (wide) 32.dp else 20.dp
-                    LazyColumn(contentPadding = PaddingValues(bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
+                    val heroH = if (wide) 400.dp else 460.dp
+                    LazyColumn(state = artistList, contentPadding = PaddingValues(bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
                         item(key = "hero") {
-                            val heroH = if (wide) 400.dp else 460.dp
                             Box(Modifier.fillMaxWidth().height(heroH)) {
                                 RdHeroImage(d.image ?: d.artist.cover, heroH, if (wide) 200.dp else 240.dp, placeholder = Icons.Rounded.Person)
                                 Column(
@@ -193,6 +194,7 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                             }
                         }
                     }
+                    RdStatusScrim(artistList, heroH - 140.dp)
                     if (infoOpen) ArtistInfoSheet(d.artist.name, vm.logo, d.albums.size, vm.info ?: dev.jotnar.skald.data.music.ArtistInfo(), vm.discography) { infoOpen = false }
                     release?.let { ReleaseSheet(it) { release = null } }
                     if (vm.starError) LaunchedEffect(Unit) { Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show(); vm.starError = false }
@@ -235,6 +237,7 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
     val startMix = rememberStartMix()
     var sheet by remember { mutableStateOf<Track?>(null) }
     val d = (vm.state as? Loadable.Ready)?.value
+    val albumList = rememberLazyListState()
     var starred by remember(d?.album?.id) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(d?.album?.id) {
         val id = d?.album?.id ?: return@LaunchedEffect
@@ -265,7 +268,7 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                         }
                     }
                     if (wide) RdBackdrop(a.cover, alpha = 0.35f)
-                    LazyColumn(contentPadding = PaddingValues(bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(state = albumList, contentPadding = PaddingValues(bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
                         // Tablet: portada a la izquierda y todo lo demás a su lado (Voxtrona en horizontal).
                         if (wide) item(key = "heroWide") {
                             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 32.dp, end = 32.dp, top = 72.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -320,6 +323,8 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                             AlbumTrackRow(t, i, player.current?.id == t.id, player.isPlaying, Modifier.rdEnter(i), onClick = { player.play(tracks, i) }, onMore = { sheet = t })
                         }
                     }
+                    // El texto llega arriba enseguida en tablet (portada al lado) y tras casi toda la foto en el teléfono.
+                    RdStatusScrim(albumList, if (wide) 48.dp else 300.dp)
                 }
             }
             Row(Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

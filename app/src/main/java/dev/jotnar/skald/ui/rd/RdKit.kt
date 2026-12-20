@@ -11,6 +11,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -55,6 +60,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -342,6 +348,38 @@ fun RdHeroImage(url: String?, height: Dp, fadeFrom: Dp, modifier: Modifier = Mod
             Modifier.fillMaxWidth().height(height - fadeFrom + 2.dp).align(Alignment.BottomCenter)
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg))),
         )
+    }
+}
+
+/**
+ * Fondo bajo la barra de estado (hora, batería) que aparece al desplazar una página con foto arriba:
+ * así los títulos y las filas no pasan por debajo de los iconos del sistema. [after] = cuánto hay que
+ * desplazar la primera fila antes de que su texto llegue arriba.
+ */
+@Composable
+fun BoxScope.RdStatusScrim(state: LazyListState, after: Dp = 0.dp) {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { after.roundToPx() }
+    val shown by remember(state, px) { androidx.compose.runtime.derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > px } }
+    RdStatusScrim(shown)
+}
+
+/** Lo mismo para una columna con desplazamiento (Ajustes). */
+@Composable
+fun BoxScope.RdStatusScrim(state: androidx.compose.foundation.ScrollState) {
+    val shown by remember(state) { androidx.compose.runtime.derivedStateOf { state.value > 0 } }
+    RdStatusScrim(shown)
+}
+
+/** Se dibuja encima de sus hermanos (zIndex) aunque se declare antes que la lista. */
+@Composable
+fun BoxScope.RdStatusScrim(shown: Boolean) {
+    val a by animateFloatAsState(if (shown) 1f else 0f, label = "statusScrim")
+    if (a > 0f) {
+        val bg = MaterialTheme.colorScheme.background
+        Column(Modifier.align(Alignment.TopCenter).zIndex(1f).fillMaxWidth().graphicsLayer { alpha = a }) {
+            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(bg))
+            Box(Modifier.fillMaxWidth().height(12.dp).background(Brush.verticalGradient(listOf(bg, bg.copy(alpha = 0f)))))
+        }
     }
 }
 

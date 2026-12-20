@@ -160,6 +160,7 @@ fun RdMusicTab(
     val scroll by remember { derivedStateOf { if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 900f } }
     Box(Modifier.fillMaxSize()) {
         RdBackdrop(albums?.firstOrNull()?.cover ?: player.current?.cover, 0.30f, scroll = scroll)
+        RdStatusScrim(list)
         RefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
                 item(key = "top") {
@@ -307,6 +308,7 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
     val hero = vm.continueItems.firstOrNull()
     Box(Modifier.fillMaxSize()) {
         RdBackdrop(hero?.cover ?: player.current?.cover, 0.30f, scroll = scroll)
+        RdStatusScrim(list)
         RefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
                 item(key = "top") {

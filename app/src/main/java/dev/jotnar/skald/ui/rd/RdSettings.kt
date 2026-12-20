@@ -121,7 +121,9 @@ fun RdSettings(graph: AppGraph, onBack: () -> Unit, onSection: (sections: String
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             RdBackdrop(LocalPlayer.current.current?.cover, 0.2f)
             val side = rdCenterPad(maxWidth)
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = side, end = side, bottom = 24.dp)) {
+            val settingsScroll = rememberScrollState()
+            RdStatusScrim(settingsScroll)
+            Column(Modifier.fillMaxSize().verticalScroll(settingsScroll).navigationBarsPadding().padding(start = side, end = side, bottom = 24.dp)) {
                 RdTopRow(start = 12.dp, leading = { RdIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack) })
                 RdH1("Settings")
                 Row(

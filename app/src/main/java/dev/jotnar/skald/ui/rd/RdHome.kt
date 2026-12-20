@@ -118,6 +118,7 @@ fun RdHome(
     val rows = buildRows(vm, onAlbum, onBook, onPodcast).filter { shows(it.kind) }
     Box(Modifier.fillMaxSize()) {
         RdBackdrop(player.current?.cover ?: rows.firstOrNull()?.cover, 0.40f, scroll = scroll)
+        RdStatusScrim(list)
         RefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(state = list, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()), modifier = Modifier.fillMaxSize()) {
                 item(key = "top") {

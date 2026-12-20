@@ -113,6 +113,7 @@ fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Un
     Surface(color = c.background, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             RdBackdrop(s.topSongs.firstOrNull()?.play?.cover ?: s.spoken.firstOrNull()?.let { vm.covers[it.itemId] }, 0.32f, scroll = scroll)
+            RdStatusScrim(list)
             val side = rdCenterPad(maxWidth)
             LazyColumn(state = list, contentPadding = PaddingValues(start = side, end = side, bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
                 item(key = "top") {
