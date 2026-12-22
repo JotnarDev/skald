@@ -30,6 +30,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.animateContentSize
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
@@ -311,6 +314,7 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                                 if (fromServer) AlbumDownload(s.value)
                             }
                         }
+                        vm.facts?.let { f -> item(key = "about") { RdAlbumAbout(f, wide) } }
                         if (!wide) item(key = "count") {
                             Text(
                                 listOf(songs(tracks.size), formatLong((tracks.sumOf { it.durationMs } / 1000).toInt())).joinToString(" · "),
@@ -502,5 +506,37 @@ private fun SheetRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onClick).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(icon, null, Modifier.size(22.dp), tint = c.onv)
         Text(label, style = rd(16, 550), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+
+/** "About this album", como en las apps de streaming: el dato curioso arriba y la introducción de Wikipedia, que se abre al tocar. */
+@Composable
+private fun RdAlbumAbout(f: dev.jotnar.skald.data.music.AlbumFacts, wide: Boolean) {
+    val c = MaterialTheme.colorScheme
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    var open by remember(f) { mutableStateOf(false) }
+    val canOpen = f.about.isNotBlank()
+    Surface(
+        onClick = { open = !open }, enabled = canOpen, shape = RoundedCornerShape(24.dp), color = c.s2, contentColor = c.onSurface,
+        modifier = Modifier.padding(horizontal = if (wide) 32.dp else 20.dp).padding(top = if (wide) 0.dp else 22.dp, bottom = 4.dp)
+            .widthIn(max = 760.dp).fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp).animateContentSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Lightbulb, null, Modifier.size(18.dp), tint = c.primary)
+                Text(if (f.fact.isNotBlank()) "Did you know?" else "About this album", style = rd(13, 650), color = c.primary)
+            }
+            if (f.fact.isNotBlank()) Text(f.fact, style = rd(16, 600, 22.sp), modifier = Modifier.padding(top = 8.dp))
+            if (canOpen) Text(
+                f.about, style = rd(14, line = 20.sp), color = c.onv,
+                maxLines = if (open) Int.MAX_VALUE else if (f.fact.isBlank()) 4 else 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = if (f.fact.isNotBlank()) 10.dp else 8.dp),
+            )
+            if (open && f.url.isNotBlank()) Text(
+                "Read more on Wikipedia", style = rd(14, 650), color = c.primary,
+                modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(8.dp)).clickable { runCatching { uri.openUri(f.url) } }.padding(vertical = 4.dp),
+            )
+        }
     }
 }

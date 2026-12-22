@@ -84,12 +84,27 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
     suspend fun shuffleAll(): List<Track> = runCatching { repo.shuffleAll(filter, includeLocal) }.getOrDefault(emptyList())
 }
 
-class AlbumViewModel(private val repo: MusicRepository, private val id: String) : ViewModel() {
+class AlbumViewModel(
+    private val repo: MusicRepository,
+    private val id: String,
+    private val factsSource: dev.jotnar.skald.data.music.AlbumFactsSource? = null,
+) : ViewModel() {
     var state by mutableStateOf<Loadable<AlbumDetail>>(Loadable.Loading); private set
+    /** "About this album" de Edda (null: nada que mostrar). Solo álbumes del servidor. */
+    var facts by mutableStateOf<dev.jotnar.skald.data.music.AlbumFacts?>(null); private set
+    private var factsAsked = false
     init { load() }
     fun load() = viewModelScope.launch {
         state = Loadable.Loading
         state = runCatching { repo.album(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Album not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        val a = (state as? Loadable.Ready)?.value?.album ?: return@launch
+        val src = factsSource ?: return@launch
+        if (factsAsked || !a.id.startsWith(dev.jotnar.skald.data.music.SRV)) return@launch
+        factsAsked = true
+        launch {
+            facts = src.cached(a.id)?.takeUnless { it.isEmpty }
+            src.fetch(a.id, a.artist, a.title)?.let { facts = it.takeUnless { f -> f.isEmpty } }
+        }
     }
 }
 

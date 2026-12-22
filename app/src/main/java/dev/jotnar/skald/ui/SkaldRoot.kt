@@ -294,7 +294,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                             ) {
                                 androidx.compose.material3.Text("Pick an album to see its songs here.", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {
-                                val vm = viewModel(key = id) { AlbumViewModel(graph.music, id) }
+                                val vm = viewModel(key = id) { AlbumViewModel(graph.music, id, graph.albumFacts) }
                                 dev.jotnar.skald.ui.music.AlbumPane(vm, onArtist = { open(ArtistKey(it)) },
                                     modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 4.dp))
                             }
@@ -320,7 +320,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 PodcastDetailScreen(vm, onBack = back, bottomBar = mini)
             }
             entry<AlbumKey> { key ->
-                val vm = viewModel(key = key.id) { AlbumViewModel(graph.music, key.id) }
+                val vm = viewModel(key = key.id) { AlbumViewModel(graph.music, key.id, graph.albumFacts) }
                 if (phone) dev.jotnar.skald.ui.rd.RdAlbum(vm, onBack = back, onArtist = { open(ArtistKey(it)) }, onAlbum = { open(AlbumKey(it)) }, bar = mini)
                 else AlbumScreen(vm, onBack = back, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
             }

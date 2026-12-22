@@ -62,13 +62,17 @@ class AppGraph(context: Context) {
         val typed = dev.jotnar.skald.data.music.ArtistInfoSource.parse(settings.taggerUrl.first())
         val r = routes.routes.value[AccountStore.MUSIC_ID]
         val same = listOfNotNull(r?.active, r?.home, r?.away).map { dev.jotnar.skald.data.music.ArtistInfoSource.sameHost(it) }
-        if (typed != null) listOf(typed) else same.distinct()
+        // La de Ajustes primero, pero sin quedarse solo con ella: fuera de casa una dirección de la LAN no
+        // responde, y el mismo equipo que Navidrome (casa y fuera) sí.
+        (listOfNotNull(typed) + same).distinct()
     }
     val artistInfo = dev.jotnar.skald.data.music.ArtistInfoSource(rawHttp, json, File(app.filesDir, "artist-info.json"), taggerBases)
     /** Discografía completa (MusicBrainz, preguntada por Music Tags): qué álbumes faltan. */
     val discography = dev.jotnar.skald.data.music.DiscographySource(rawHttp, json, File(app.filesDir, "discography.json"), taggerBases)
     /** Cómo se ve cada género (color, portada o imagen propia), igual que en Edda. */
     val genreCards = dev.jotnar.skald.data.music.GenreCardSource(rawHttp, json, File(app.filesDir, "genre-cards.json"), taggerBases)
+    /** "About this album" de Edda: un dato curioso y la introducción de Wikipedia. */
+    val albumFacts = dev.jotnar.skald.data.music.AlbumFactsSource(rawHttp, json, File(app.filesDir, "album-facts.json"), taggerBases)
     /** Letras traducidas por Music Tags (una por canción, guardadas para verlas sin conexión). */
     val translations = dev.jotnar.skald.data.music.TranslationSource(rawHttp, json, File(app.filesDir, "translations"), taggerBases)
     val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app) { settings.localOptions.first() }, scope, cache, settings.localOptions).also {
