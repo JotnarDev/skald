@@ -8,10 +8,8 @@ y este plan describe un fallo presente en la 0.4.0.
 
 ## Fase 1 · Seguridad y fiabilidad (sin cambios visibles) → 0.4.1
 
-- [ ] S1: reproducirlo en el AVD `Skald_Shots` con el servidor falso y una app de prueba
-- [ ] S1: URIs solo de la propia app; firmar solo las rutas de medios. Repetir la prueba
-  - En Audiobookshelf, comprobar antes qué `contentUrl` devuelve el servidor
-  - Permitir las búsquedas por voz (`searchQuery`) que lleguen por `onAddMediaItems`
+- [x] S1: reproducido en el emulador (la vía clásica de Android; con Media3 una app ajena ya solo podía leer)
+- [x] S1: URIs solo de la propia app; firmar solo las rutas de medios. Prueba repetida
 - [ ] S3 + B3: portadas con identificador opaco, temporal único y caché con límite
 - [ ] B1: tokens de Audiobookshelf en memoria
 - [ ] B2: escritura atómica de los JSON
