@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.sources
 
+import java.util.concurrent.ConcurrentHashMap
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -98,15 +99,24 @@ class AccountStore(private val context: Context, private val json: Json, private
     }
 
     suspend fun removeAudiobookshelf() {
-        audiobookshelf.first()?.let { credentials.remove(CredentialStore.secret(it.id, TOKENS)) }
+        audiobookshelf.first()?.let { credentials.remove(CredentialStore.secret(it.id, TOKENS)); tokens.remove(it.id) }
         context.accountsStore.edit { it.remove(absKey) }
     }
 
+    /** Tokens ya descifrados: se piden en cada portada y cada trozo de audio, y descifrar con el Keystore es lento. */
+    private val tokens = ConcurrentHashMap<String, AbsTokens>()
+
     fun tokenStore(accountId: String) = object : AbsTokenStore {
-        override suspend fun load(): AbsTokens? = credentials.get(CredentialStore.secret(accountId, TOKENS))
-            ?.let { runCatching { json.decodeFromString<AbsTokens>(it) }.getOrNull() }
-        override suspend fun save(tokens: AbsTokens) =
+        override suspend fun load(): AbsTokens? = tokens[accountId]
+            ?: credentials.get(CredentialStore.secret(accountId, TOKENS))
+                ?.let { runCatching { json.decodeFromString<AbsTokens>(it) }.getOrNull() }
+                // Si mientras se descifraba llegó un token nuevo, vale ese.
+                ?.let { tokens.putIfAbsent(accountId, it) ?: it }
+
+        override suspend fun save(tokens: AbsTokens) {
             credentials.put(CredentialStore.secret(accountId, TOKENS), json.encodeToString(AbsTokens.serializer(), tokens))
+            this@AccountStore.tokens[accountId] = tokens
+        }
     }
 
     companion object {
