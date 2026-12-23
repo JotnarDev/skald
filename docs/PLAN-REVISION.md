@@ -35,16 +35,18 @@ instalada en el Pixel con la firma nueva. Tablet y TV siguen con la firma anteri
 
 Para seguir:
 
-- [ ] Probar la fase 2 en el Pixel: cuentas y descargas siguen; reproducir; notificación, bloqueo, widget y
+- [ ] Probar la fase 2 en el Pixel (instalada el 2026-12-23 con las dependencias nuevas; arranca y las cuentas
+  siguen). Falta: descargas; reproducir; notificación, bloqueo, widget y
   auriculares; interruptores "Find artist logos online" y "Check for new versions"
 - [ ] Android Auto real (S2 sin probar ahí)
-- [ ] Dependabot (#4 a #12), por decidir: aplicarlas juntas en esta rama (los plugins de Kotlin a la misma
-  versión; el `com.android.test` de `build.gradle.kts` igual que el de la app) y agrupar en `dependabot.yml`
+- [x] Dependabot (#4 a #13): aplicadas juntas en la rama y agrupadas en `dependabot.yml`. Las PR siguen abiertas
+  hasta que el cambio llegue a `main`. Los flujos de GitHub Actions aún no se han ejecutado con las versiones nuevas
 - [ ] Instalar en tablet y TV (preguntar antes: la firma nueva no tiene vuelta atrás)
 - [ ] Publicar la 0.5.0 (firmada con el script; avisar en las notas de que un APK compilado por uno mismo
   no se instala encima)
 
-Sin ver en pantalla: el interruptor "Check for new versions", "Download" con navegador y los avisos de HTTP.
+Visto en los emuladores de demo (2026-12-23): interruptor "Check for new versions", tarjeta y "Download" en móvil
+(abre el navegador) y en TV (foco con el mando y aviso sin navegador), diálogo y aviso de HTTP en móvil.
 
 ## Fase 3 · Cambios visibles (diseño aprobado antes) → 0.6.0
 
@@ -65,3 +67,5 @@ La versión de escritorio, como proyecto aparte.
 
 - [ ] Al reabrir la app tras cerrarse, no vuelve el mini-reproductor con lo último (sí sale en "Continue")
 - [ ] Las descargas guardan solo el audio: sin conexión pueden faltar la carátula y la letra
+- [ ] (Emulador) Al quitar la dirección de fuera con "Home address" elegido, el modo se queda fijo en casa: si
+  luego se añade otra, no vuelve a "Automatic" solo
