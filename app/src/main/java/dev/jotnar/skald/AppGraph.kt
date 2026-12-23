@@ -3,6 +3,7 @@ package dev.jotnar.skald
 import kotlinx.coroutines.flow.first
 import android.content.Context
 import dev.jotnar.skald.core.net.AbsMediaAuth
+import dev.jotnar.skald.core.net.EddaAuth
 import dev.jotnar.skald.core.net.ServerRoutes
 import dev.jotnar.skald.data.sources.AddressMode
 import dev.jotnar.skald.core.net.SubsonicMediaAuth
@@ -27,6 +28,7 @@ import dev.jotnar.skald.data.music.Album
 import dev.jotnar.skald.data.music.AlbumDetail
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import dev.jotnar.skald.data.cache.DiskCache
@@ -58,23 +60,29 @@ class AppGraph(context: Context) {
     /** Logos de grupos para la cabecera del artista (TheAudioDB). */
     val logos = dev.jotnar.skald.data.music.ArtistLogos(http, json, File(app.filesDir, "artist-logos.json"))
     /** Resumen, años, país y logo que el usuario escribe en Music Tags (su servidor). */
-    private val taggerBases: suspend () -> List<okhttp3.HttpUrl> = {
-        val typed = dev.jotnar.skald.data.music.ArtistInfoSource.parse(settings.taggerUrl.first())
+    val eddaToken = dev.jotnar.skald.data.music.EddaToken(credentials)
+    private suspend fun typedTagger() = dev.jotnar.skald.data.music.ArtistInfoSource.parse(settings.taggerUrl.first())
+    private fun sameHostTaggers(): List<okhttp3.HttpUrl> {
         val r = routes.routes.value[AccountStore.MUSIC_ID]
-        val same = listOfNotNull(r?.active, r?.home, r?.away).map { dev.jotnar.skald.data.music.ArtistInfoSource.sameHost(it) }
-        // La de Ajustes primero, pero sin quedarse solo con ella: fuera de casa una dirección de la LAN no
-        // responde, y el mismo equipo que Navidrome (casa y fuera) sí.
-        (listOfNotNull(typed) + same).distinct()
+        return listOfNotNull(r?.active, r?.home, r?.away).map { dev.jotnar.skald.data.music.ArtistInfoSource.sameHost(it) }
     }
-    val artistInfo = dev.jotnar.skald.data.music.ArtistInfoSource(rawHttp, json, File(app.filesDir, "artist-info.json"), taggerBases)
+    // La de Ajustes primero, pero sin quedarse solo con ella: fuera de casa una dirección de la LAN no
+    // responde, y el mismo equipo que Navidrome (casa y fuera) sí.
+    private val taggerBases: suspend () -> List<okhttp3.HttpUrl> = { (listOfNotNull(typedTagger()) + sameHostTaggers()).distinct() }
+    private val eddaAuth = EddaAuth(
+        token = { runBlocking { eddaToken.get() } },
+        trusted = { listOfNotNull(runBlocking { typedTagger() }) + sameHostTaggers().filter { EddaAuth.isPrivateHost(it.host) } },
+    )
+    private val eddaHttp: OkHttpClient = rawHttp.newBuilder().addInterceptor(eddaAuth).build()
+    val artistInfo = dev.jotnar.skald.data.music.ArtistInfoSource(eddaHttp, json, File(app.filesDir, "artist-info.json"), taggerBases)
     /** Discografía completa (MusicBrainz, preguntada por Music Tags): qué álbumes faltan. */
-    val discography = dev.jotnar.skald.data.music.DiscographySource(rawHttp, json, File(app.filesDir, "discography.json"), taggerBases)
+    val discography = dev.jotnar.skald.data.music.DiscographySource(eddaHttp, json, File(app.filesDir, "discography.json"), taggerBases)
     /** Cómo se ve cada género (color, portada o imagen propia), igual que en Edda. */
-    val genreCards = dev.jotnar.skald.data.music.GenreCardSource(rawHttp, json, File(app.filesDir, "genre-cards.json"), taggerBases)
+    val genreCards = dev.jotnar.skald.data.music.GenreCardSource(eddaHttp, json, File(app.filesDir, "genre-cards.json"), taggerBases)
     /** "About this album" de Edda: un dato curioso y la introducción de Wikipedia. */
-    val albumFacts = dev.jotnar.skald.data.music.AlbumFactsSource(rawHttp, json, File(app.filesDir, "album-facts.json"), taggerBases)
+    val albumFacts = dev.jotnar.skald.data.music.AlbumFactsSource(eddaHttp, json, File(app.filesDir, "album-facts.json"), taggerBases)
     /** Letras traducidas por Music Tags (una por canción, guardadas para verlas sin conexión). */
-    val translations = dev.jotnar.skald.data.music.TranslationSource(rawHttp, json, File(app.filesDir, "translations"), taggerBases)
+    val translations = dev.jotnar.skald.data.music.TranslationSource(eddaHttp, json, File(app.filesDir, "translations"), taggerBases)
     val music = MusicRepository(accounts, subsonic, json, LocalMusicSource(app) { settings.localOptions.first() }, scope, cache, settings.localOptions).also {
         // Letras de LRCLIB: sin interceptores (no es uno de nuestros servidores).
         it.lrcLib = dev.jotnar.skald.data.music.LrcLib(rawHttp, json)
@@ -100,9 +108,22 @@ class AppGraph(context: Context) {
         rawHttp.newBuilder()
             .addInterceptor(SubsonicMediaAuth { music.server.value })
             .addInterceptor(absAuth)
+            .addInterceptor(eddaAuth)
             .addInterceptor(routes)
             .authenticator(absAuth)
             .build()
+    }
+
+    /** true = Music Tags responde, false = pide un token (o el guardado no vale), null = no se llega. */
+    suspend fun eddaAccepts(): Boolean? = withContext(Dispatchers.IO) {
+        val http = eddaHttp.newBuilder().connectTimeout(3, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build()
+        for (base in taggerBases()) {
+            val url = base.newBuilder().addPathSegments("api/skald/genres").build()
+            val code = runCatching { http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { it.code } }.getOrNull()
+            if (code == 200) return@withContext true
+            if (code == 401) return@withContext false
+        }
+        null
     }
 
     init {

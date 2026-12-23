@@ -369,9 +369,13 @@ fun SettingsScreen(
                 // Music Tags (editor de etiquetas del servidor): resumen, años, país y logo del artista.
                 val tagger by graph.settings.taggerUrl.collectAsStateWithLifecycle(initialValue = "")
                 var taggerDialog by remember { mutableStateOf(false) }
+                // Se vuelve a preguntar al cerrar el diálogo, por si cambió la dirección o el token.
+                var accepted by remember { mutableStateOf<Boolean?>(null) }
+                LaunchedEffect(tagger, taggerDialog) { if (!taggerDialog) accepted = graph.eddaAccepts() }
                 SettingRow(
                     Icons.Outlined.Info, "Artist info (Music Tags)",
-                    "Summary, years, country and logo · " + tagger.ifBlank { "same server as Navidrome, port 4541" },
+                    if (accepted == false) "Music Tags asks for an access token. Tap to add it."
+                    else "Summary, years, country and logo · " + tagger.ifBlank { "same server as Navidrome, port 4541" },
                     onClick = { taggerDialog = true },
                 )
                 val showMissing by graph.settings.showMissingAlbums.collectAsStateWithLifecycle(initialValue = true)
@@ -379,6 +383,9 @@ fun SettingsScreen(
                 if (taggerDialog) {
                     var text by remember { mutableStateOf(tagger) }
                     val bad = text.isNotBlank() && dev.jotnar.skald.data.music.ArtistInfoSource.parse(text) == null
+                    var token by remember { mutableStateOf<String?>(null) } // null: aún leyendo el guardado
+                    LaunchedEffect(Unit) { token = graph.eddaToken.get() }
+                    val badToken = !dev.jotnar.skald.data.music.EddaToken.valid(token.orEmpty())
                     AlertDialog(
                         onDismissRequest = { taggerDialog = false },
                         title = { Text("Music Tags address") },
@@ -391,9 +398,26 @@ fun SettingsScreen(
                                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
                                     modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
                                 )
+                                androidx.compose.material3.OutlinedTextField(
+                                    token.orEmpty(), { token = it }, singleLine = true, enabled = token != null, isError = badToken,
+                                    label = { Text("Access token") },
+                                    supportingText = { Text(if (badToken) "A token has no spaces or accents" else "Only if Music Tags has a login: its EDDA_API_TOKEN") },
+                                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                                    modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+                                )
                             }
                         },
-                        confirmButton = { TextButton(enabled = !bad, onClick = { scope.launch { graph.settings.setTaggerUrl(text) }; taggerDialog = false }) { Text("Save") } },
+                        confirmButton = {
+                            TextButton(enabled = !bad && !badToken, onClick = {
+                                // El diálogo se cierra al terminar de guardar: así la comprobación ya ve lo nuevo.
+                                scope.launch {
+                                    graph.settings.setTaggerUrl(text)
+                                    token?.let { graph.eddaToken.set(it) }
+                                    taggerDialog = false
+                                }
+                            }) { Text("Save") }
+                        },
                         dismissButton = { TextButton(onClick = { taggerDialog = false }) { Text("Cancel") } },
                     )
                 }
