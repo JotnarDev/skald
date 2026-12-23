@@ -28,6 +28,24 @@ La fase 1 se publicó como 0.4.1; la rama sigue para las fases 2 y 3.
 - [x] Aviso de nueva versión
 - [x] Baseline Profile (se regenera con `scripts/baseline-profile.sh <serie>`; no usar las tareas de Gradle con dispositivos conectados)
 
+## Dónde quedó (2026-12-22)
+
+Hecho: fases 1 y 2. La 1 está publicada (0.4.1). La 2 está solo en esta rama (**sin subir ni publicar**) e
+instalada en el Pixel con la firma nueva. Tablet y TV siguen con la firma anterior.
+
+Para seguir:
+
+- [ ] Probar la fase 2 en el Pixel: cuentas y descargas siguen; reproducir; notificación, bloqueo, widget y
+  auriculares; interruptores "Find artist logos online" y "Check for new versions"
+- [ ] Android Auto real (S2 sin probar ahí)
+- [ ] Dependabot (#4 a #12), por decidir: aplicarlas juntas en esta rama (los plugins de Kotlin a la misma
+  versión; el `com.android.test` de `build.gradle.kts` igual que el de la app) y agrupar en `dependabot.yml`
+- [ ] Instalar en tablet y TV (preguntar antes: la firma nueva no tiene vuelta atrás)
+- [ ] Publicar la 0.5.0 (firmada con el script; avisar en las notas de que un APK compilado por uno mismo
+  no se instala encima)
+
+Sin ver en pantalla: el interruptor "Check for new versions", "Download" con navegador y los avisos de HTTP.
+
 ## Fase 3 · Cambios visibles (diseño aprobado antes) → 0.6.0
 
 - [ ] Textos a `strings.xml` y traducción al español
@@ -36,6 +54,9 @@ La fase 1 se publicó como 0.4.1; la rama sigue para las fases 2 y 3.
 - [ ] Transición de elemento compartido, retroceso predictivo, hápticos
 
 ## Para después
+
+Pequeñas de la revisión, sin fase: informes de estabilidad de Compose y redibujar menos la barra de progreso;
+icono temático en widget y banner de TV; registrar en el log los errores de caché y progreso (B7).
 
 Series, estadísticas de libros, letras palabra por palabra, Jellyfin y demás ideas de la revisión.
 La versión de escritorio, como proyecto aparte.
