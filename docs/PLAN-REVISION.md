@@ -13,7 +13,7 @@ La fase 1 se publicó como 0.4.1; la rama sigue para las fases 2 y 3.
 - [x] B1: tokens de Audiobookshelf en memoria
 - [x] B2: escritura atómica de los JSON
 - [x] S6: lista blanca de ajustes y de la cola al importar (también `tagger_url`: solo en casa o en tu servidor)
-- [ ] B6: workflow y Dependabot escritos; falta verlo pasar en GitHub (al subir la rama)
+- [x] B6: GitHub Actions y Dependabot
 
 ## Fase 2 · Firma y privacidad → 0.5.0
 
