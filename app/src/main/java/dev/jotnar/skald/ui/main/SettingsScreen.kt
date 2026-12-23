@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.material.icons.outlined.TravelExplore
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.FileDownload
@@ -354,7 +355,9 @@ fun SettingsScreen(
                 var logos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                 LaunchedEffect(Unit) { logos = graph.logos.counts() }
                 val missing = logos?.second ?: 0
-                SettingRow(
+                val logosOn by graph.settings.artistLogos.collectAsStateWithLifecycle(initialValue = true)
+                SwitchRow(Icons.Outlined.TravelExplore, "Find artist logos online", "Sends the artist's name to TheAudioDB", logosOn) { on -> scope.launch { graph.settings.setArtistLogos(on) } }
+                if (logosOn) SettingRow(
                     Icons.Outlined.Image, "Artist logos",
                     "From TheAudioDB" + (logos?.let { (found, none) -> " · $found found" + if (none > 0) " · $none without one" else "" } ?: ""),
                     trailing = {
@@ -579,15 +582,17 @@ fun SettingsScreen(
             onCheck = { scope.launch { graph.routes.check(if (isMusic) dev.jotnar.skald.data.sources.AccountStore.MUSIC_ID else dev.jotnar.skald.data.sources.AccountStore.ABS_ID) } },
             onEdit = { sheet = null; if (isMusic) onConnectMusic() else onConnectAbs() },
             onDismiss = { sheet = null },
-        ) { close ->
-            if (isMusic) {
-                MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.server) "Turn off" else "Turn on") { close(); setSources(sources.copy(server = !sources.server)) }
-                MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); sheet = null; confirmSignOut = "music" }
-            } else {
-                MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.audiobookshelf) "Turn off" else "Turn on") { close(); setSources(sources.copy(audiobookshelf = !sources.audiobookshelf)) }
-                MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); sheet = null; confirmSignOut = "abs" }
-            }
-        }
+            legacyAuth = isMusic && music?.legacyAuth == true,
+            menu = { close ->
+                if (isMusic) {
+                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.server) "Turn off" else "Turn on") { close(); setSources(sources.copy(server = !sources.server)) }
+                    MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); sheet = null; confirmSignOut = "music" }
+                } else {
+                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.audiobookshelf) "Turn off" else "Turn on") { close(); setSources(sources.copy(audiobookshelf = !sources.audiobookshelf)) }
+                    MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); sheet = null; confirmSignOut = "abs" }
+                }
+            },
+        )
     }
     confirmSignOut?.let { which ->
         AlertDialog(

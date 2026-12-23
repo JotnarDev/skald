@@ -214,6 +214,18 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 
 Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+## Privacy
+
+Skald talks to your own servers, and has no analytics, ads or accounts of its own. The only other services it can reach:
+
+| Service | What is sent | When |
+|---|---|---|
+| [TheAudioDB](https://www.theaudiodb.com) | Artist name or MusicBrainz id | Opening an artist without a logo. Turn off in *Settings → Appearance* |
+| [LRCLIB](https://lrclib.net) | Title, artist, album and length | Only with *Find lyrics online* on (off by default) |
+| GitHub (AutoEq) | Nothing about your library | Only when you search for a headphone preset |
+
+Plain HTTP is allowed because many home servers use it; Skald warns you before using it outside your network or VPN.
+
 ## Build
 
 Requires JDK 17+ and the Android SDK (platform 37.2). The Gradle daemon itself runs on JDK 25

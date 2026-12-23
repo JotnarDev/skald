@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.material.icons.outlined.LockOpen
+import dev.jotnar.skald.core.net.ServerUrl
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -81,6 +83,8 @@ fun ConnectionSheet(
     icon: ImageVector, container: Color, onContainer: Color, subtitle: String,
     route: Route?, onMode: (AddressMode) -> Unit, onCheck: () -> Unit, onEdit: () -> Unit,
     onDismiss: () -> Unit, menu: @Composable (close: () -> Unit) -> Unit,
+    /** La cuenta entra con la contraseña apenas disfrazada (servidores Subsonic antiguos). */
+    legacyAuth: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val mode = route?.mode ?: AddressMode.Auto
@@ -116,6 +120,15 @@ fun ConnectionSheet(
                 Icons.Outlined.VpnLock, "Away address", route?.away?.hostPort() ?: "Not set · add one in Edit addresses", mode == AddressMode.Away, enabled = hasAway,
                 status = route?.takeIf { hasAway }?.let { status(it.awayProbe, it.using == Which.Away, it.checking) },
             ) { onMode(AddressMode.Away) }
+            cleartextWarning(route, legacyAuth)?.let { warning ->
+                Row(
+                    Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp).fillMaxWidth().background(c.errorContainer, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Icons.Outlined.LockOpen, contentDescription = null, tint = c.onErrorContainer, modifier = Modifier.size(18.dp))
+                    Text(warning, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.onErrorContainer)
+                }
+            }
             Row(
                 Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp).fillMaxWidth().background(c.surface, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -172,5 +185,16 @@ private fun ModeRow(icon: ImageVector, title: String, subtitle: String, selected
                 Text(s.text, fontFamily = GoogleSans, fontSize = 12.sp, color = color, modifier = Modifier.padding(start = 6.dp))
             }
         }
+    }
+}
+
+/** Qué avisar de la dirección en uso: http fuera de la red de casa o la VPN, o el acceso antiguo sin HTTPS. */
+internal fun cleartextWarning(route: Route?, legacyAuth: Boolean): String? {
+    val url = route?.active ?: return null
+    return when {
+        url.isHttps -> null
+        legacyAuth -> "Not encrypted, and this server only takes the old sign-in: your password can be read on the way."
+        ServerUrl.needsCleartextWarning(url) -> "Not encrypted: anyone on the way can read what you send. Use an https address or a VPN."
+        else -> null
     }
 }

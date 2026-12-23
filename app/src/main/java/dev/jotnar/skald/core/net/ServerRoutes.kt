@@ -162,8 +162,7 @@ class ServerRoutes(raw: OkHttpClient, private val scope: CoroutineScope) : Inter
     }
 
     private fun routeFor(url: HttpUrl): Pair<String, Route>? {
-        val s = url.toString()
-        return _routes.value.entries.firstOrNull { s.startsWith(it.value.home.toString()) }?.toPair()
+        return _routes.value.entries.firstOrNull { isUnder(url, it.value.home) }?.toPair()
     }
 
     private fun rewrite(request: Request, route: Route): Request {
@@ -191,5 +190,12 @@ class ServerRoutes(raw: OkHttpClient, private val scope: CoroutineScope) : Inter
         }
 
         fun HttpUrl.hostPort() = "$host:$port"
+
+        /** [url] cuelga de [base]: mismo servidor y por segmentos enteros (/navidrome no incluye /navidrome2). */
+        fun isUnder(url: HttpUrl, base: HttpUrl): Boolean {
+            val prefix = base.pathSegments.dropLastWhile { it.isEmpty() }
+            return url.scheme == base.scheme && url.host == base.host && url.port == base.port &&
+                url.pathSegments.size >= prefix.size && url.pathSegments.subList(0, prefix.size) == prefix
+        }
     }
 }

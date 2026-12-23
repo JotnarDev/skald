@@ -15,8 +15,9 @@ class ArtistInfoTest {
         assertNull(ArtistInfoSource.parse("  "))
     }
 
-    @Test fun sameHostUsesPort4541OverHttp() {
-        assertEquals("http://100.64.0.1:4541/", ArtistInfoSource.sameHost("https://100.64.0.1:4533/rest/".toHttpUrl()).toString())
+    @Test fun sameHostUsesPort4541AndTriesHttpsFirst() {
+        fun of(url: String) = ArtistInfoSource.sameHost(url.toHttpUrl()).map { it.toString() }
+        assertEquals(listOf("https://100.64.0.1:4541/", "http://100.64.0.1:4541/"), of("https://100.64.0.1:4533/rest/"))
     }
 
     @Test fun lineAndFacts() {

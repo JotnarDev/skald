@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.net.ServerUrl
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
@@ -137,7 +138,14 @@ class ArtistInfoSource(
             return if (hasPort) u else u.newBuilder().port(PORT).build()
         }
 
-        /** Mismo equipo que Navidrome, puerto 4541, http. */
-        fun sameHost(u: HttpUrl): HttpUrl = HttpUrl.Builder().scheme("http").host(u.host).port(PORT).build()
+        /**
+         * Mismo equipo que Navidrome, puerto 4541. Si Navidrome va por HTTPS se prueba antes así, y por http solo
+         * se sigue en la red de casa o la VPN: nunca en claro por internet.
+         */
+        fun sameHost(u: HttpUrl): List<HttpUrl> {
+            fun at(scheme: String) = HttpUrl.Builder().scheme(scheme).host(u.host).port(PORT).build()
+            return if (!u.isHttps) listOf(at("http"))
+            else listOfNotNull(at("https"), at("http").takeIf { ServerUrl.isPrivateHost(u.host) })
+        }
     }
 }

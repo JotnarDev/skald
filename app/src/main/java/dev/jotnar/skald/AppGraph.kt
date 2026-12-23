@@ -59,13 +59,13 @@ class AppGraph(context: Context) {
     val history = ListeningHistory(File(app.filesDir, "last-music.json"), json)
     val positions = dev.jotnar.skald.data.history.PositionHistory(File(app.filesDir, "positions.json"), json, scope)
     /** Logos de grupos para la cabecera del artista (TheAudioDB). */
-    val logos = dev.jotnar.skald.data.music.ArtistLogos(http, json, File(app.filesDir, "artist-logos.json"))
+    val logos = dev.jotnar.skald.data.music.ArtistLogos(http, json, File(app.filesDir, "artist-logos.json")) { settings.artistLogos.first() }
     /** Resumen, años, país y logo que el usuario escribe en Music Tags (su servidor). */
     val eddaToken = dev.jotnar.skald.data.music.EddaToken(credentials)
     private suspend fun typedTagger() = dev.jotnar.skald.data.music.ArtistInfoSource.parse(settings.taggerUrl.first())
     private fun sameHostTaggers(): List<okhttp3.HttpUrl> {
         val r = routes.routes.value[AccountStore.MUSIC_ID]
-        return listOfNotNull(r?.active, r?.home, r?.away).map { dev.jotnar.skald.data.music.ArtistInfoSource.sameHost(it) }
+        return listOfNotNull(r?.active, r?.home, r?.away).flatMap { dev.jotnar.skald.data.music.ArtistInfoSource.sameHost(it) }
     }
     // La de Ajustes primero, pero sin quedarse solo con ella: fuera de casa una dirección de la LAN no
     // responde, y el mismo equipo que Navidrome (casa y fuera) sí.

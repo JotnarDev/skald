@@ -24,7 +24,7 @@ import java.text.Normalizer
  * el nombre del artista o su id de MusicBrainz. Se guarda el resultado en disco: lo encontrado para
  * siempre y lo que no tiene logo durante 30 días (luego se vuelve a mirar).
  */
-class ArtistLogos(private val http: OkHttpClient, private val json: Json, private val file: File) {
+class ArtistLogos(private val http: OkHttpClient, private val json: Json, private val file: File, private val online: suspend () -> Boolean = { true }) {
     private val lock = Mutex()
     private var cache: MutableMap<String, String>? = null
     private val serializer = MapSerializer(String.serializer(), String.serializer())
@@ -37,6 +37,8 @@ class ArtistLogos(private val http: OkHttpClient, private val json: Json, privat
             val day = v.removePrefix(NONE).toLongOrNull() ?: 0
             if (today() - day < 30) return@withContext null
         }
+        // Apagado en Ajustes: los ya guardados se siguen viendo, pero no se pregunta por ninguno más.
+        if (!online()) return@withContext null
         // Sin conexión o error del servicio: no se guarda nada, se reintenta la próxima vez.
         val found = suspendRunCatching { fetch(name, mbid) }.getOrElse { return@withContext null }
         lock.withLock {

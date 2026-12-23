@@ -43,6 +43,8 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
         private const val PLAYLISTS = "music:playlists"
 
         /** ¿Es un id de este catálogo (y no una pista ya resuelta de la propia app)? */
+        private const val MAX_QUERY = 200
+
         fun isTreeId(id: String) = listOf("track:", "pltrack:", "book:", "ep:", "dl:", "album:").any { id.startsWith(it) } || id == "lastmusic" || id == "shuffle"
     }
 
@@ -239,7 +241,8 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
     }
 
     /** Búsqueda por voz: canciones primero, luego álbumes, luego libros y podcasts. */
-    private suspend fun resolveSearch(q: String): Resolved? {
+    private suspend fun resolveSearch(query: String): Resolved? {
+        val q = query.take(MAX_QUERY) // puede venir de cualquier app
         if (q.isBlank()) return resolve(MediaItem.Builder().setMediaId("shuffle").build())
         val s = graph.settings.sources.first()
         val music = suspendRunCatching { graph.music.search(q, graph.music.server.value != null && s.server, s.local) }.getOrNull()

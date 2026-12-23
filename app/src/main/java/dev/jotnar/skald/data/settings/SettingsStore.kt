@@ -123,6 +123,7 @@ class SettingsStore(private val context: Context) {
         val taggerUrl = stringPreferencesKey("tagger_url")
         val showMissingAlbums = booleanPreferencesKey("show_missing_albums")
         val showTranslation = booleanPreferencesKey("show_translation")
+        val artistLogos = booleanPreferencesKey("artist_logos")
         fun bookSpeed(id: String) = floatPreferencesKey("book_speed:$id")
         fun bookSilence(id: String) = booleanPreferencesKey("book_silence:$id")
         fun bookBoost(id: String) = booleanPreferencesKey("book_boost:$id")
@@ -284,6 +285,10 @@ class SettingsStore(private val context: Context) {
     // --- Copia de ajustes (Backup) ---
 
     /** Ajustes que solo valen en este móvil: no se exportan ni se importan. */
+    /** Buscar los logos de artistas en TheAudioDB (se le envía el nombre del artista). */
+    val artistLogos: Flow<Boolean> = context.settingsStore.data.map { it[K.artistLogos] ?: true }
+    suspend fun setArtistLogos(on: Boolean) { context.settingsStore.edit { it[K.artistLogos] = on } }
+
     private val deviceOnly = setOf("device_id", "onboarded", "local_folder", "local_tree")
 
     /** Todos los ajustes como (clave → valor), sin los de este móvil. */
