@@ -26,7 +26,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 private val MEDIA_METHODS = setOf("stream", "download", "getCoverArt")
 
 /** /rest/stream, /rest/download o /rest/getCoverArt (con o sin ".view"). */
-private fun isMediaRequest(url: HttpUrl): Boolean {
+internal fun isSubsonicMedia(url: HttpUrl): Boolean {
     val s = url.pathSegments
     return s.size >= 2 && s[s.size - 2] == "rest" && s.last().removeSuffix(".view") in MEDIA_METHODS
 }
@@ -48,7 +48,7 @@ class SubsonicMusicSource(
      * una URL que llegue de fuera (cola, copia importada) nunca puede borrar ni cambiar nada en tu nombre.
      */
     fun authorize(url: HttpUrl): HttpUrl? {
-        if (url.host != base.host || url.port != base.port || !isMediaRequest(url)) return null
+        if (url.host != base.host || url.port != base.port || !isSubsonicMedia(url)) return null
         if (url.queryParameter("u") != null || url.queryParameter("apiKey") != null) return null
         return url.newBuilder().apply {
             (SubsonicAuth.params(auth) + listOf("v" to SubsonicClient.API_VERSION, "c" to SubsonicClient.CLIENT))

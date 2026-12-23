@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.backup
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import dev.jotnar.skald.AppGraph
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.first
@@ -27,11 +28,16 @@ class BackupService(private val graph: AppGraph) {
     /** Aplica la copia. Devuelve los servidores que quedan por conectar (para decirlo), o null si el archivo no vale. */
     suspend fun import(text: String): List<String>? {
         val file = BackupFile.parse(json, text) ?: return null
-        graph.settings.importPrefs(BackupFile.decodeSettings(file.settings))
+        // Una copia puede venir de cualquiera: solo ajustes conocidos y música de tus servidores.
+        val connected = graph.accounts.musicServer.first()
+        val servers = (if (connected != null) listOfNotNull(connected.url, connected.awayUrl) else listOfNotNull(file.music?.url, file.music?.awayUrl))
+            .mapNotNull { it.toHttpUrlOrNull() }
+        val trusted = listOfNotNull(connected?.url, connected?.awayUrl).mapNotNull { it.toHttpUrlOrNull() }
+        graph.settings.importPrefs(importableSettings(BackupFile.decodeSettings(file.settings), trusted))
         file.eq?.let(graph.eq::replace)
         file.spoken?.let(graph.spoken::replace)
         file.smart?.let(graph.smart::replace)
-        file.lastMusic?.let { graph.history.save(it) }
+        file.lastMusic?.onlyFrom(servers)?.let { graph.history.save(it) }
         val missing = mutableListOf<String>()
         // Los servidores no se conectan solos (falta la contraseña): se apuntan para rellenar "Connect".
         if (file.music != null && graph.accounts.musicServer.first() == null) {

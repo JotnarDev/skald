@@ -1,5 +1,10 @@
 package dev.jotnar.skald.data.backup
 
+import dev.jotnar.skald.data.music.ArtistInfoSource
+import dev.jotnar.skald.data.music.isSubsonicMedia
+import dev.jotnar.skald.core.net.ServerUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.HttpUrl
 import dev.jotnar.skald.data.eq.EqState
 import dev.jotnar.skald.data.history.LastMusic
 import dev.jotnar.skald.data.history.SpokenQueueState
@@ -64,4 +69,44 @@ data class BackupFile(
             json.decodeFromJsonElement(serializer(), root as JsonElement)
         }.getOrNull()
     }
+}
+
+/** Lo que una copia puede cambiar, con su tipo. Un ajuste nuevo de SettingsStore que deba copiarse se apunta aquí. */
+private val IMPORTABLE: Map<String, Class<*>> = buildMap {
+    listOf(
+        "source_server", "source_local", "source_abs", "wallpaper_colors", "cover_colors", "download_wifi_only", "local_lyrics",
+        "local_mixed", "local_skip_short", "abs_books", "abs_podcasts", "skip_silence", "voice_boost", "shake_extend",
+        "lyrics_online", "pure_black", "mix_keep_going", "gapless_albums", "show_missing_albums", "show_translation",
+    ).forEach { put(it, java.lang.Boolean::class.java) }
+    listOf("skip_back", "skip_forward", "shake_minutes", "no_info_db", "crossfade_sec", "wifi_kbps", "mobile_kbps",
+        "ahead_songs", "ahead_minutes", "cache_mb").forEach { put(it, java.lang.Integer::class.java) }
+    put("speech_speed", java.lang.Float::class.java)
+    listOf("levelling", "tagger_url").forEach { put(it, java.lang.String::class.java) }
+}
+private val IMPORTABLE_PER_BOOK: Map<String, Class<*>> = mapOf(
+    "book_speed:" to java.lang.Float::class.java, "book_silence:" to java.lang.Boolean::class.java, "book_boost:" to java.lang.Boolean::class.java,
+)
+
+/**
+ * Los ajustes de una copia que se aceptan: claves conocidas y del tipo que toca. La dirección de Edda, además, solo si
+ * es de la red de casa o del mismo equipo que un servidor ya conectado ([trusted]).
+ */
+fun importableSettings(values: Map<String, Any>, trusted: List<HttpUrl>): Map<String, Any> = values.filter { (k, v) ->
+    val type = IMPORTABLE[k] ?: IMPORTABLE_PER_BOOK.entries.firstOrNull { k.startsWith(it.key) }?.value
+    type != null && type.isInstance(v) && (k != "tagger_url" || (v as String).isEmpty() || ArtistInfoSource.parse(v)?.let { u ->
+        ServerUrl.isPrivateHost(u.host) || trusted.any { it.host == u.host }
+    } == true)
+}
+
+/** La cola de una copia: solo música del teléfono o de [servers] (las direcciones del servidor de música). */
+fun LastMusic.onlyFrom(servers: List<HttpUrl>): LastMusic? {
+    fun ok(address: String): Boolean {
+        if (address.startsWith("content://")) return true
+        val u = address.toHttpUrlOrNull() ?: return false
+        return isSubsonicMedia(u) && servers.any { it.host == u.host && it.port == u.port }
+    }
+    val kept = tracks.filter { ok(it.uri) }.map { t -> t.copy(cover = t.cover?.takeIf(::ok)) }
+    if (kept.isEmpty()) return null
+    val at = tracks.take(index.coerceIn(0, tracks.size)).count { ok(it.uri) }.coerceAtMost(kept.lastIndex)
+    return copy(tracks = kept, index = at, positionMs = if (current?.uri == kept[at].uri) positionMs else 0)
 }
