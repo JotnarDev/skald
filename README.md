@@ -26,9 +26,9 @@ It runs on phones, tablets and Android TV, and in the car with Android Auto.
   <img src="site/img/tablet-player.webp" width="720" alt="Tablet layout: an album with the player as a side panel, showing translated lyrics">
 </p>
 
-> **Status:** version 0.4.0. All ten planned milestones are done and the app is in daily use;
-> this version brings a new look on phones and tablets, Replay listening stats, a sound console and,
-> with Music Tags on your server, artist details, discographies and translated lyrics.
+> **Status:** version 0.4.1. All ten planned milestones are done and the app is in daily use;
+> 0.4.0 brought a new look on phones and tablets, Replay and a sound console, and 0.4.1 is a
+> security update: please install it over any earlier version.
 > Next: a desktop version. See the [roadmap](#roadmap).
 
 ## Download
@@ -204,6 +204,11 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Replay listening stats and the sound console with *Play on*
 - Tablets get the new look, with the player as a side panel
 - Music Tags support: artist details, discography with missing and upcoming albums, and translated lyrics
+
+**Version 0.4.1**
+- Security fix: other apps on the device could make Skald send requests to your server with your account
+- Safer cover sharing, backup import and state files
+- Music Tags access token; genre cards and *About this album* (with Music Tags)
 
 **Next:** a desktop version for Linux and Windows. Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

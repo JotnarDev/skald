@@ -3,8 +3,7 @@
 Revisión de código y seguridad sobre `8426bff` (0.4.0). Los identificadores (S1, B2…) son los de esa revisión.
 Todo se hace en la rama `revision-seguridad`; al terminar se sube a `main` y se borra la rama.
 
-**La rama no se publica en GitHub hasta que haya una release con S1 arreglado:** el repo es público
-y este plan describe un fallo presente en la 0.4.0.
+La fase 1 se publicó como 0.4.1; la rama sigue para las fases 2 y 3.
 
 ## Fase 1 · Seguridad y fiabilidad (sin cambios visibles) → 0.4.1
 
