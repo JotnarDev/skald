@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
@@ -500,7 +501,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<ConnectKey> { key ->
                 val vm = viewModel(key = key.kind.name) { ConnectViewModel(key.kind, graph.accountService, graph.accounts, graph.routes) { k ->
                     graph.settings.importedServer(if (k == ServerKind.Music) "music" else "abs").first()
-                        ?.let { runCatching { graph.json.decodeFromString(dev.jotnar.skald.data.backup.ServerRef.serializer(), it) }.getOrNull() }
+                        ?.let { suspendRunCatching { graph.json.decodeFromString(dev.jotnar.skald.data.backup.ServerRef.serializer(), it) }.getOrNull() }
                 } }
                 val finish: () -> Unit = {
                     if (key.setup) nextSetupStep(current = key, sources)
@@ -559,7 +560,7 @@ private fun rememberChapters(graph: AppGraph): List<Chapter> {
     val session by graph.books.activeSession.collectAsStateWithLifecycle()
     val fallback by produceState(emptyList<Chapter>(), now?.absItemId, session) {
         val id = now?.absItemId
-        value = if (id != null && now.absEpisodeId == null && session?.itemId != id) runCatching { graph.books.book(id)?.chapters }.getOrNull().orEmpty() else emptyList()
+        value = if (id != null && now.absEpisodeId == null && session?.itemId != id) suspendRunCatching { graph.books.book(id)?.chapters }.getOrNull().orEmpty() else emptyList()
     }
     return session?.takeIf { it.itemId == now?.absItemId && it.episodeId == now.absEpisodeId }?.chapters ?: fallback
 }

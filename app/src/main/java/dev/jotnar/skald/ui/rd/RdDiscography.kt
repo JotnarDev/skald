@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -229,7 +230,7 @@ fun ReleaseSheet(g: ReleaseGroup, onDismiss: () -> Unit) {
             val source = remember { MutableInteractionSource() }
             val scale by pressScale(source)
             Surface(
-                onClick = { runCatching { uri.openUri(g.musicbrainzUrl) } }, interactionSource = source, shape = CircleShape,
+                onClick = { suspendRunCatching { uri.openUri(g.musicbrainzUrl) } }, interactionSource = source, shape = CircleShape,
                 color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
                 modifier = Modifier.padding(top = 20.dp).height(52.dp).graphicsLayer { scaleX = scale; scaleY = scale },
             ) {

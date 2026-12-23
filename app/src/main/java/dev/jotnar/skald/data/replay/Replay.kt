@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.replay
 
+import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +47,7 @@ class ReplayStore(private val file: File, private val json: Json, private val sc
 
     init {
         scope.launch(Dispatchers.IO) {
-            val read = runCatching { file.readLines().mapNotNull { l -> runCatching { json.decodeFromString(Play.serializer(), l) }.getOrNull() } }.getOrDefault(emptyList())
+            val read = suspendRunCatching { file.readLines().mapNotNull { l -> suspendRunCatching { json.decodeFromString(Play.serializer(), l) }.getOrNull() } }.getOrDefault(emptyList())
             _plays.update { now -> read + now }
         }
     }
@@ -54,7 +55,7 @@ class ReplayStore(private val file: File, private val json: Json, private val sc
     fun record(p: Play) {
         _plays.update { it + p }
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.appendText(json.encodeToString(Play.serializer(), p) + "\n") } }
+            mutex.withLock { suspendRunCatching { file.parentFile?.mkdirs(); file.appendText(json.encodeToString(Play.serializer(), p) + "\n") } }
         }
     }
 

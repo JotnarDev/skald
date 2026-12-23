@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.books
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.os.Build
 import dev.jotnar.skald.BuildConfig
 import dev.jotnar.skald.data.abs.ADeviceInfo
@@ -80,14 +81,14 @@ class BookRepository(
      * aún no haya llegado. Si hay conexión, antes se envía lo pendiente.
      */
     private suspend fun freshProgress(l: AbsLibrary): Map<String, Progress> {
-        val server = runCatching { cache.fetch(SOURCE, ck(l, "progress"), progressSer) { l.progress() } }.getOrDefault(progressCache)
+        val server = suspendRunCatching { cache.fetch(SOURCE, ck(l, "progress"), progressSer) { l.progress() } }.getOrDefault(progressCache)
         val waiting = pending.all()
         val merged = server.toMutableMap()
         for (p in waiting) {
             val key = AbsLibrary.key(p.itemId, p.episodeId)
             val known = server[key]
             if (known == null || known.updatedAt < p.at) {
-                val ok = SOURCE !in cache.offline.value && runCatching { l.patchProgress(p.itemId, p.episodeId, p.currentSec, p.durationSec) }.isSuccess
+                val ok = SOURCE !in cache.offline.value && suspendRunCatching { l.patchProgress(p.itemId, p.episodeId, p.currentSec, p.durationSec) }.isSuccess
                 if (ok) pending.remove(p)
                 merged[key] = Progress(p.currentSec, if (p.durationSec > 0) p.currentSec / p.durationSec else 0.0, false, p.at)
             } else pending.remove(p) // otro dispositivo guardó algo más nuevo
@@ -137,7 +138,7 @@ class BookRepository(
     /** Busca libros y podcasts en el servidor; sin conexión, en la copia guardada (título y autor). */
     suspend fun search(q: String): Pair<List<Book>, List<Podcast>> = coroutineScope {
         val l = lib() ?: return@coroutineScope emptyList<Book>() to emptyList()
-        val progress = async { progressCache.ifEmpty { runCatching { freshProgress(l) }.getOrDefault(emptyMap()) } }
+        val progress = async { progressCache.ifEmpty { suspendRunCatching { freshProgress(l) }.getOrDefault(emptyMap()) } }
         try {
             val items = l.libraries().map { lib -> async { l.search(lib.id, q) } }.flatMap { it.await() }
             val p = progress.await()
@@ -201,7 +202,7 @@ class BookRepository(
 
     suspend fun startSession(itemId: String, episodeId: String?): PlaybackSession? {
         val l = lib() ?: return null
-        runCatching { flushPending() }
+        suspendRunCatching { flushPending() }
         val s = try {
             l.startSession(itemId, episodeId)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {

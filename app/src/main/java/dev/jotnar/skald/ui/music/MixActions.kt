@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,7 +30,7 @@ fun rememberStartMix(): (MixSeed) -> Unit {
             if (repo != null) {
                 Toast.makeText(context, "Starting a mix…", Toast.LENGTH_SHORT).show()
                 scope.launch {
-                    val more = runCatching { repo.mix(seed.id, seed.artist, null, exclude = setOfNotNull(seed.first?.id)) }.getOrDefault(emptyList())
+                    val more = suspendRunCatching { repo.mix(seed.id, seed.artist, null, exclude = setOfNotNull(seed.first?.id)) }.getOrDefault(emptyList())
                     val queue = listOfNotNull(seed.first) + more
                     if (more.isEmpty()) Toast.makeText(context, "Couldn't find similar songs", Toast.LENGTH_SHORT).show()
                     else player.play(queue, mix = seed.name)

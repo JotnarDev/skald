@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.main
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -457,7 +458,7 @@ fun SettingsScreen(
                 val exporter = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
                     uri ?: return@rememberLauncherForActivityResult
                     scope.launch {
-                        val ok = runCatching {
+                        val ok = suspendRunCatching {
                             val text = backup.export()
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } }
                         }.isSuccess
@@ -468,7 +469,7 @@ fun SettingsScreen(
                     uri ?: return@rememberLauncherForActivityResult
                     scope.launch {
                         importText = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+                            suspendRunCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
                         }
                         if (importText == null) Toast.makeText(context, "Couldn't read the file", Toast.LENGTH_SHORT).show()
                     }

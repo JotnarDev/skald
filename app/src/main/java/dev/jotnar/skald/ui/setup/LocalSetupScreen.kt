@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.setup
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -70,10 +71,10 @@ fun LocalSetupScreen(options: LocalOptions, onChange: (LocalOptions) -> Unit, on
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             val resolver = context.contentResolver
-            runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            suspendRunCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             // Se suelta el permiso de la carpeta anterior.
             options.tree?.takeIf { it != uri.toString() }?.let { old ->
-                runCatching { resolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                suspendRunCatching { resolver.releasePersistableUriPermission(Uri.parse(old), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             }
             onChange(options.copy(folder = LocalMusicSource.folderOf(uri), tree = uri.toString()))
         }
@@ -131,7 +132,7 @@ private fun FolderCard(options: LocalOptions, onChange: () -> Unit, modifier: Mo
     val m = MaterialTheme.motionScheme
     val extra = LocalSkaldColors.current
     val trimmed = options.folder.trimEnd('/')
-    val sd = options.tree?.let { runCatching { DocumentsContract.getTreeDocumentId(Uri.parse(it)) }.getOrNull() }
+    val sd = options.tree?.let { suspendRunCatching { DocumentsContract.getTreeDocumentId(Uri.parse(it)) }.getOrNull() }
         ?.let { !it.startsWith("primary:") } ?: false
     val volume = if (sd) "SD card" else "Internal storage"
     val name = trimmed.substringAfterLast('/').ifEmpty { volume }

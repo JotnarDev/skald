@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.playback
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.media.audiofx.DynamicsProcessing
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -52,7 +53,7 @@ class Leveller(private val player: ExoPlayer, private val prefs: () -> MusicPref
         if (item == null || item.mediaId.startsWith("abs:") || p.levelling == Levelling.Off) { release(); return }
         val db = levelDb(item.mediaMetadata.extras?.gain(), p.levelling, inAlbum(item), p.noInfoDb)
         val f = fx ?: create() ?: return
-        runCatching { f.setInputGainAllChannelsTo(db) }
+        suspendRunCatching { f.setInputGainAllChannelsTo(db) }
     }
 
     /** Suena su álbum en orden: la de antes o la de después es del mismo álbum y no hay aleatorio. */
@@ -65,7 +66,7 @@ class Leveller(private val player: ExoPlayer, private val prefs: () -> MusicPref
 
     private fun create(): DynamicsProcessing? {
         val id = player.audioSessionId.takeIf { it != C.AUDIO_SESSION_ID_UNSET } ?: return null
-        fx = runCatching {
+        fx = suspendRunCatching {
             val cfg = DynamicsProcessing.Config.Builder(
                 DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2, false, 0, false, 0, false, 0, true,
             ).build()
@@ -75,7 +76,7 @@ class Leveller(private val player: ExoPlayer, private val prefs: () -> MusicPref
         return fx
     }
 
-    private fun release() { fx?.let { runCatching { it.release() } }; fx = null }
+    private fun release() { fx?.let { suspendRunCatching { it.release() } }; fx = null }
 
     fun close() { release(); player.removeListener(this) }
 }
@@ -101,7 +102,7 @@ class MixKeeper(
         val queued = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
         val artist = item.mediaMetadata.artist?.toString()
         job = scope.launch {
-            val more = runCatching { music.mix(item.mediaId, artist, null, exclude = queued, size = 15) }.getOrDefault(emptyList())
+            val more = suspendRunCatching { music.mix(item.mediaId, artist, null, exclude = queued, size = 15) }.getOrDefault(emptyList())
             if (more.isNotEmpty() && player.currentMediaItem?.mixSeed == seed) player.addMediaItems(more.map { it.toMediaItem(mix = seed) })
         }
     }

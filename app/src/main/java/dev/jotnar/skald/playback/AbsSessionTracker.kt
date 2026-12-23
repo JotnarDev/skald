@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.playback
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.jotnar.skald.data.books.BookRepository
@@ -113,7 +114,7 @@ class AbsSessionTracker(
         if (close) { sessionId = null; loop?.cancel() }
         appScope.launch(Dispatchers.IO) {
             // Sesión local (escuchando una descarga sin conexión): directo a pendientes.
-            val ok = !id.startsWith("local:") && runCatching { if (close) books.close(id, pos, listened, dur) else books.sync(id, pos, listened, dur) }.isSuccess
+            val ok = !id.startsWith("local:") && suspendRunCatching { if (close) books.close(id, pos, listened, dur) else books.sync(id, pos, listened, dur) }.isSuccess
             if (!ok) {
                 // Sin conexión: la posición se guarda y se envía cuando el servidor vuelva a responder.
                 if (item != null) books.keepForLater(item, ep, pos, dur)

@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.playback
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
@@ -194,7 +195,7 @@ class PlaybackService : MediaLibraryService() {
                 override fun onGetChildren(
                     session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?,
                 ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-                    runCatching { LibraryResult.ofItemList(tree.children(parentId, page, pageSize), params) }
+                    suspendRunCatching { LibraryResult.ofItemList(tree.children(parentId, page, pageSize), params) }
                         .getOrElse { LibraryResult.ofError(SessionError.ERROR_IO) }
                 }
 
@@ -204,7 +205,7 @@ class PlaybackService : MediaLibraryService() {
                 private var lastResults: List<MediaItem> = emptyList()
 
                 override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> = scope.future {
-                    lastResults = runCatching { tree.search(query) }.getOrDefault(emptyList())
+                    lastResults = suspendRunCatching { tree.search(query) }.getOrDefault(emptyList())
                     session.notifySearchResultChanged(browser, query, lastResults.size, params)
                     LibraryResult.ofVoid()
                 }
@@ -212,7 +213,7 @@ class PlaybackService : MediaLibraryService() {
                 override fun onGetSearchResult(
                     session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?,
                 ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-                    if (lastResults.isEmpty()) lastResults = runCatching { tree.search(query) }.getOrDefault(emptyList())
+                    if (lastResults.isEmpty()) lastResults = suspendRunCatching { tree.search(query) }.getOrDefault(emptyList())
                     LibraryResult.ofItemList(lastResults.drop(page * pageSize).take(pageSize), params)
                 }
 
@@ -235,7 +236,7 @@ class PlaybackService : MediaLibraryService() {
                 // "Reanudar" desde el widget, el sistema o el coche: lo último que sonó (música, libro o episodio).
                 override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
                     val last = WidgetState.load(this@PlaybackService).resume
-                    val r = runCatching { tree.resolve(MediaItem.Builder().setMediaId(last).build()) }.getOrNull()
+                    val r = suspendRunCatching { tree.resolve(MediaItem.Builder().setMediaId(last).build()) }.getOrNull()
                         ?: tree.resolve(MediaItem.Builder().setMediaId("lastmusic").build())
                         ?: throw IllegalStateException("Nothing to resume")
                     player.setPlaybackSpeed(r.speed)
@@ -333,7 +334,7 @@ class PlaybackService : MediaLibraryService() {
             )
             val uri = md.artworkUri
             val cover = if (uri != null && uri != widgetCover) {
-                runCatching { session?.bitmapLoader?.loadBitmapFromMetadata(md)?.await() }.getOrNull()
+                suspendRunCatching { session?.bitmapLoader?.loadBitmapFromMetadata(md)?.await() }.getOrNull()
             } else null
             if (cover != null) widgetCover = uri
             WidgetState.publish(this@PlaybackService, state, cover, clearCover = uri == null)

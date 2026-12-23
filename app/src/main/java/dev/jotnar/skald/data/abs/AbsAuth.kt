@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.abs
 
+import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,13 +54,13 @@ class AbsAuth(
                         if (it == null) {
                             onSignedOut(true)
                             coolUntil = System.currentTimeMillis() + COOLDOWN_MS
-                            runCatching { android.util.Log.w("Skald", "Audiobookshelf: the server rejected the refresh token; sign in again") }
+                            suspendRunCatching { android.util.Log.w("Skald", "Audiobookshelf: the server rejected the refresh token; sign in again") }
                         }
                     }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     lastError = e
-                    runCatching { android.util.Log.w("Skald", "Audiobookshelf: token refresh failed (${e.javaClass.simpleName})") }
+                    suspendRunCatching { android.util.Log.w("Skald", "Audiobookshelf: token refresh failed (${e.javaClass.simpleName})") }
                     coolUntil = System.currentTimeMillis() + COOLDOWN_MS
                     throw e
                 }

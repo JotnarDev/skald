@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.home
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -73,11 +74,11 @@ class HomeViewModel(
     private fun load() = viewModelScope.launch {
         val s = sources ?: return@launch
         lastLoad = System.currentTimeMillis()
-        val cont = async { if (s.abs) runCatching { books.continueListening() }.getOrDefault(emptyList()) else emptyList() }
+        val cont = async { if (s.abs) suspendRunCatching { books.continueListening() }.getOrDefault(emptyList()) else emptyList() }
         val last = async { history.load() }
-        val played = async { if (s.server) runCatching { music.recentlyPlayed() }.getOrDefault(emptyList()) else emptyList() }
-        val added = async { if (s.server) runCatching { music.recentlyAdded() }.getOrDefault(emptyList()) else emptyList() }
-        val eps = async { if (s.abs) runCatching { books.newEpisodes().take(8) }.getOrDefault(emptyList()) else emptyList() }
+        val played = async { if (s.server) suspendRunCatching { music.recentlyPlayed() }.getOrDefault(emptyList()) else emptyList() }
+        val added = async { if (s.server) suspendRunCatching { music.recentlyAdded() }.getOrDefault(emptyList()) else emptyList() }
+        val eps = async { if (s.abs) suspendRunCatching { books.newEpisodes().take(8) }.getOrDefault(emptyList()) else emptyList() }
 
         val lastMusic = last.await()?.takeIf { lm ->
             val id = lm.current?.id ?: return@takeIf false
@@ -102,8 +103,8 @@ class HomeViewModel(
         if (warmed) return
         warmed = true
         viewModelScope.launch {
-            if (s.abs) { runCatching { books.books() }; runCatching { books.podcasts() } }
-            if (s.server) runCatching { music.albums(SourceFilter.Server, includeLocal = false) }
+            if (s.abs) { suspendRunCatching { books.books() }; suspendRunCatching { books.podcasts() } }
+            if (s.server) suspendRunCatching { music.albums(SourceFilter.Server, includeLocal = false) }
         }
     }
 

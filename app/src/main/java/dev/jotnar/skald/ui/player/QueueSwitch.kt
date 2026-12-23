@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
@@ -67,7 +68,7 @@ class QueueSwitcher(private val context: Context, private val player: PlayerConn
         if (starting != null) return
         starting = ref.key
         scope.launch {
-            runCatching { graph.books.startSession(ref.itemId, ref.episodeId) }
+            suspendRunCatching { graph.books.startSession(ref.itemId, ref.episodeId) }
                 .onSuccess { s ->
                     if (s == null || s.tracks.isEmpty()) toast("This item has no playable audio.")
                     else player.playSession(s, graph.settings.sound(ref.itemId).first().speed)

@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Public
 import android.widget.Toast
@@ -93,7 +94,7 @@ fun LyricsScreen(
     val scope = rememberCoroutineScope()
     val durationMs = player.durationMs
     val lyrics by produceState<Result<Lyrics?>?>(null, now.id, online) {
-        value = runCatching { repo.lyrics(now.id, now.title, now.artist, now.album, durationMs, online) }
+        value = suspendRunCatching { repo.lyrics(now.id, now.title, now.artist, now.album, durationMs, online) }
     }
     val fromServer = !now.id.startsWith(LOCAL)
     var starred by remember(now.id) { mutableStateOf<Boolean?>(null) }
@@ -130,7 +131,7 @@ fun LyricsScreen(
                         val on = starred != true
                         starred = on
                         scope.launch {
-                            runCatching { repo.setStarred(now.id, on) }.onFailure {
+                            suspendRunCatching { repo.setStarred(now.id, on) }.onFailure {
                                 starred = !on
                                 Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show()
                             }
@@ -202,7 +203,7 @@ fun LyricsPanel(
     val now = player.current ?: return
     val durationMs = player.durationMs
     val lyrics by produceState<Result<Lyrics?>?>(null, now.id, online) {
-        value = runCatching { repo.lyrics(now.id, now.title, now.artist, now.album, durationMs, online) }
+        value = suspendRunCatching { repo.lyrics(now.id, now.title, now.artist, now.album, durationMs, online) }
     }
     val tr = rememberTranslation(translations, settings, now.artist, now.album, now.title)
     Box(modifier) {

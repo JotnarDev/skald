@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.playlists
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.ui.theme.SkaldShapes
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -67,11 +68,11 @@ fun AddToPlaylistSheet(trackIds: List<String>, onDismiss: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        runCatching { repo.playlists().filter { it.editable } }.onSuccess { lists = it }.onFailure { failed = true }
+        suspendRunCatching { repo.playlists().filter { it.editable } }.onSuccess { lists = it }.onFailure { failed = true }
     }
     fun done(message: String) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show(); onDismiss() }
     fun add(p: Playlist) = scope.launch {
-        runCatching { repo.addToPlaylist(p.id, trackIds) }
+        suspendRunCatching { repo.addToPlaylist(p.id, trackIds) }
             .onSuccess { done(if (trackIds.size == 1) "Added to ${p.name}" else "${trackIds.size} songs added to ${p.name}") }
             .onFailure { done("Couldn't add to ${p.name}") }
     }
@@ -107,7 +108,7 @@ fun AddToPlaylistSheet(trackIds: List<String>, onDismiss: () -> Unit) {
     if (naming) NameDialog(title = "New playlist", initial = "", confirm = "Create", onDismiss = { naming = false }) { name ->
         naming = false
         scope.launch {
-            runCatching { repo.createPlaylist(name, trackIds) }
+            suspendRunCatching { repo.createPlaylist(name, trackIds) }
                 .onSuccess { done("Created $name") }
                 .onFailure { done("Couldn't create the playlist") }
         }

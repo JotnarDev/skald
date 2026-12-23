@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -244,7 +245,7 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
     var starred by remember(d?.album?.id) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(d?.album?.id) {
         val id = d?.album?.id ?: return@LaunchedEffect
-        if (id.startsWith(SRV)) starred = runCatching { repo?.starred()?.albums?.any { it.id == id } }.getOrNull()
+        if (id.startsWith(SRV)) starred = suspendRunCatching { repo?.starred()?.albums?.any { it.id == id } }.getOrNull()
     }
     sheet?.let { t -> RdSongSheet(t, onDismiss = { sheet = null }, onArtist = onArtist, onAlbum = { if (it != d?.album?.id) onAlbum(it) }) }
     Surface(color = c.background, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
@@ -338,7 +339,7 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                 if (d != null && d.album.id.startsWith(SRV)) RdScrimButton(if (on == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on == true) "Remove from favourites" else "Add to favourites", {
                     val next = on != true
                     starred = next
-                    scope.launch { runCatching { repo?.setAlbumStarred(d.album.id, next) }.onFailure { starred = !next; Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show() } }
+                    scope.launch { suspendRunCatching { repo?.setAlbumStarred(d.album.id, next) }.onFailure { starred = !next; Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show() } }
                 })
                 Box {
                     var menu by remember { mutableStateOf(false) }
@@ -412,14 +413,14 @@ fun RdSongSheet(
     val fromServer = track.id.startsWith(SRV)
     var starred by remember(track.id) { mutableStateOf<Boolean?>(null) }
     var info by remember(track.id) { mutableStateOf<dev.jotnar.skald.data.music.SongInfo?>(null) }
-    LaunchedEffect(track.id) { if (fromServer) { info = runCatching { repo?.songInfo(track.id) }.getOrNull(); starred = info?.starred } }
+    LaunchedEffect(track.id) { if (fromServer) { info = suspendRunCatching { repo?.songInfo(track.id) }.getOrNull(); starred = info?.starred } }
     var addTo by remember { mutableStateOf(false) }
     var rate by remember { mutableStateOf(false) }
     if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(track.id)) { addTo = false; onDismiss() }
     info?.let { i ->
         if (rate) dev.jotnar.skald.ui.smart.RateDialog(track.title, i.rating, { rate = false }) { v ->
             rate = false
-            scope.launch { runCatching { repo?.setRating(track.id, v) }.onFailure { Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show() } }
+            scope.launch { suspendRunCatching { repo?.setRating(track.id, v) }.onFailure { Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show() } }
         }
     }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -438,7 +439,7 @@ fun RdSongSheet(
                 if (fromServer) RdIconButton(if (starred == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (starred == true) "Remove from favourites" else "Add to favourites", {
                     val next = starred != true
                     starred = next
-                    scope.launch { runCatching { repo?.setStarred(track.id, next) }.onFailure { starred = !next; Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show() } }
+                    scope.launch { suspendRunCatching { repo?.setStarred(track.id, next) }.onFailure { starred = !next; Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show() } }
                 }, size = 48.dp, bg = c.s3, fg = c.primary, enabled = starred != null)
             }
             // Las cuatro acciones grandes entran primero (nota de movimiento 5).
@@ -454,7 +455,7 @@ fun RdSongSheet(
                 BigAction(Icons.Rounded.Download, "Download album", Modifier.weight(1f).rdEnter(3), enabled = fromServer && track.albumId != null && downloads != null) {
                     scope.launch {
                         val albumId = track.albumId ?: return@launch
-                        val d = runCatching { repo?.album(albumId) }.getOrNull()
+                        val d = suspendRunCatching { repo?.album(albumId) }.getOrNull()
                         if (d != null && downloads != null) { downloads.downloadAlbum(d); Toast.makeText(context, "Downloading the album", Toast.LENGTH_SHORT).show() }
                         else Toast.makeText(context, "Couldn't reach your music server", Toast.LENGTH_SHORT).show()
                         onDismiss()
@@ -535,7 +536,7 @@ private fun RdAlbumAbout(f: dev.jotnar.skald.data.music.AlbumFacts, wide: Boolea
             )
             if (open && f.url.isNotBlank()) Text(
                 "Read more on Wikipedia", style = rd(14, 650), color = c.primary,
-                modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(8.dp)).clickable { runCatching { uri.openUri(f.url) } }.padding(vertical = 4.dp),
+                modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(8.dp)).clickable { suspendRunCatching { uri.openUri(f.url) } }.padding(vertical = 4.dp),
             )
         }
     }

@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.playback
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.jotnar.skald.data.books.BookRepository
@@ -49,7 +50,7 @@ class SpokenKeeper(
         if (!queue.state.value.autoNext || job?.isActive == true) return
         val next = queue.takeNext() ?: return
         job = scope.launch {
-            val session = runCatching { books.startSession(next.itemId, next.episodeId) }.getOrNull()
+            val session = suspendRunCatching { books.startSession(next.itemId, next.episodeId) }.getOrNull()
             if (session == null || session.tracks.isEmpty()) return@launch
             val (index, posMs) = session.locate(session.startSec)
             player.setMediaItems(session.toMediaItems(), index, posMs)

@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -104,7 +105,7 @@ class PlayerConnection(private val context: Context) {
             })
             .buildAsync()
         future.addListener({
-            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+            val c = suspendRunCatching { future.get() }.getOrNull() ?: return@addListener
             controller = c
             c.addListener(listener)
             sync(c)

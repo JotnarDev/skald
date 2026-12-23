@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.search
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,10 +20,10 @@ class RecentSearches(private val file: File, private val json: Json, private val
     private val ser = ListSerializer(String.serializer())
 
     init {
-        scope.launch(Dispatchers.IO) { runCatching { json.decodeFromString(ser, file.readText()) }.getOrNull()?.let { _items.value = it } }
+        scope.launch(Dispatchers.IO) { suspendRunCatching { json.decodeFromString(ser, file.readText()) }.getOrNull()?.let { _items.value = it } }
     }
 
-    private fun save() = scope.launch(Dispatchers.IO) { runCatching { file.writeAtomic(json.encodeToString(ser, _items.value)) } }
+    private fun save() = scope.launch(Dispatchers.IO) { suspendRunCatching { file.writeAtomic(json.encodeToString(ser, _items.value)) } }
 
     fun add(q: String) {
         val t = q.trim()

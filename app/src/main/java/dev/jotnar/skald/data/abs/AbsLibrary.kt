@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.abs
 
+import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.buildJsonObject
 import dev.jotnar.skald.data.books.Book
@@ -123,7 +124,7 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
     /** Episodios más nuevos de todas las bibliotecas de podcasts (estante "newest-episodes"). */
     suspend fun newestEpisodes(libraries: List<ALibrary>): List<AItem> = libraries.filter { it.mediaType == "podcast" }.flatMap { lib ->
         personalized(lib.id).firstOrNull { it.id == "newest-episodes" }?.entities.orEmpty()
-            .mapNotNull { runCatching { json.decodeFromJsonElement(AItem.serializer(), it) }.getOrNull() }
+            .mapNotNull { suspendRunCatching { json.decodeFromJsonElement(AItem.serializer(), it) }.getOrNull() }
     }
 
     /** Guarda una posición sin sesión abierta (progreso escuchado sin conexión). */
@@ -144,7 +145,7 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
     suspend fun search(libraryId: String, q: String): List<AItem> {
         val r = get(JsonObject.serializer(), "api/libraries/$libraryId/search", "q" to q, "limit" to "20") ?: return emptyList()
         return listOf("book", "podcast").flatMap { k -> (r[k] as? JsonArray).orEmpty() }
-            .mapNotNull { e -> (e as? JsonObject)?.get("libraryItem")?.let { runCatching { json.decodeFromJsonElement(AItem.serializer(), it) }.getOrNull() } }
+            .mapNotNull { e -> (e as? JsonObject)?.get("libraryItem")?.let { suspendRunCatching { json.decodeFromJsonElement(AItem.serializer(), it) }.getOrNull() } }
     }
 
     suspend fun inProgress(): List<AItem> = get(AInProgress.serializer(), "api/me/items-in-progress")?.libraryItems.orEmpty()

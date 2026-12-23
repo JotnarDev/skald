@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.media.AudioManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -196,7 +197,7 @@ fun RdVolume(modifier: Modifier = Modifier, fill: Color = MaterialTheme.colorSch
     LaunchedEffect(Unit) { while (true) { delay(400); if (!dragging) vol = audio?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: vol } }
     fun set(f: Float) {
         val v = (f * max).roundToInt().coerceIn(0, max)
-        if (v != vol) { vol = v; runCatching { audio?.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } }
+        if (v != vol) { vol = v; suspendRunCatching { audio?.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } }
     }
     Row(modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(Icons.AutoMirrored.Rounded.VolumeMute, "Lower volume", Modifier.size(20.dp).clickable { set((vol - 1f) / max) }, tint = c.onv)
@@ -349,11 +350,11 @@ fun RdMusicPlayer(graph: AppGraph, onClose: () -> Unit, onArtist: (String) -> Un
     val fromServer = now.id.startsWith(SRV)
     var info by remember(now.id) { mutableStateOf<SongInfo?>(null) }
     var starred by remember(now.id) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(now.id) { if (fromServer) { info = runCatching { repo.songInfo(now.id) }.getOrNull(); starred = info?.starred } }
+    LaunchedEffect(now.id) { if (fromServer) { info = suspendRunCatching { repo.songInfo(now.id) }.getOrNull(); starred = info?.starred } }
     val prefs by graph.settings.music.collectAsStateWithLifecycle(MusicPrefs())
     val lyrics by produceState<Result<Lyrics?>?>(null, now.id, prefs.lyricsOnline) {
         value = null
-        value = runCatching { repo.lyrics(now.id, now.title, now.artist, now.album, player.durationMs, prefs.lyricsOnline) }
+        value = suspendRunCatching { repo.lyrics(now.id, now.title, now.artist, now.album, player.durationMs, prefs.lyricsOnline) }
     }
     val tr = dev.jotnar.skald.ui.player.rememberTranslation(graph.translations, graph.settings, now.artist, now.album, now.title)
     var mode by rememberSaveable { mutableIntStateOf(0) }
@@ -373,7 +374,7 @@ fun RdMusicPlayer(graph: AppGraph, onClose: () -> Unit, onArtist: (String) -> Un
         RdIconButton(if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on) "Remove from favourites" else "Add to favourites", {
             val next = !on
             starred = next
-            scope.launch { runCatching { repo.setStarred(now.id, next) }.onFailure { starred = !next; Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show() } }
+            scope.launch { suspendRunCatching { repo.setStarred(now.id, next) }.onFailure { starred = !next; Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show() } }
         }, size = 44.dp, bg = c.s2, fg = c.primary, iconSize = 22.dp, enabled = starred != null)
     }) else null
 
@@ -573,7 +574,7 @@ fun RdBookPlayer(graph: AppGraph, chapters: List<Chapter>, onClose: () -> Unit, 
     suspend fun reloadBookmarks() {
         if (!canBookmark) return
         bookmarksLoading = true
-        runCatching { graph.books.bookmarks(itemId) }
+        suspendRunCatching { graph.books.bookmarks(itemId) }
             .onSuccess { bookmarks = it; bookmarksError = null }
             .onFailure { bookmarksError = "Couldn't load bookmarks from Audiobookshelf" }
         bookmarksLoading = false
@@ -838,11 +839,11 @@ private fun ConsoleLink(icon: ImageVector, label: String, value: String, onClick
 
 /** Abre el selector de salida de Android (auriculares, altavoces, tele…). */
 private fun openOutputSwitcher(context: android.content.Context) {
-    if (android.os.Build.VERSION.SDK_INT >= 34 && runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)) return
-    runCatching {
+    if (android.os.Build.VERSION.SDK_INT >= 34 && suspendRunCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)) return
+    suspendRunCatching {
         context.startActivity(android.content.Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG")
             .setPackage("com.android.systemui").putExtra("package_name", context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.onFailure { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    }.onFailure { suspendRunCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }
 
 /**

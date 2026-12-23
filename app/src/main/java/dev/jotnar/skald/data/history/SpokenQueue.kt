@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.history
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +48,7 @@ class SpokenQueue(private val file: File, private val json: Json, private val sc
 
     init {
         scope.launch(Dispatchers.IO) {
-            runCatching { json.decodeFromString(SpokenQueueState.serializer(), file.readText()) }.getOrNull()?.let { saved ->
+            suspendRunCatching { json.decodeFromString(SpokenQueueState.serializer(), file.readText()) }.getOrNull()?.let { saved ->
                 _state.update { now -> if (now == SpokenQueueState()) saved else now }
             }
         }
@@ -56,7 +57,7 @@ class SpokenQueue(private val file: File, private val json: Json, private val sc
     private fun change(f: (SpokenQueueState) -> SpokenQueueState) {
         _state.update(f)
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(SpokenQueueState.serializer(), _state.value)) } }
+            mutex.withLock { suspendRunCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(SpokenQueueState.serializer(), _state.value)) } }
         }
     }
 

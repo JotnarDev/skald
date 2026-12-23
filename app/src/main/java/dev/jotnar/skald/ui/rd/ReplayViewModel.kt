@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,7 +26,7 @@ class ReplayViewModel(private val store: ReplayStore, private val books: BookRep
 
     init {
         if (abs && (cached == null || System.currentTimeMillis() - cachedAt > 10 * 60_000L)) viewModelScope.launch {
-            val sessions = runCatching { books.listeningSessions() }.getOrNull() ?: return@launch
+            val sessions = suspendRunCatching { books.listeningSessions() }.getOrNull() ?: return@launch
             val list = sessions.filter { it.libraryItemId != null && it.timeListening > 0 }.map { s ->
                 SpokenTime(
                     s.libraryItemId!!, s.episodeId, s.displayTitle.orEmpty(), s.displayAuthor.orEmpty(), s.timeListening,
@@ -35,7 +36,7 @@ class ReplayViewModel(private val store: ReplayStore, private val books: BookRep
                 )
             }
             val ids = list.map { it.itemId }.distinct()
-            val found = ids.associateWith { runCatching { books.coverOf(it) }.getOrNull() }.filterValues { it != null }.mapValues { it.value!! }
+            val found = ids.associateWith { suspendRunCatching { books.coverOf(it) }.getOrNull() }.filterValues { it != null }.mapValues { it.value!! }
             cached = list; cachedAt = System.currentTimeMillis(); cachedCovers = found
             spoken = list; covers = found
         }

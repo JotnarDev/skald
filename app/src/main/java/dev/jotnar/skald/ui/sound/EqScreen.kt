@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.sound
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -352,12 +353,12 @@ private fun AutoEqSheet(graph: AppGraph, onDismiss: () -> Unit) {
         if (query.trim().length < 2) { results = emptyList(); return@LaunchedEffect }
         delay(300)
         loading = true; error = null
-        runCatching { graph.autoEq.search(query) }.onSuccess { results = it }.onFailure { error = "Couldn't reach AutoEq: ${it.message ?: it.javaClass.simpleName}" }
+        suspendRunCatching { graph.autoEq.search(query) }.onSuccess { results = it }.onFailure { error = "Couldn't reach AutoEq: ${it.message ?: it.javaClass.simpleName}" }
         loading = false
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        val text = runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
+        val text = suspendRunCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
         val name = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.removeSuffix(" ParametricEQ")?.takeIf { it.isNotBlank() } ?: "Imported"
         val p = text?.let { parseParametricEq(it, "file:$name", name, "File") }
         if (p == null) Toast.makeText(context, "That file has no filters", Toast.LENGTH_SHORT).show()
@@ -379,7 +380,7 @@ private fun AutoEqSheet(graph: AppGraph, onDismiss: () -> Unit) {
                         modifier = Modifier.clickable(enabled = picking == null) {
                             picking = e.path
                             scope.launch {
-                                runCatching { graph.autoEq.profile(e) }
+                                suspendRunCatching { graph.autoEq.profile(e) }
                                     .onSuccess { graph.eq.save(it); Toast.makeText(context, "Using ${e.name}", Toast.LENGTH_SHORT).show(); onDismiss() }
                                     .onFailure { error = "Couldn't get that profile: ${it.message ?: it.javaClass.simpleName}" }
                                 picking = null

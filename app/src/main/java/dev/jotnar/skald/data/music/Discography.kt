@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -115,7 +116,7 @@ class DiscographySource(
             val url = base.newBuilder().addPathSegments("api/skald/discography")
                 .addQueryParameter("name", name).apply { if (mbid != null) addQueryParameter("mbid", mbid) }.build()
             var reached = false
-            val d = runCatching {
+            val d = suspendRunCatching {
                 http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     reached = true
                     when {
@@ -129,7 +130,7 @@ class DiscographySource(
             working = base
             lock.withLock {
                 load()[key(name, mbid)] = d
-                runCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
+                suspendRunCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
             }
             return@withContext d
         }
@@ -138,7 +139,7 @@ class DiscographySource(
 
     internal fun parse(text: String): Discography = json.decodeFromString(Discography.serializer(), text)
 
-    private fun load(): MutableMap<String, Discography> = cache ?: runCatching {
+    private fun load(): MutableMap<String, Discography> = cache ?: suspendRunCatching {
         json.decodeFromString(serializer, file.readText()).toMutableMap()
     }.getOrDefault(mutableMapOf()).also { cache = it }
 

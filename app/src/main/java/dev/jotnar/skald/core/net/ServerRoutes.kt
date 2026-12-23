@@ -1,5 +1,6 @@
 package dev.jotnar.skald.core.net
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -120,7 +121,7 @@ class ServerRoutes(raw: OkHttpClient, private val scope: CoroutineScope) : Inter
     /** Llama a la raíz de [base]: cualquier respuesta HTTP vale (no inicia sesión ni cambia nada). */
     suspend fun probe(base: HttpUrl): Probe = withContext(Dispatchers.IO) {
         val start = System.nanoTime()
-        val ok = runCatching { probeHttp.newCall(Request.Builder().url(base).header("User-Agent", "Skald").build()).execute().close() }.isSuccess
+        val ok = suspendRunCatching { probeHttp.newCall(Request.Builder().url(base).header("User-Agent", "Skald").build()).execute().close() }.isSuccess
         Probe(ok, (System.nanoTime() - start) / 1_000_000)
     }
 

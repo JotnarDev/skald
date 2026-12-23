@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -37,10 +38,10 @@ class ArtistLogos(private val http: OkHttpClient, private val json: Json, privat
             if (today() - day < 30) return@withContext null
         }
         // Sin conexión o error del servicio: no se guarda nada, se reintenta la próxima vez.
-        val found = runCatching { fetch(name, mbid) }.getOrElse { return@withContext null }
+        val found = suspendRunCatching { fetch(name, mbid) }.getOrElse { return@withContext null }
         lock.withLock {
             load()[key] = found ?: (NONE + today())
-            runCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
+            suspendRunCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
         }
         found
     }
@@ -56,7 +57,7 @@ class ArtistLogos(private val http: OkHttpClient, private val json: Json, privat
             val map = load()
             val gone = map.keys.filter { map[it]!!.startsWith(NONE) }
             gone.forEach { map.remove(it) }
-            runCatching { file.writeAtomic(json.encodeToString(serializer, map)) }
+            suspendRunCatching { file.writeAtomic(json.encodeToString(serializer, map)) }
             gone.size
         }
     }
@@ -78,7 +79,7 @@ class ArtistLogos(private val http: OkHttpClient, private val json: Json, privat
     private fun JsonObject.str(k: String) = (this[k] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
     private fun JsonObject.logo() = str("strArtistLogo")?.takeIf { it.startsWith("https://") }
 
-    private fun load(): MutableMap<String, String> = cache ?: runCatching {
+    private fun load(): MutableMap<String, String> = cache ?: suspendRunCatching {
         json.decodeFromString(serializer, file.readText()).toMutableMap()
     }.getOrDefault(mutableMapOf()).also { cache = it }
 

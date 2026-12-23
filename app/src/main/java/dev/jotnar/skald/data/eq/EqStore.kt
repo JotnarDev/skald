@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.eq
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +50,7 @@ class EqStore(private val file: File, private val json: Json, private val scope:
 
     init {
         scope.launch(Dispatchers.IO) {
-            runCatching { json.decodeFromString(EqState.serializer(), file.readText()) }.getOrNull()?.let { saved ->
+            suspendRunCatching { json.decodeFromString(EqState.serializer(), file.readText()) }.getOrNull()?.let { saved ->
                 _state.update { now -> saved.copy(current = now.current) }
             }
         }
@@ -58,7 +59,7 @@ class EqStore(private val file: File, private val json: Json, private val scope:
     private fun change(f: (EqState) -> EqState) {
         _state.update(f)
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(EqState.serializer(), _state.value)) } }
+            mutex.withLock { suspendRunCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(EqState.serializer(), _state.value)) } }
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.jotnar.skald
 
+import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.coroutines.flow.first
 import android.content.Context
 import dev.jotnar.skald.core.net.AbsMediaAuth
@@ -119,7 +120,7 @@ class AppGraph(context: Context) {
         val http = eddaHttp.newBuilder().connectTimeout(3, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build()
         for (base in taggerBases()) {
             val url = base.newBuilder().addPathSegments("api/skald/genres").build()
-            val code = runCatching { http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { it.code } }.getOrNull()
+            val code = suspendRunCatching { http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { it.code } }.getOrNull()
             if (code == 200) return@withContext true
             if (code == 401) return@withContext false
         }

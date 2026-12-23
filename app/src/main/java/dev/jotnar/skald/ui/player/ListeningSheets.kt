@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.AnimatedContent
@@ -295,7 +296,7 @@ fun BookmarksSheet(
     val run = { block: suspend () -> Unit ->
         scope.launch {
             busy = true; failure = null
-            runCatching { block() }.onFailure { failure = "Couldn't reach Audiobookshelf" }
+            suspendRunCatching { block() }.onFailure { failure = "Couldn't reach Audiobookshelf" }
             busy = false
         }
         Unit

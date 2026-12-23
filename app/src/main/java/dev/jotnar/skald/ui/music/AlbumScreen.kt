@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
@@ -189,7 +190,7 @@ private fun AlbumTv(d: AlbumDetail, onArtist: (String) -> Unit) {
     val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (playIndex - 2).coerceAtLeast(0))
     LaunchedEffect(d.album.id) {
         kotlinx.coroutines.delay(50)
-        runCatching { if (playIndex >= 0) trackFocus.requestFocus() else playFocus.requestFocus() }
+        suspendRunCatching { if (playIndex >= 0) trackFocus.requestFocus() else playFocus.requestFocus() }
     }
     Row(Modifier.fillMaxSize().padding(start = 24.dp, top = 30.dp, end = 32.dp)) {
         Column(Modifier.width(300.dp).verticalScroll(rememberScrollState())) {

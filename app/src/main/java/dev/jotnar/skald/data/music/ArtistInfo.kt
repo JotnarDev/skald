@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -84,7 +85,7 @@ class ArtistInfoSource(
         for (base in bases) {
             val url = base.newBuilder().addPathSegments("api/skald/artist")
                 .addQueryParameter("name", name).apply { if (mbid != null) addQueryParameter("mbid", mbid) }.build()
-            val info = runCatching {
+            val info = suspendRunCatching {
                 http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     when {
                         r.code == 404 -> ArtistInfo()
@@ -99,7 +100,7 @@ class ArtistInfoSource(
             working = base
             lock.withLock {
                 load()[key(name, mbid)] = info
-                runCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
+                suspendRunCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
             }
             return@withContext info
         }
@@ -117,7 +118,7 @@ class ArtistInfoSource(
         )
     }
 
-    private fun load(): MutableMap<String, ArtistInfo> = cache ?: runCatching {
+    private fun load(): MutableMap<String, ArtistInfo> = cache ?: suspendRunCatching {
         json.decodeFromString(serializer, file.readText()).toMutableMap()
     }.getOrDefault(mutableMapOf()).also { cache = it }
 

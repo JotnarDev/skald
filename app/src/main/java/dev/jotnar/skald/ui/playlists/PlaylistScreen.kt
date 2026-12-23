@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.playlists
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
@@ -109,21 +110,21 @@ class PlaylistViewModel(private val repo: MusicRepository, private val id: Strin
 
     fun load(first: Boolean = true) = viewModelScope.launch {
         if (first) state = Loadable.Loading
-        state = runCatching { repo.playlist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Playlist not found") }
+        state = suspendRunCatching { repo.playlist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Playlist not found") }
             .getOrElse { if (first) Loadable.Failed(it.message ?: "Couldn't load the playlist") else state }
     }
 
     fun save(tracks: List<Track>) = viewModelScope.launch {
-        runCatching { repo.savePlaylistSongs(id, tracks.map { it.id }) }
+        suspendRunCatching { repo.savePlaylistSongs(id, tracks.map { it.id }) }
             .onSuccess { message = "Playlist saved" }.onFailure { message = "Couldn't save the playlist" }
     }
 
     fun rename(name: String) = viewModelScope.launch {
-        runCatching { repo.renamePlaylist(id, name) }.onFailure { message = "Couldn't rename the playlist" }
+        suspendRunCatching { repo.renamePlaylist(id, name) }.onFailure { message = "Couldn't rename the playlist" }
     }
 
     fun delete() = viewModelScope.launch {
-        runCatching { repo.deletePlaylist(id) }.onSuccess { deleted = true }.onFailure { message = "Couldn't delete the playlist" }
+        suspendRunCatching { repo.deletePlaylist(id) }.onSuccess { deleted = true }.onFailure { message = "Couldn't delete the playlist" }
     }
 }
 

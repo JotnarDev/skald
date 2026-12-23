@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.cache
 
+import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,11 +27,11 @@ class DiskCache(private val dir: File, private val json: Json) {
     }
 
     suspend fun <T> get(key: String, s: KSerializer<T>): T? = withContext(Dispatchers.IO) {
-        runCatching { json.decodeFromString(s, file(key).readText()) }.getOrNull()
+        suspendRunCatching { json.decodeFromString(s, file(key).readText()) }.getOrNull()
     }
 
     suspend fun <T> put(key: String, s: KSerializer<T>, value: T) = withContext(Dispatchers.IO) {
-        runCatching {
+        suspendRunCatching {
             dir.mkdirs()
             val tmp = File(dir, "${file(key).name}.tmp")
             tmp.writeText(json.encodeToString(s, value))
@@ -49,7 +50,7 @@ class DiskCache(private val dir: File, private val json: Json) {
     } catch (e: Exception) {
         val saved = get(key, s) ?: throw e
         // Solo el tipo de fallo (p. ej. "HTTP 429", "timeout"): nunca la dirección ni datos de la cuenta.
-        runCatching { android.util.Log.w("Skald", "$source offline: ${e.javaClass.simpleName} ${e.message?.take(60)?.replace(Regex("https?://\\S+"), "<url>")}") } // en pruebas JVM Log no existe
+        suspendRunCatching { android.util.Log.w("Skald", "$source offline: ${e.javaClass.simpleName} ${e.message?.take(60)?.replace(Regex("https?://\\S+"), "<url>")}") } // en pruebas JVM Log no existe
         _offline.update { it + source }
         saved
     }

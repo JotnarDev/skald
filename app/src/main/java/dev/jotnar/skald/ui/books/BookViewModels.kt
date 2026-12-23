@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,7 +33,7 @@ open class StartsPlayback(val absRepo: BookRepository, private val settings: Set
         if (starting != null) return
         starting = episodeId ?: itemId
         viewModelScope.launch {
-            runCatching { absRepo.startSession(itemId, episodeId) }
+            suspendRunCatching { absRepo.startSession(itemId, episodeId) }
                 .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = "This item has no playable audio." else play(s, settings.sound(itemId).first().speed) }
                 .onFailure { playError = "Couldn't start playback: ${it.friendly()}" }
             starting = null
@@ -44,7 +45,7 @@ open class StartsPlayback(val absRepo: BookRepository, private val settings: Set
 fun StartsPlayback.download(itemId: String, episodeId: String?, downloads: dev.jotnar.skald.data.downloads.Downloads?) {
     downloads ?: return
     viewModelScope.launch {
-        runCatching { absRepo.sessionForDownload(itemId, episodeId) }
+        suspendRunCatching { absRepo.sessionForDownload(itemId, episodeId) }
             .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = "This item has no audio to download." else downloads.downloadSession(s, s.author) }
             .onFailure { playError = "Couldn't start the download: ${it.friendly()}" }
     }
@@ -83,8 +84,8 @@ class BooksViewModel(private val repo: BookRepository, settings: SettingsStore) 
     fun refresh() { refreshing = true; load() }
     fun load() = viewModelScope.launch {
         if (!refreshing) books = Loadable.Loading
-        val cont = async { runCatching { repo.continueListening() }.getOrDefault(emptyList()) }
-        books = runCatching { Loadable.Ready(repo.books()) }.getOrElse { Loadable.Failed(it.friendly()) }
+        val cont = async { suspendRunCatching { repo.continueListening() }.getOrDefault(emptyList()) }
+        books = suspendRunCatching { Loadable.Ready(repo.books()) }.getOrElse { Loadable.Failed(it.friendly()) }
         continueItems = cont.await().mapNotNull(InProgress::book)
         refreshing = false
     }
@@ -100,10 +101,10 @@ class PodcastsViewModel(private val repo: BookRepository, settings: SettingsStor
     fun refresh() { refreshing = true; load() }
     fun load() = viewModelScope.launch {
         if (!refreshing) podcasts = Loadable.Loading
-        val cont = async { runCatching { repo.continueListening() }.getOrDefault(emptyList()) }
-        podcasts = runCatching { Loadable.Ready(repo.podcasts()) }.getOrElse { Loadable.Failed(it.friendly()) }
+        val cont = async { suspendRunCatching { repo.continueListening() }.getOrDefault(emptyList()) }
+        podcasts = suspendRunCatching { Loadable.Ready(repo.podcasts()) }.getOrElse { Loadable.Failed(it.friendly()) }
         continueItems = cont.await().filter { it.podcast != null && it.episode != null }
-        val fresh = runCatching { repo.newEpisodes() }.getOrDefault(emptyList())
+        val fresh = suspendRunCatching { repo.newEpisodes() }.getOrDefault(emptyList())
         latest = (continueItems + fresh).distinctBy { it.episode!!.id }
             .sortedByDescending { maxOf(it.episode!!.publishedAt ?: 0, it.episode.progress?.updatedAt ?: 0) }
             .take(4)
@@ -117,13 +118,13 @@ class BookDetailViewModel(private val repo: BookRepository, settings: SettingsSt
 
     /** Marca el libro como terminado (o lo deshace) en Audiobookshelf y recarga la ficha. */
     fun setFinished(finished: Boolean) = viewModelScope.launch {
-        runCatching { repo.setFinished(id, null, finished) }
+        suspendRunCatching { repo.setFinished(id, null, finished) }
             .onSuccess { load() }
             .onFailure { playError = "Couldn't update the book: ${it.friendly()}" }
     }
     fun load() = viewModelScope.launch {
         if (state !is Loadable.Ready) state = Loadable.Loading
-        state = runCatching { repo.book(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Book not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        state = suspendRunCatching { repo.book(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Book not found") }.getOrElse { Loadable.Failed(it.friendly()) }
     }
 }
 
@@ -135,6 +136,6 @@ class PodcastDetailViewModel(
     init { load() }
     fun load() = viewModelScope.launch {
         if (state !is Loadable.Ready) state = Loadable.Loading
-        state = runCatching { repo.podcast(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Podcast not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        state = suspendRunCatching { repo.podcast(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Podcast not found") }.getOrElse { Loadable.Failed(it.friendly()) }
     }
 }

@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,11 +29,11 @@ class LrcLib(private val http: OkHttpClient, private val json: Json, private val
 
     /** La letra exacta (título, artista, álbum, duración) o, si no, la búsqueda con duración parecida (±3 s). */
     suspend fun find(title: String, artist: String, album: String, durationSec: Int): Lyrics? = withContext(Dispatchers.IO) {
-        val exact = runCatching {
+        val exact = suspendRunCatching {
             request("api/get", "track_name" to title, "artist_name" to artist, "album_name" to album, "duration" to "$durationSec")
                 ?.let { json.decodeFromString(Entry.serializer(), it) }
         }.getOrNull()
-        val entry = exact?.takeIf { it.hasLyrics() } ?: runCatching {
+        val entry = exact?.takeIf { it.hasLyrics() } ?: suspendRunCatching {
             request("api/search", "track_name" to title, "artist_name" to artist)
                 ?.let { json.decodeFromString(ListSerializer(Entry.serializer()), it) }
                 ?.let { pick(it, durationSec) }

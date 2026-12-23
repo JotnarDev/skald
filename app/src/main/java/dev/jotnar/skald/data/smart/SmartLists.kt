@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.smart
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import dev.jotnar.skald.data.music.SongMeta
 import dev.jotnar.skald.data.music.Track
@@ -140,14 +141,14 @@ open class SmartListStoreBase(private val file: File, private val json: Json, pr
 
     init {
         scope.launch(Dispatchers.IO) {
-            runCatching { json.decodeFromString(SmartState.serializer(), file.readText()) }.getOrNull()?.let { _state.value = it }
+            suspendRunCatching { json.decodeFromString(SmartState.serializer(), file.readText()) }.getOrNull()?.let { _state.value = it }
         }
     }
 
     private fun change(f: (SmartState) -> SmartState) {
         _state.update(f)
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(SmartState.serializer(), _state.value)) } }
+            mutex.withLock { suspendRunCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(SmartState.serializer(), _state.value)) } }
         }
     }
 

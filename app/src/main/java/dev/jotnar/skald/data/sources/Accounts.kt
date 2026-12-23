@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.sources
 
+import dev.jotnar.skald.core.suspendRunCatching
 import java.util.concurrent.ConcurrentHashMap
 import android.content.Context
 import androidx.datastore.preferences.core.edit
@@ -56,10 +57,10 @@ class AccountStore(private val context: Context, private val json: Json, private
     private val absKey = stringPreferencesKey("audiobookshelf")
 
     val musicServer: Flow<MusicServerAccount?> = context.accountsStore.data.map { p ->
-        p[musicKey]?.let { runCatching { json.decodeFromString<MusicServerAccount>(it) }.getOrNull() }
+        p[musicKey]?.let { suspendRunCatching { json.decodeFromString<MusicServerAccount>(it) }.getOrNull() }
     }
     val audiobookshelf: Flow<AbsAccount?> = context.accountsStore.data.map { p ->
-        p[absKey]?.let { runCatching { json.decodeFromString<AbsAccount>(it) }.getOrNull() }
+        p[absKey]?.let { suspendRunCatching { json.decodeFromString<AbsAccount>(it) }.getOrNull() }
     }
 
     /**
@@ -109,7 +110,7 @@ class AccountStore(private val context: Context, private val json: Json, private
     fun tokenStore(accountId: String) = object : AbsTokenStore {
         override suspend fun load(): AbsTokens? = tokens[accountId]
             ?: credentials.get(CredentialStore.secret(accountId, TOKENS))
-                ?.let { runCatching { json.decodeFromString<AbsTokens>(it) }.getOrNull() }
+                ?.let { suspendRunCatching { json.decodeFromString<AbsTokens>(it) }.getOrNull() }
                 // Si mientras se descifraba llegó un token nuevo, vale ese.
                 ?.let { tokens.putIfAbsent(accountId, it) ?: it }
 

@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.abs
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.net.ConnectError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,7 +67,7 @@ class AbsClient(private val http: OkHttpClient, private val json: Json) {
 
     /** Cierra la sesión en el servidor para invalidar el refresh token. Sin errores: es un "mejor esfuerzo". */
     suspend fun logout(base: HttpUrl, refreshToken: String?) = withContext(Dispatchers.IO) {
-        runCatching {
+        suspendRunCatching {
             val b = Request.Builder().url(base.resolveAbs("logout")).post(ByteArray(0).toRequestBody(null))
             if (refreshToken != null) b.header("x-refresh-token", refreshToken)
             http.newCall(b.build()).execute().close()
@@ -96,7 +97,7 @@ class AbsClient(private val http: OkHttpClient, private val json: Json) {
     }
 
     private fun Response.jsonBody(): JsonObject =
-        runCatching { json.parseToJsonElement(body.string()).jsonObject }
+        suspendRunCatching { json.parseToJsonElement(body.string()).jsonObject }
             .getOrElse { throw ConnectError.NotThisServer("an Audiobookshelf server") }
 
     @Serializable private data class LoginBody(val username: String, val password: String)

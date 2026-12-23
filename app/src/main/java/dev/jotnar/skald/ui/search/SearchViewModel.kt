@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.search
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,8 +62,8 @@ class SearchViewModel(
             genreLook.fetch()?.let { genreCards = it }
         }
         viewModelScope.launch {
-            val played = async { if (server) runCatching { music.recentlyPlayed(8) }.getOrDefault(emptyList()) else emptyList() }
-            val cont = async { if (abs) runCatching { books.continueListening() }.getOrDefault(emptyList()) else emptyList() }
+            val played = async { if (server) suspendRunCatching { music.recentlyPlayed(8) }.getOrDefault(emptyList()) else emptyList() }
+            val cont = async { if (abs) suspendRunCatching { books.continueListening() }.getOrDefault(emptyList()) else emptyList() }
             val spoken = cont.await().mapNotNull { c ->
                 c.episode?.let { e -> Shortcut("episode", e.id, c.podcast?.cover, e.title, c.podcast?.title.orEmpty(), c.podcast?.id) }
                     ?: c.book?.let { b -> Shortcut("book", b.id, b.cover, b.title, b.author) }
@@ -70,13 +71,13 @@ class SearchViewModel(
             val albums = played.await().map { Shortcut("album", it.id, it.cover, it.title, it.artist) }
             shortcuts = (albums.take(2) + spoken.take(2) + albums.drop(2) + spoken.drop(2)).take(10)
             // Tus artistas: los más escuchados en Replay; si no hay, los de lo escuchado hace poco.
-            val all = runCatching { music.artists(dev.jotnar.skald.data.music.SourceFilter.All, local) }.getOrDefault(emptyList())
+            val all = suspendRunCatching { music.artists(dev.jotnar.skald.data.music.SourceFilter.All, local) }.getOrDefault(emptyList())
             val byId = all.associateBy { it.id }
             val top = replay?.plays?.value.orEmpty().groupBy { it.artistId }.filterKeys { it != null }
                 .entries.sortedByDescending { e -> e.value.sumOf { it.ms } }.mapNotNull { byId[it.key] }
             val fromAlbums = played.await().mapNotNull { a -> a.artistId?.let(byId::get) }
             artists = (top + fromAlbums).distinctBy { it.id }.take(10)
-            if (server) genres = runCatching {
+            if (server) genres = suspendRunCatching {
                 music.songIndex().mapNotNull { it.genre?.takeIf { g -> g.isNotBlank() } }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(8).map { it.key }
             }.getOrDefault(emptyList())
         }
@@ -92,8 +93,8 @@ class SearchViewModel(
             snapshotFlow { query.text.toString().trim() }.distinctUntilChanged().debounce(300).collectLatest { q ->
                 if (q.length < 2) { results = null; searching = false; return@collectLatest }
                 searching = true
-                val m = async { runCatching { music.search(q, server, local) } }
-                val b = async { if (abs) runCatching { books.search(q) } else Result.success(emptyList<Book>() to emptyList()) }
+                val m = async { suspendRunCatching { music.search(q, server, local) } }
+                val b = async { if (abs) suspendRunCatching { books.search(q) } else Result.success(emptyList<Book>() to emptyList()) }
                 val mr = m.await(); val br = b.await()
                 results = SearchResults(
                     mr.getOrDefault(MusicResults()),

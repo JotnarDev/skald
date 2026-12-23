@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.smart
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
@@ -132,7 +133,7 @@ class SmartListViewModel(private val repo: MusicRepository, private val store: S
     fun load(fresh: Boolean = false) = viewModelScope.launch {
         val l = list ?: return@launch
         if (state !is Loadable.Ready) state = Loadable.Loading
-        state = runCatching { Loadable.Ready(Smart.evaluate(l, repo.songIndex(if (fresh) 0 else 10 * 60_000L))) }
+        state = suspendRunCatching { Loadable.Ready(Smart.evaluate(l, repo.songIndex(if (fresh) 0 else 10 * 60_000L))) }
             .getOrElse { Loadable.Failed("Couldn't read your library") }
     }
 
@@ -261,7 +262,7 @@ fun SmartEditScreen(initial: SmartList, isNew: Boolean, onClose: () -> Unit, onS
     var adding by remember { mutableStateOf(false) }
     var index by remember { mutableStateOf<List<SongMeta>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { runCatching { graph.music.songIndex() }.onSuccess { index = it }.onFailure { failed = true } }
+    LaunchedEffect(Unit) { suspendRunCatching { graph.music.songIndex() }.onSuccess { index = it }.onFailure { failed = true } }
     val draft = SmartList(initial.id, name.trim(), rules, sort, limit)
     val count = index?.let { songs -> remember(songs, rules) { val now = System.currentTimeMillis(); songs.count { s -> rules.all { Smart.matches(it, s, now) } } } }
 

@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -53,7 +54,7 @@ class AlbumFactsSource(
                     withContext(Dispatchers.IO) {
                         lock.withLock {
                             load()[albumId] = r.facts
-                            runCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
+                            suspendRunCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
                         }
                     }
                     return r.facts
@@ -73,7 +74,7 @@ class AlbumFactsSource(
         for (base in (listOfNotNull(working) + candidates()).distinct()) {
             val url = base.newBuilder().addPathSegments("api/skald/album")
                 .addQueryParameter("artist", artist).addQueryParameter("album", album).build()
-            val answer = runCatching {
+            val answer = suspendRunCatching {
                 http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     when {
                         r.code == 202 -> Answer.Pending
@@ -89,7 +90,7 @@ class AlbumFactsSource(
         Answer.Unreachable
     }
 
-    private fun load(): MutableMap<String, AlbumFacts> = cache ?: runCatching {
+    private fun load(): MutableMap<String, AlbumFacts> = cache ?: suspendRunCatching {
         json.decodeFromString(serializer, file.readText()).toMutableMap()
     }.getOrDefault(mutableMapOf()).also { cache = it }
 

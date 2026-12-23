@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.playback
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
@@ -96,7 +97,7 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
     }
 
     private suspend fun listenNow(): List<MediaItem> = buildList {
-        val cont = runCatching { graph.books.continueListening() }.getOrDefault(emptyList())
+        val cont = suspendRunCatching { graph.books.continueListening() }.getOrDefault(emptyList())
         val last = graph.history.load()
         val continueItems = cont.mapNotNull { spokenItem(it, "Continue listening") }.toMutableList()
         last?.current?.let { t ->
@@ -108,13 +109,13 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
                 if (g.kind == "album") MediaMetadata.MEDIA_TYPE_ALBUM else if (g.kind == "book") MediaMetadata.MEDIA_TYPE_AUDIO_BOOK else MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE,
                 group = "Downloaded"))
         }
-        runCatching { graph.books.newEpisodes().take(8) }.getOrDefault(emptyList()).forEach { n ->
+        suspendRunCatching { graph.books.newEpisodes().take(8) }.getOrDefault(emptyList()).forEach { n ->
             spokenItem(n, "New episodes")?.let(::add)
         }
     }
 
     private suspend fun books(): List<MediaItem> {
-        val all = runCatching { graph.books.books() }.getOrDefault(emptyList())
+        val all = suspendRunCatching { graph.books.books() }.getOrDefault(emptyList())
         val started = all.filter { (it.progress?.currentSec ?: 0.0) > 0 && it.progress?.finished != true }.sortedByDescending { it.progress?.updatedAt ?: 0 }
         return started.map { bookItem(it, "Continue listening") } + all.map { bookItem(it, "All audiobooks") }.distinctBy { it.mediaId }
             .filterNot { item -> started.any { "book:${it.id}" == item.mediaId } }
@@ -183,8 +184,8 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
 
     suspend fun search(q: String): List<MediaItem> {
         val s = graph.settings.sources.first()
-        val music = runCatching { graph.music.search(q, graph.music.server.value != null && s.server, s.local) }.getOrNull()
-        val spoken = runCatching { graph.books.search(q) }.getOrNull()
+        val music = suspendRunCatching { graph.music.search(q, graph.music.server.value != null && s.server, s.local) }.getOrNull()
+        val spoken = suspendRunCatching { graph.books.search(q) }.getOrNull()
         return buildList {
             music?.tracks?.take(10)?.forEach { t -> t.albumId?.let { add(trackItem(it, t)) } }
             music?.albums?.take(8)?.forEach { add(albumItem(it)) }
@@ -241,10 +242,10 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
     private suspend fun resolveSearch(q: String): Resolved? {
         if (q.isBlank()) return resolve(MediaItem.Builder().setMediaId("shuffle").build())
         val s = graph.settings.sources.first()
-        val music = runCatching { graph.music.search(q, graph.music.server.value != null && s.server, s.local) }.getOrNull()
+        val music = suspendRunCatching { graph.music.search(q, graph.music.server.value != null && s.server, s.local) }.getOrNull()
         music?.tracks?.takeIf { it.isNotEmpty() }?.let { return Resolved(it.map { t -> t.toMediaItem() }, 0, 0, 1f) }
         music?.albums?.firstOrNull()?.let { a -> resolve(MediaItem.Builder().setMediaId("album:${a.id}").build())?.let { return it } }
-        val spoken = runCatching { graph.books.search(q) }.getOrNull()
+        val spoken = suspendRunCatching { graph.books.search(q) }.getOrNull()
         spoken?.first?.firstOrNull()?.let { return spoken(it.id, null) }
         spoken?.second?.firstOrNull()?.let { p -> graph.books.podcast(p.id)?.episodes?.firstOrNull()?.let { return spoken(p.id, it.id) } }
         return null

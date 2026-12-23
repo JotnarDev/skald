@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.playback
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -199,7 +200,7 @@ class SleepTimer(
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    private fun buzz() = runCatching {
+    private fun buzz() = suspendRunCatching {
         // Android 9-11 (teles): sin VibratorManager ni efectos predefinidos.
         val vibrator = if (android.os.Build.VERSION.SDK_INT >= 31) context.getSystemService(VibratorManager::class.java)?.defaultVibrator
             else @Suppress("DEPRECATION") context.getSystemService(android.os.Vibrator::class.java)

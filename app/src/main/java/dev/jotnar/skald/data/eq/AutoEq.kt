@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.eq
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import dev.jotnar.skald.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +28,7 @@ class AutoEq(private val http: OkHttpClient, private val cacheDir: File, private
         index ?: withContext(Dispatchers.IO) {
             val file = File(cacheDir, "autoeq-index.md")
             val fresh = file.exists() && System.currentTimeMillis() - file.lastModified() < 7 * 24 * 3600_000L
-            val text = if (fresh) file.readText() else runCatching { get("INDEX.md").also { file.parentFile?.mkdirs(); file.writeAtomic(it) } }
+            val text = if (fresh) file.readText() else suspendRunCatching { get("INDEX.md").also { file.parentFile?.mkdirs(); file.writeAtomic(it) } }
                 .getOrElse { e -> if (file.exists()) file.readText() else throw e }
             parseIndex(text)
         }.also { index = it }

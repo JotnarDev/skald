@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -111,7 +112,7 @@ fun RdSearch(
                         }
                         if (vm.query.text.isNotEmpty()) RdIconButton(Icons.Rounded.Close, "Clear", { vm.query.clearText() }, size = 44.dp, fg = c.onv)
                         else RdIconButton(Icons.Rounded.Mic, "Search by voice", {
-                            runCatching {
+                            suspendRunCatching {
                                 voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                                     .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
                             }
@@ -213,5 +214,5 @@ fun RdSearch(
             vm.playError?.let { ErrorSnack(it) { vm.playError = null } }
         }
     }
-    LaunchedEffect(Unit) { if (vm.query.text.isEmpty()) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { if (vm.query.text.isEmpty()) suspendRunCatching { focus.requestFocus() } }
 }

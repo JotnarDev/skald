@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.sources
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.net.ConnectError
 import dev.jotnar.skald.core.net.ServerRoutes
 import dev.jotnar.skald.core.net.ServerUrl
@@ -73,7 +74,7 @@ class AccountService(
         return account
     }
 
-    suspend fun checkMusicServer(account: MusicServerAccount): AccountHealth = runCatching {
+    suspend fun checkMusicServer(account: MusicServerAccount): AccountHealth = suspendRunCatching {
         val secret = store.musicSecret(account) ?: return AccountHealth.Problem("Sign in again")
         val auth = if (account.useApiKey) SubsonicAuth.ApiKey(secret)
         else SubsonicAuth.Password(account.username, secret, account.legacyAuth)
@@ -81,7 +82,7 @@ class AccountService(
         AccountHealth.Online
     }.getOrElse { AccountHealth.Problem(it.message ?: "Unknown error") }
 
-    suspend fun checkAudiobookshelf(account: AbsAccount): AccountHealth = runCatching {
+    suspend fun checkAudiobookshelf(account: AbsAccount): AccountHealth = suspendRunCatching {
         abs.status(account.url.toHttpUrl())
         // Sin renovar el token aquí: Audiobookshelf limita las renovaciones y la app ya lo hace sola
         // cuando caduca (un 401 que no se arregla llega como "Sign in again").

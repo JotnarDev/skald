@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -81,20 +82,20 @@ class GenreCardSource(
 
     /** Lo guardado de la última vez, por clave. */
     suspend fun cached(): Map<String, GenreCard> = withContext(Dispatchers.IO) {
-        lock.withLock { runCatching { json.decodeFromString(serializer, file.readText()) }.getOrDefault(emptyList()).associateBy { it.key } }
+        lock.withLock { suspendRunCatching { json.decodeFromString(serializer, file.readText()) }.getOrDefault(emptyList()).associateBy { it.key } }
     }
 
     /** Pregunta a Edda. null = no se pudo llegar (se queda lo guardado). */
     suspend fun fetch(): Map<String, GenreCard>? = withContext(Dispatchers.IO) {
         for (base in (listOfNotNull(working) + candidates()).distinct()) {
             val url = base.newBuilder().addPathSegments("api/skald/genres").build()
-            val cards = runCatching {
+            val cards = suspendRunCatching {
                 http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     if (!r.isSuccessful) null else parse(json, r.body.string(), base)
                 }
             }.getOrNull() ?: continue
             working = base
-            lock.withLock { runCatching { file.writeAtomic(json.encodeToString(serializer, cards)) } }
+            lock.withLock { suspendRunCatching { file.writeAtomic(json.encodeToString(serializer, cards)) } }
             return@withContext cards.associateBy { it.key }
         }
         null

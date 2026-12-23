@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.rounded.StarBorder
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Radio
@@ -113,7 +114,7 @@ fun TrackMenu(track: Track, onAlbum: ((String) -> Unit)?, onArtist: ((String) ->
         dev.jotnar.skald.ui.smart.RateDialog(track.title, current, { rateFrom = null }) { v ->
             rateFrom = null
             scope.launch {
-                runCatching { repo?.setRating(track.id, v) }
+                suspendRunCatching { repo?.setRating(track.id, v) }
                     .onSuccess { Toast.makeText(context, if (v == 0) "Rating cleared" else "Rated " + dev.jotnar.skald.ui.smart.starsLabel(v), Toast.LENGTH_SHORT).show() }
                     .onFailure { Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show() }
             }

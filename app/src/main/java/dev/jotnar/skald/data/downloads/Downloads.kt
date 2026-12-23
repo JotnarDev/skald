@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.downloads
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.content.Context
 import android.net.Uri
 import android.os.StatFs
@@ -152,11 +153,11 @@ class Downloads(private val context: Context, upstream: DataSource.Factory, priv
 
     /** "Clear cache": vacía la caché de streaming (las descargas no se tocan). */
     suspend fun clearCache() = withContext(Dispatchers.IO) {
-        streamCache.keys.toList().forEach { runCatching { streamCache.removeResource(it) } }
+        streamCache.keys.toList().forEach { suspendRunCatching { streamCache.removeResource(it) } }
     }
 
     suspend fun storage(): Storage = withContext(Dispatchers.IO) {
-        Storage(cache.cacheSpace, streamCache.cacheSpace, evictor.maxBytes, runCatching { StatFs(context.filesDir.path).availableBytes }.getOrDefault(0L))
+        Storage(cache.cacheSpace, streamCache.cacheSpace, evictor.maxBytes, suspendRunCatching { StatFs(context.filesDir.path).availableBytes }.getOrDefault(0L))
     }
 
     private val _groups = MutableStateFlow<List<DownloadGroup>>(emptyList())
@@ -184,7 +185,7 @@ class Downloads(private val context: Context, upstream: DataSource.Factory, priv
             manager.downloadIndex.getDownloads().use { c ->
                 while (c.moveToNext()) {
                     val d = c.download
-                    runCatching { json.decodeFromString(DownloadMeta.serializer(), String(d.request.data)) }.getOrNull()?.let { add(d to it) }
+                    suspendRunCatching { json.decodeFromString(DownloadMeta.serializer(), String(d.request.data)) }.getOrNull()?.let { add(d to it) }
                 }
             }
         }
@@ -223,19 +224,19 @@ class Downloads(private val context: Context, upstream: DataSource.Factory, priv
      */
     private fun send(id: String, uri: String, meta: DownloadMeta) {
         val request = DownloadRequest.Builder(id, Uri.parse(uri)).setData(json.encodeToString(DownloadMeta.serializer(), meta).toByteArray()).build()
-        runCatching { DownloadService.sendAddDownload(context, SkaldDownloadService::class.java, request, false) }
+        suspendRunCatching { DownloadService.sendAddDownload(context, SkaldDownloadService::class.java, request, false) }
             .onFailure { manager.addDownload(request) }
     }
 
     private fun drop(id: String) {
-        runCatching { DownloadService.sendRemoveDownload(context, SkaldDownloadService::class.java, id, false) }
+        suspendRunCatching { DownloadService.sendRemoveDownload(context, SkaldDownloadService::class.java, id, false) }
             .onFailure { manager.removeDownload(id) }
     }
 
     /** Añade un archivo a un grupo; si ya estaba descargado para otro grupo, solo apunta el nuevo (sin bajarlo dos veces). */
     private suspend fun addMember(id: String, uri: String, group: String, info: GroupInfo, track: Track? = null, session: PlaybackSession? = null) {
         val existing = withContext(Dispatchers.IO) { manager.downloadIndex.getDownload(id) }
-            ?.let { d -> runCatching { json.decodeFromString(DownloadMeta.serializer(), String(d.request.data)) }.getOrNull() }
+            ?.let { d -> suspendRunCatching { json.decodeFromString(DownloadMeta.serializer(), String(d.request.data)) }.getOrNull() }
         val meta = existing?.with(group, info)
             ?: DownloadMeta(group, info.kind, info.title, info.subtitle, info.cover, info.position, track, session, info.openId, info.auto)
         if (meta != existing) send(id, uri, meta)

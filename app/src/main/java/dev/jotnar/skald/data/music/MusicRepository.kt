@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -182,7 +183,7 @@ class MusicRepository(
             }
         }
         val loc = async {
-            if (!includeLocal) MusicResults() else runCatching {
+            if (!includeLocal) MusicResults() else suspendRunCatching {
                 val (albums, artists) = cached(Origin.Local, false)
                 val tracks = local.tracks().filter { it.title.matches(q) || it.artist.matches(q) }.take(30)
                 MusicResults(artists.filter { it.name.matches(q) }.take(8), albums.filter { it.title.matches(q) || it.artist.matches(q) }.take(20), tracks)
@@ -194,7 +195,7 @@ class MusicRepository(
 
     /** Para "Shuffle all": aleatorias del servidor y/o del teléfono. */
     suspend fun shuffleAll(filter: SourceFilter, includeLocal: Boolean): List<Track> = coroutineScope {
-        val s = if (filter != SourceFilter.Local) async { runCatching { server()?.randomTracks(150) }.getOrNull().orEmpty() } else null
+        val s = if (filter != SourceFilter.Local) async { suspendRunCatching { server()?.randomTracks(150) }.getOrNull().orEmpty() } else null
         val l = if (filter != SourceFilter.Server && includeLocal) async { local.tracks().shuffled().take(150) } else null
         (s?.await().orEmpty() + l?.await().orEmpty()).shuffled()
     }
@@ -208,14 +209,14 @@ class MusicRepository(
      * Lo encontrado en LRCLIB se guarda en disco y lo que no, se recuerda en esta sesión.
      */
     suspend fun lyrics(trackId: String, title: String = "", artist: String = "", album: String = "", durationMs: Long = 0, online: Boolean = false): Lyrics? {
-        val own = if (originOf(trackId) == Origin.Server) runCatching { server()?.lyrics(rawId(trackId)) }.getOrNull()
-            else runCatching { rawId(trackId).toLongOrNull()?.let { local.lyrics(it) } }.getOrNull()
+        val own = if (originOf(trackId) == Origin.Server) suspendRunCatching { server()?.lyrics(rawId(trackId)) }.getOrNull()
+            else suspendRunCatching { rawId(trackId).toLongOrNull()?.let { local.lyrics(it) } }.getOrNull()
         if (own != null || !online || title.isBlank() || artist.isBlank()) return own
         val lib = lrcLib ?: return null
         val key = "lrclib:$trackId"
         disk.get(key, Lyrics.serializer())?.let { return it }
         if (key in lrcMisses) return null
-        val found = runCatching { lib.find(title, artist, album, (durationMs / 1000).toInt()) }.getOrNull()
+        val found = suspendRunCatching { lib.find(title, artist, album, (durationMs / 1000).toInt()) }.getOrNull()
         if (found != null) disk.put(key, Lyrics.serializer(), found) else lrcMisses += key
         return found
     }
@@ -229,16 +230,16 @@ class MusicRepository(
         if (originOf(seedId) != Origin.Server) return emptyList()
         val picked = LinkedHashMap<String, Track>()
         fun add(list: List<Track>) = list.forEach { t -> if (t.id !in exclude && t.id != seedId && picked.size < size * 2) picked.putIfAbsent(t.id, t) }
-        add(runCatching { s.similar(rawId(seedId), size * 2) }.getOrDefault(emptyList()))
-        if (picked.size < size && !artist.isNullOrBlank()) add(runCatching { s.topSongs(artist, 20) }.getOrDefault(emptyList()))
-        if (picked.size < size && !genre.isNullOrBlank()) add(runCatching { s.genreTracks(genre, size) }.getOrDefault(emptyList()))
-        if (picked.size < size) add(runCatching { s.randomTracks(size) }.getOrDefault(emptyList()))
+        add(suspendRunCatching { s.similar(rawId(seedId), size * 2) }.getOrDefault(emptyList()))
+        if (picked.size < size && !artist.isNullOrBlank()) add(suspendRunCatching { s.topSongs(artist, 20) }.getOrDefault(emptyList()))
+        if (picked.size < size && !genre.isNullOrBlank()) add(suspendRunCatching { s.genreTracks(genre, size) }.getOrDefault(emptyList()))
+        if (picked.size < size) add(suspendRunCatching { s.randomTracks(size) }.getOrDefault(emptyList()))
         return mixOrder(picked.values.toList(), size)
     }
 
     /** null para canciones del teléfono o si el servidor no responde. */
     suspend fun songInfo(trackId: String): SongInfo? =
-        if (originOf(trackId) == Origin.Server) runCatching { server()?.song(rawId(trackId)) }.getOrNull() else null
+        if (originOf(trackId) == Origin.Server) suspendRunCatching { server()?.song(rawId(trackId)) }.getOrNull() else null
 
     suspend fun setStarred(trackId: String, on: Boolean) {
         if (originOf(trackId) == Origin.Server) { server()?.setStarred(rawId(trackId), on); touchSong(trackId) { it.copy(starred = on) } }
@@ -287,6 +288,6 @@ class MusicRepository(
     suspend fun starred(): Starred? = server()?.starred()
 
     suspend fun scrobble(trackId: String, submission: Boolean) {
-        if (originOf(trackId) == Origin.Server) runCatching { server()?.scrobble(rawId(trackId), submission) }
+        if (originOf(trackId) == Origin.Server) suspendRunCatching { server()?.scrobble(rawId(trackId), submission) }
     }
 }

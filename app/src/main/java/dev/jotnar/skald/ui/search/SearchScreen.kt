@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.search
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Row
@@ -190,7 +191,7 @@ private const val KEYS = "abcdefghijklmnopqrstuvwxyz1234567890"
 private fun TvSearch(vm: SearchViewModel, onAlbum: (String) -> Unit, onArtist: (String) -> Unit, onBook: (String) -> Unit, onPodcast: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { suspendRunCatching { first.requestFocus() } }
     val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { res ->
         res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { vm.query.setTextAndPlaceCursorAtEnd(it) }
     }
@@ -221,7 +222,7 @@ private fun TvSearch(vm: SearchViewModel, onAlbum: (String) -> Unit, onArtist: (
                 TvKey(Modifier.width(60.dp).height(36.dp), { vm.query.edit { if (length > 0) replace(length - 1, length, "") } }) { Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = "Delete") }
                 TvKey(Modifier.width(60.dp).height(36.dp), { vm.query.clearText() }) { Icon(Icons.Rounded.Close, contentDescription = "Clear") }
                 TvKey(Modifier.width(60.dp).height(36.dp), {
-                    runCatching { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
+                    suspendRunCatching { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
                 }) { Icon(Icons.Rounded.Mic, contentDescription = "Voice search") }
             }
         }

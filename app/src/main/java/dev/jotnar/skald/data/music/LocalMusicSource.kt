@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.content.ContentUris
 import android.content.Context
 import android.database.Cursor
@@ -86,7 +87,7 @@ class LocalMusicSource(private val context: Context, private val options: suspen
     }
 
     /** La letra guardada dentro del propio archivo (basta el permiso de audio). */
-    private fun embeddedLyrics(id: Long): Lyrics? = runCatching {
+    private fun embeddedLyrics(id: Long): Lyrics? = suspendRunCatching {
         resolver.openFileDescriptor(ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id), "r")?.use { fd ->
             java.io.FileInputStream(fd.fileDescriptor).channel.use { ch -> EmbeddedLyrics.read(ChannelBytes(ch)) }
         }
@@ -104,7 +105,7 @@ class LocalMusicSource(private val context: Context, private val options: suspen
         val base = name.substringBeforeLast('.')
         for (ext in listOf("lrc", "txt")) {
             val doc = DocumentsContract.buildDocumentUriUsingTree(tree, "$vol:$rel$base.$ext")
-            val text = runCatching { resolver.openInputStream(doc)?.use { it.readBytes().decodeToString() } }.getOrNull() ?: continue
+            val text = suspendRunCatching { resolver.openInputStream(doc)?.use { it.readBytes().decodeToString() } }.getOrNull() ?: continue
             Lrc.parse(text)?.let { return it }
         }
         return null

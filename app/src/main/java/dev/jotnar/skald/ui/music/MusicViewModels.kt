@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.data.music.ArtistLogos
 import dev.jotnar.skald.data.music.SRV
 import dev.jotnar.skald.data.music.Starred
@@ -44,7 +45,7 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
     }
 
     private suspend fun loadPlaylists() {
-        playlists = runCatching { Loadable.Ready(repo.playlists()) }.getOrElse { Loadable.Failed(it.friendly()) }
+        playlists = suspendRunCatching { Loadable.Ready(repo.playlists()) }.getOrElse { Loadable.Failed(it.friendly()) }
     }
 
     private var serverConnected = false
@@ -65,8 +66,8 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
 
     private fun load(refresh: Boolean) = viewModelScope.launch {
         if (!refresh) { albums = Loadable.Loading; artists = Loadable.Loading }
-        albums = runCatching { Loadable.Ready(repo.albums(filter, includeLocal, refresh)) }.getOrElse { Loadable.Failed(it.friendly()) }
-        artists = runCatching { Loadable.Ready(repo.artists(filter, includeLocal)) }.getOrElse { Loadable.Failed(it.friendly()) }
+        albums = suspendRunCatching { Loadable.Ready(repo.albums(filter, includeLocal, refresh)) }.getOrElse { Loadable.Failed(it.friendly()) }
+        artists = suspendRunCatching { Loadable.Ready(repo.artists(filter, includeLocal)) }.getOrElse { Loadable.Failed(it.friendly()) }
         loadPlaylists()
         if (favorites !is Loadable.Loading) loadFavorites()
         refreshing = false
@@ -76,12 +77,12 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
 
     /** Favoritos del servidor (se piden al abrir la pestaña y al refrescar). */
     fun loadFavorites() = viewModelScope.launch {
-        favorites = runCatching { Loadable.Ready(repo.starred() ?: Starred(emptyList(), emptyList(), emptyList())) }.getOrElse { Loadable.Failed(it.friendly()) }
+        favorites = suspendRunCatching { Loadable.Ready(repo.starred() ?: Starred(emptyList(), emptyList(), emptyList())) }.getOrElse { Loadable.Failed(it.friendly()) }
     }
 
-    suspend fun createPlaylist(name: String): String? = runCatching { repo.createPlaylist(name, emptyList()) }.getOrNull()
+    suspend fun createPlaylist(name: String): String? = suspendRunCatching { repo.createPlaylist(name, emptyList()) }.getOrNull()
 
-    suspend fun shuffleAll(): List<Track> = runCatching { repo.shuffleAll(filter, includeLocal) }.getOrDefault(emptyList())
+    suspend fun shuffleAll(): List<Track> = suspendRunCatching { repo.shuffleAll(filter, includeLocal) }.getOrDefault(emptyList())
 }
 
 class AlbumViewModel(
@@ -96,7 +97,7 @@ class AlbumViewModel(
     init { load() }
     fun load() = viewModelScope.launch {
         state = Loadable.Loading
-        state = runCatching { repo.album(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Album not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        state = suspendRunCatching { repo.album(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Album not found") }.getOrElse { Loadable.Failed(it.friendly()) }
         val a = (state as? Loadable.Ready)?.value?.album ?: return@launch
         val src = factsSource ?: return@launch
         if (factsAsked || !a.id.startsWith(dev.jotnar.skald.data.music.SRV)) return@launch
@@ -132,7 +133,7 @@ class ArtistViewModel(
     init { load() }
     fun load() = viewModelScope.launch {
         state = Loadable.Loading
-        state = runCatching { repo.artist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Artist not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        state = suspendRunCatching { repo.artist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Artist not found") }.getOrElse { Loadable.Failed(it.friendly()) }
         (state as? Loadable.Ready)?.value?.let { d ->
             starred = d.starred
             // Logo: primero el de Music Tags (servidor del usuario), luego TheAudioDB, si no el nombre.
@@ -166,11 +167,11 @@ class ArtistViewModel(
         val on = !starred
         starred = on
         viewModelScope.launch {
-            runCatching { repo.setArtistStarred(id, on) }.onFailure { starred = !on; starError = true }
+            suspendRunCatching { repo.setArtistStarred(id, on) }.onFailure { starred = !on; starError = true }
         }
     }
 
     /** Todas las canciones del artista (álbum por álbum) para "Shuffle". */
     suspend fun allTracks(detail: ArtistDetail): List<Track> =
-        detail.albums.flatMap { a -> runCatching { repo.album(a.id)?.tracks }.getOrNull().orEmpty() }.ifEmpty { detail.topTracks }
+        detail.albums.flatMap { a -> suspendRunCatching { repo.album(a.id)?.tracks }.getOrNull().orEmpty() }.ifEmpty { detail.topTracks }
 }

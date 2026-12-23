@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.data.sources.MusicServerAccount
 import dev.jotnar.skald.data.subsonic.SAlbum
 import dev.jotnar.skald.data.subsonic.SAlbumList
@@ -89,8 +90,8 @@ class SubsonicMusicSource(
 
     suspend fun artist(id: String): ArtistDetail? {
         val a = get("getArtist", "artist", SArtist.serializer(), "id" to id) ?: return null
-        val info = runCatching { get("getArtistInfo2", "artistInfo2", SArtistInfo.serializer(), "id" to id, "count" to "12") }.getOrNull()
-        val top = runCatching {
+        val info = suspendRunCatching { get("getArtistInfo2", "artistInfo2", SArtistInfo.serializer(), "id" to id, "count" to "12") }.getOrNull()
+        val top = suspendRunCatching {
             get("getTopSongs", "topSongs", SSongs.serializer(), "artist" to a.name, "count" to "10")?.song.orEmpty()
         }.getOrDefault(emptyList())
         val albums = a.album.map { it.toAlbum() }.sortedByDescending { it.year ?: 0 }
@@ -254,5 +255,5 @@ class SubsonicMusicSource(
 }
 
 /** "2024-03-01T10:20:30.123Z" → milisegundos (null si no se entiende). */
-internal fun isoMillis(s: String): Long? = runCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()
-    ?: runCatching { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()
+internal fun isoMillis(s: String): Long? = suspendRunCatching { java.time.Instant.parse(s).toEpochMilli() }.getOrNull()
+    ?: suspendRunCatching { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrNull()

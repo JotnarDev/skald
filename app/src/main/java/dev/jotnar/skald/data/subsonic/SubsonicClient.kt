@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.subsonic
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.net.ConnectError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -83,7 +84,7 @@ class SubsonicClient(private val http: OkHttpClient, private val json: Json) {
         } catch (e: IOException) {
             throw ConnectError.Unreachable(e)
         }
-        return runCatching { json.parseToJsonElement(body).jsonObject["subsonic-response"]!!.jsonObject }
+        return suspendRunCatching { json.parseToJsonElement(body).jsonObject["subsonic-response"]!!.jsonObject }
             .getOrElse { throw ConnectError.NotThisServer("a Subsonic music server") }
     }
 

@@ -1,5 +1,6 @@
 package dev.jotnar.skald.widget
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import android.content.Context
 import android.graphics.Bitmap
@@ -46,7 +47,7 @@ object WidgetState {
     fun coverFile(c: Context) = File(dir(c), "cover.png")
     private fun stateFile(c: Context) = File(dir(c), "now-playing.json")
 
-    fun load(c: Context): NowPlaying = runCatching { json.decodeFromString(NowPlaying.serializer(), stateFile(c).readText()) }.getOrDefault(NowPlaying())
+    fun load(c: Context): NowPlaying = suspendRunCatching { json.decodeFromString(NowPlaying.serializer(), stateFile(c).readText()) }.getOrDefault(NowPlaying())
 
     fun fromPrefs(p: Preferences) = NowPlaying(p[TITLE].orEmpty(), p[SUBTITLE].orEmpty(), p[PLAYING] ?: false, p[SPOKEN] ?: false, coverVersion = p[COVER] ?: 0)
 

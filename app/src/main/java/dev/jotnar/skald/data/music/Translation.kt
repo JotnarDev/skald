@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -91,7 +92,7 @@ class TranslationSource(
 
     /** Lo guardado (al instante y sin conexión). */
     suspend fun cached(artist: String, album: String, title: String): Translation? = withContext(Dispatchers.IO) {
-        runCatching { json.decodeFromString(Translation.serializer(), file(artist, album, title).readText()) }.getOrNull()
+        suspendRunCatching { json.decodeFromString(Translation.serializer(), file(artist, album, title).readText()) }.getOrNull()
     }
 
     /**
@@ -103,7 +104,7 @@ class TranslationSource(
         for (base in (listOfNotNull(working) + candidates()).distinct()) {
             val url = base.newBuilder().addPathSegments("api/skald/translation")
                 .addQueryParameter("artist", artist).addQueryParameter("album", album).addQueryParameter("title", title).build()
-            val t = runCatching {
+            val t = suspendRunCatching {
                 http.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     when {
                         r.code == 404 -> Translation()
@@ -114,7 +115,7 @@ class TranslationSource(
             }.getOrNull() ?: continue
             working = base
             val f = file(artist, album, title)
-            runCatching {
+            suspendRunCatching {
                 if (t.usable || t.same) { dir.mkdirs(); f.writeAtomic(json.encodeToString(Translation.serializer(), t)) } else f.delete()
             }
             return@withContext t

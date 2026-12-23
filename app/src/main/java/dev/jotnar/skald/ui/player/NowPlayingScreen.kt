@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -140,7 +141,7 @@ fun NowPlayingScreen(
             if (rate && stars != null) dev.jotnar.skald.ui.smart.RateDialog(now.title, stars, { rate = false }) { v ->
                 rate = false; rating = v
                 scope.launch {
-                    runCatching { repo.setRating(now.id, v) }.onFailure {
+                    suspendRunCatching { repo.setRating(now.id, v) }.onFailure {
                         rating = stars
                         Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show()
                     }
@@ -161,7 +162,7 @@ fun NowPlayingScreen(
                 onStar = { on ->
                     starred = on
                     scope.launch {
-                        runCatching { repo.setStarred(now.id, on) }.onFailure {
+                        suspendRunCatching { repo.setStarred(now.id, on) }.onFailure {
                             starred = !on
                             Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show()
                         }
@@ -237,7 +238,7 @@ fun NowPlayingScreen(
                     if (fromServer) Heart(starred) { on ->
                         starred = on
                         scope.launch {
-                            runCatching { repo.setStarred(now.id, on) }.onFailure {
+                            suspendRunCatching { repo.setStarred(now.id, on) }.onFailure {
                                 starred = !on
                                 Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show()
                             }
@@ -464,7 +465,7 @@ private fun TvMusicPlayer(
     val now = player.current ?: return
     val c = MaterialTheme.colorScheme
     val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
+    LaunchedEffect(Unit) { suspendRunCatching { playFocus.requestFocus() } }
     Box(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize().padding(start = 60.dp, end = 60.dp, top = 56.dp), verticalAlignment = Alignment.Top) {
             Cover(now.cover, Modifier.size(300.dp).shadow(24.dp, RoundedCornerShape(28.dp)), RoundedCornerShape(28.dp))

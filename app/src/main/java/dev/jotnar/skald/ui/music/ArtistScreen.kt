@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.rounded.Radio
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -320,7 +321,7 @@ private fun ArtistTv(
     val c = MaterialTheme.colorScheme
     val songs = d.albums.sumOf { it.songCount }
     val playFocus = remember { FocusRequester() }
-    LaunchedEffect(d.artist.id) { kotlinx.coroutines.delay(80); runCatching { playFocus.requestFocus() } }
+    LaunchedEffect(d.artist.id) { kotlinx.coroutines.delay(80); suspendRunCatching { playFocus.requestFocus() } }
     val disco = vm.discography
     // Lo que falta y lo anunciado, en una fila más (sin reproducir: abre una ficha).
     val missing = disco?.let { it.missing + it.upcoming }.orEmpty()
@@ -514,7 +515,7 @@ private fun TvReleaseDialog(g: dev.jotnar.skald.data.music.ReleaseGroup, onDismi
             }
         },
         confirmButton = {
-            if (canOpen) androidx.compose.material3.TextButton(onClick = { runCatching { context.startActivity(intent) }; onDismiss() }) { Text("Open on MusicBrainz") }
+            if (canOpen) androidx.compose.material3.TextButton(onClick = { suspendRunCatching { context.startActivity(intent) }; onDismiss() }) { Text("Open on MusicBrainz") }
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } },
     )

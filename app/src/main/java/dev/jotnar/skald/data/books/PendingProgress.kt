@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.books
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -18,7 +19,7 @@ class PendingProgress(private val file: File, private val json: Json) {
     private val mutex = Mutex()
     private val s = ListSerializer(PendingPosition.serializer())
 
-    private fun read(): List<PendingPosition> = runCatching { json.decodeFromString(s, file.readText()) }.getOrDefault(emptyList())
+    private fun read(): List<PendingPosition> = suspendRunCatching { json.decodeFromString(s, file.readText()) }.getOrDefault(emptyList())
     private fun write(list: List<PendingPosition>) {
         if (list.isEmpty()) { file.delete(); return }
         file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(s, list))

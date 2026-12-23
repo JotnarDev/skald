@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.data.downloads
 
+import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import android.content.Context
 import androidx.work.Constraints
@@ -52,7 +53,7 @@ class OfflineRules(private val file: File, private val json: Json, private val s
 
     init {
         scope.launch(Dispatchers.IO) {
-            runCatching { json.decodeFromString(OfflineState.serializer(), file.readText()) }.getOrNull()?.let { saved ->
+            suspendRunCatching { json.decodeFromString(OfflineState.serializer(), file.readText()) }.getOrNull()?.let { saved ->
                 _state.update { now -> OfflineState(saved.playlists + now.playlists, saved.podcasts + now.podcasts, maxOf(saved.lastCheck, now.lastCheck)) }
             }
         }
@@ -61,7 +62,7 @@ class OfflineRules(private val file: File, private val json: Json, private val s
     fun update(f: (OfflineState) -> OfflineState) {
         _state.update(f)
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(OfflineState.serializer(), _state.value)) } }
+            mutex.withLock { suspendRunCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(OfflineState.serializer(), _state.value)) } }
         }
     }
 }
@@ -77,8 +78,8 @@ class OfflineSync(
 
     suspend fun syncAll() = mutex.withLock {
         val s = rules.state.value
-        s.playlists.keys.forEach { runCatching { syncPlaylistLocked(it) } }
-        s.podcasts.forEach { (id, rule) -> runCatching { syncPodcastLocked(id, rule) } }
+        s.playlists.keys.forEach { suspendRunCatching { syncPlaylistLocked(it) } }
+        s.podcasts.forEach { (id, rule) -> suspendRunCatching { syncPodcastLocked(id, rule) } }
         rules.update { it.copy(lastCheck = System.currentTimeMillis()) }
     }
 

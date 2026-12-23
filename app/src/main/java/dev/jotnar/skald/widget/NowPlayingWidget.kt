@@ -1,5 +1,6 @@
 package dev.jotnar.skald.widget
 
+import dev.jotnar.skald.core.suspendRunCatching
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -93,7 +94,7 @@ class NowPlayingWidget : GlanceAppWidget() {
         val context = LocalContext.current
         val size = LocalSize.current
         val cover = remember(s.coverVersion) {
-            if (s.coverVersion == 0L) null else runCatching { BitmapFactory.decodeFile(WidgetState.coverFile(context).path) }.getOrNull()
+            if (s.coverVersion == 0L) null else suspendRunCatching { BitmapFactory.decodeFile(WidgetState.coverFile(context).path) }.getOrNull()
         }
         val open = actionStartActivity(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

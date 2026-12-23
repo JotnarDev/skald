@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -169,7 +170,7 @@ fun SpokenPlayer(
     suspend fun reloadBookmarks() {
         if (!canBookmark) return
         bookmarksLoading = true
-        runCatching { graph.books.bookmarks(itemId) }
+        suspendRunCatching { graph.books.bookmarks(itemId) }
             .onSuccess { bookmarks = it; bookmarksError = null }
             .onFailure { bookmarksError = "Couldn't load bookmarks from Audiobookshelf" }
         bookmarksLoading = false
@@ -285,7 +286,7 @@ fun SpokenPlayer(
                 // Tele: los mismos controles como botones redondos con foco blanco; el foco empieza en play.
                 if (tv) {
                     val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                    LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
+                    LaunchedEffect(Unit) { suspendRunCatching { playFocus.requestFocus() } }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         TvRound(Icons.Rounded.SkipPrevious, "Previous chapter", { chapters.getOrNull(if (pos - segStart > 3) chapterIndex else chapterIndex - 1)?.let { player.seekGlobal(it.startSec) } ?: player.seekGlobal(0.0) }, 48.dp)
                         TvRound(Icons.Rounded.Replay, "Back ${listening.skipBack} seconds", { player.skip(-listening.skipBack) }, 56.dp)
