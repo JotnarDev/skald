@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.history
 
+import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +56,7 @@ class SpokenQueue(private val file: File, private val json: Json, private val sc
     private fun change(f: (SpokenQueueState) -> SpokenQueueState) {
         _state.update(f)
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString(SpokenQueueState.serializer(), _state.value)) } }
+            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(SpokenQueueState.serializer(), _state.value)) } }
         }
     }
 

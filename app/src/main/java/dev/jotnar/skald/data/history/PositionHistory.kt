@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.history
 
+import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +47,7 @@ class PositionHistory(private val file: File, private val json: Json, private va
     fun record(key: String, mark: PositionMark) {
         _marks.update { all -> all + (key to add(all[key].orEmpty(), mark)) }
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString(serializer, _marks.value)) } }
+            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(serializer, _marks.value)) } }
         }
     }
 

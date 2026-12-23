@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,7 +40,7 @@ class ArtistLogos(private val http: OkHttpClient, private val json: Json, privat
         val found = runCatching { fetch(name, mbid) }.getOrElse { return@withContext null }
         lock.withLock {
             load()[key] = found ?: (NONE + today())
-            runCatching { file.writeText(json.encodeToString(serializer, cache!!)) }
+            runCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
         }
         found
     }
@@ -55,7 +56,7 @@ class ArtistLogos(private val http: OkHttpClient, private val json: Json, privat
             val map = load()
             val gone = map.keys.filter { map[it]!!.startsWith(NONE) }
             gone.forEach { map.remove(it) }
-            runCatching { file.writeText(json.encodeToString(serializer, map)) }
+            runCatching { file.writeAtomic(json.encodeToString(serializer, map)) }
             gone.size
         }
     }

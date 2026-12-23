@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.smart
 
+import dev.jotnar.skald.core.io.writeAtomic
 import dev.jotnar.skald.data.music.SongMeta
 import dev.jotnar.skald.data.music.Track
 import kotlinx.coroutines.CoroutineScope
@@ -146,7 +147,7 @@ open class SmartListStoreBase(private val file: File, private val json: Json, pr
     private fun change(f: (SmartState) -> SmartState) {
         _state.update(f)
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString(SmartState.serializer(), _state.value)) } }
+            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(SmartState.serializer(), _state.value)) } }
         }
     }
 

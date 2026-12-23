@@ -1,5 +1,6 @@
 package dev.jotnar.skald.widget
 
+import dev.jotnar.skald.core.io.writeAtomic
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -63,7 +64,7 @@ object WidgetState {
             clearCover -> { coverFile(c).delete(); s = s.copy(coverVersion = 0) }
             else -> s = s.copy(coverVersion = load(c).coverVersion)
         }
-        stateFile(c).writeText(json.encodeToString(NowPlaying.serializer(), s))
+        stateFile(c).writeAtomic(json.encodeToString(NowPlaying.serializer(), s))
         val ids = GlanceAppWidgetManager(c).getGlanceIds(NowPlayingWidget::class.java)
         ids.forEach { id ->
             updateAppWidgetState(c, PreferencesGlanceStateDefinition, id) { p ->

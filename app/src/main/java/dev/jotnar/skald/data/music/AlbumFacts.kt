@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -52,7 +53,7 @@ class AlbumFactsSource(
                     withContext(Dispatchers.IO) {
                         lock.withLock {
                             load()[albumId] = r.facts
-                            runCatching { file.writeText(json.encodeToString(serializer, cache!!)) }
+                            runCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
                         }
                     }
                     return r.facts

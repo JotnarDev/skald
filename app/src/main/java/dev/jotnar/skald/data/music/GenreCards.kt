@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -93,7 +94,7 @@ class GenreCardSource(
                 }
             }.getOrNull() ?: continue
             working = base
-            lock.withLock { runCatching { file.writeText(json.encodeToString(serializer, cards)) } }
+            lock.withLock { runCatching { file.writeAtomic(json.encodeToString(serializer, cards)) } }
             return@withContext cards.associateBy { it.key }
         }
         null

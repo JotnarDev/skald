@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -128,7 +129,7 @@ class DiscographySource(
             working = base
             lock.withLock {
                 load()[key(name, mbid)] = d
-                runCatching { file.writeText(json.encodeToString(serializer, cache!!)) }
+                runCatching { file.writeAtomic(json.encodeToString(serializer, cache!!)) }
             }
             return@withContext d
         }

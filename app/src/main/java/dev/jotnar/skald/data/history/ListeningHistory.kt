@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.history
 
+import dev.jotnar.skald.core.io.writeAtomic
 import dev.jotnar.skald.data.music.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +42,7 @@ class ListeningHistory(private val file: File, private val json: Json) {
     suspend fun save(value: LastMusic) = withContext(Dispatchers.IO) {
         mutex.withLock {
             _last.value = value; loaded = true
-            runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString(LastMusic.serializer(), value)) }
+            runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(LastMusic.serializer(), value)) }
         }
     }
 

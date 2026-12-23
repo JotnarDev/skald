@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.data.downloads
 
+import dev.jotnar.skald.core.io.writeAtomic
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -60,7 +61,7 @@ class OfflineRules(private val file: File, private val json: Json, private val s
     fun update(f: (OfflineState) -> OfflineState) {
         _state.update(f)
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString(OfflineState.serializer(), _state.value)) } }
+            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(OfflineState.serializer(), _state.value)) } }
         }
     }
 }

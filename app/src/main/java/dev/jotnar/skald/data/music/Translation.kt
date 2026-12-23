@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -114,7 +115,7 @@ class TranslationSource(
             working = base
             val f = file(artist, album, title)
             runCatching {
-                if (t.usable || t.same) { dir.mkdirs(); f.writeText(json.encodeToString(Translation.serializer(), t)) } else f.delete()
+                if (t.usable || t.same) { dir.mkdirs(); f.writeAtomic(json.encodeToString(Translation.serializer(), t)) } else f.delete()
             }
             return@withContext t
         }

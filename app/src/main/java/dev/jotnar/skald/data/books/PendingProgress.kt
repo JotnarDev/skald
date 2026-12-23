@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.books
 
+import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,7 +21,7 @@ class PendingProgress(private val file: File, private val json: Json) {
     private fun read(): List<PendingPosition> = runCatching { json.decodeFromString(s, file.readText()) }.getOrDefault(emptyList())
     private fun write(list: List<PendingPosition>) {
         if (list.isEmpty()) { file.delete(); return }
-        file.parentFile?.mkdirs(); file.writeText(json.encodeToString(s, list))
+        file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(s, list))
     }
 
     /** Guarda (o sustituye) la última posición de un libro o episodio. */

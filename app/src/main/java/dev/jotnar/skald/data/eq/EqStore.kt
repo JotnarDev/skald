@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.eq
 
+import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,7 +58,7 @@ class EqStore(private val file: File, private val json: Json, private val scope:
     private fun change(f: (EqState) -> EqState) {
         _state.update(f)
         scope.launch(Dispatchers.IO) {
-            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeText(json.encodeToString(EqState.serializer(), _state.value)) } }
+            mutex.withLock { runCatching { file.parentFile?.mkdirs(); file.writeAtomic(json.encodeToString(EqState.serializer(), _state.value)) } }
         }
     }
 
