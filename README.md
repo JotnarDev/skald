@@ -227,7 +227,8 @@ Requires JDK 17+ and the Android SDK (platform 37.2). The Gradle daemon itself r
 ```
 
 The release build is signed with your local debug key, so it installs over a debug build
-without losing accounts or downloads.
+without losing accounts or downloads. Official releases are signed again with the project's own key
+(`scripts/sign-release.sh`), so a build of your own can't be installed over them: uninstall first.
 
 There are also instrumented tests (`app/src/androidTest`) that connect to the app the way Android
 Auto does and browse its catalogue. They expect a device or emulator with test accounts connected.
