@@ -40,3 +40,8 @@ y este plan describe un fallo presente en la 0.4.0.
 
 Series, estadísticas de libros, letras palabra por palabra, Jellyfin y demás ideas de la revisión.
 La versión de escritorio, como proyecto aparte.
+
+## Visto al probar en el Pixel (ya pasaba antes; por decidir)
+
+- [ ] Al reabrir la app tras cerrarse, no vuelve el mini-reproductor con lo último (sí sale en "Continue")
+- [ ] Las descargas guardan solo el audio: sin conexión pueden faltar la carátula y la letra
