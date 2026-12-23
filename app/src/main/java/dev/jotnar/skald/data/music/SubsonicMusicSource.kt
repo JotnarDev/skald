@@ -23,6 +23,14 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
+private val MEDIA_METHODS = setOf("stream", "download", "getCoverArt")
+
+/** /rest/stream, /rest/download o /rest/getCoverArt (con o sin ".view"). */
+private fun isMediaRequest(url: HttpUrl): Boolean {
+    val s = url.pathSegments
+    return s.size >= 2 && s[s.size - 2] == "rest" && s.last().removeSuffix(".view") in MEDIA_METHODS
+}
+
 /**
  * Biblioteca de un servidor Subsonic/OpenSubsonic. Las URLs de portadas y audio que genera no llevan
  * credenciales: [dev.jotnar.skald.core.net.SubsonicMediaAuth] las añade al pedirlas.
@@ -35,9 +43,12 @@ class SubsonicMusicSource(
 ) {
     val base: HttpUrl = account.url.toHttpUrl()
 
-    /** Firma una URL de este servidor (/rest/…) para portadas y audio. null si no es de este servidor. */
+    /**
+     * Firma una URL de este servidor para portadas y audio. null si no es de este servidor o si pide otra cosa:
+     * una URL que llegue de fuera (cola, copia importada) nunca puede borrar ni cambiar nada en tu nombre.
+     */
     fun authorize(url: HttpUrl): HttpUrl? {
-        if (url.host != base.host || url.port != base.port || "rest" !in url.pathSegments) return null
+        if (url.host != base.host || url.port != base.port || !isMediaRequest(url)) return null
         if (url.queryParameter("u") != null || url.queryParameter("apiKey") != null) return null
         return url.newBuilder().apply {
             (SubsonicAuth.params(auth) + listOf("v" to SubsonicClient.API_VERSION, "c" to SubsonicClient.CLIENT))

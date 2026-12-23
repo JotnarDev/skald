@@ -246,12 +246,19 @@ class PlaybackService : MediaLibraryService() {
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,
                     mediaItems: MutableList<MediaItem>,
-                ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(
-                    mediaItems.map { item ->
-                        val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
-                        if (uri == null) item else item.buildUpon().setUri(uri).build()
-                    }.toMutableList()
-                )
+                ): ListenableFuture<MutableList<MediaItem>> {
+                    // Direcciones solo de la propia app: se piden al servidor con tus credenciales. Las demás
+                    // eligen del catálogo por id o por voz, y eso se resuelve en onSetMediaItems.
+                    if (controller.uid != android.os.Process.myUid()) {
+                        return Futures.immediateFailedFuture(UnsupportedOperationException("Only Skald can add items"))
+                    }
+                    return Futures.immediateFuture(
+                        mediaItems.map { item ->
+                            val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
+                            if (uri == null) item else item.buildUpon().setUri(uri).build()
+                        }.toMutableList()
+                    )
+                }
             })
             .setSessionActivity(open)
             .setBitmapLoader(CacheBitmapLoader(DataSourceBitmapLoader.Builder(this).setDataSourceFactory(dataSource).build()))
