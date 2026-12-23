@@ -12,3 +12,6 @@ local.properties
 *.iml
 .kotlin/
 captures/
+
+# Notas locales para Claude Code
+/CLAUDE.md
