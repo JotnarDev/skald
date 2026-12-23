@@ -10,11 +10,11 @@ y este plan describe un fallo presente en la 0.4.0.
 
 - [x] S1: reproducido en el emulador (la vía clásica de Android; con Media3 una app ajena ya solo podía leer)
 - [x] S1: URIs solo de la propia app; firmar solo las rutas de medios. Prueba repetida
-- [ ] S3 + B3: portadas con identificador opaco, temporal único y caché con límite
-- [ ] B1: tokens de Audiobookshelf en memoria
-- [ ] B2: escritura atómica de los JSON
-- [ ] S6: lista blanca de claves y de la cola al importar una copia
-- [ ] B6: GitHub Actions con tests, lint y compilación
+- [x] S3 + B3: portadas con identificador opaco, temporal único y caché con límite
+- [x] B1: tokens de Audiobookshelf en memoria
+- [x] B2: escritura atómica de los JSON
+- [x] S6: lista blanca de ajustes y de la cola al importar (también `tagger_url`: solo en casa o en tu servidor)
+- [ ] B6: workflow y Dependabot escritos; falta verlo pasar en GitHub (al subir la rama)
 
 ## Fase 2 · Firma y privacidad → 0.5.0
 
