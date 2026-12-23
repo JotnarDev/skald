@@ -26,7 +26,7 @@ La fase 1 se publicó como 0.4.1; la rama sigue para las fases 2 y 3.
 - [x] B4: rutas casa/fuera comparadas por host, puerto y segmentos. La espera al fallar una petición se queda como está
 - [x] B7: las corrutinas canceladas siguen canceladas
 - [ ] Aviso de nueva versión
-- [ ] Baseline Profile
+- [x] Baseline Profile (se regenera con `scripts/baseline-profile.sh <serie>`; no usar las tareas de Gradle con dispositivos conectados)
 
 ## Fase 3 · Cambios visibles (diseño aprobado antes) → 0.6.0
 

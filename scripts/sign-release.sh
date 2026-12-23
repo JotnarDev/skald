@@ -4,6 +4,7 @@
 #
 # Necesita SKALD_KEYSTORE y SKALD_KEYSTORE_PASSWORD (en el entorno o en ~/.gradle/gradle.properties) y la
 # clave de depuración con la que se publicó hasta la 0.4.1. Salida: app/build/outputs/apk/signed/
+# Con dos argumentos (carpeta de entrada y de salida) firma otros APK de la app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,9 +25,10 @@ NEW=(--ks "$KS" --ks-pass env:SKALD_PW --ks-key-alias skald)
 # La primera vez: la clave antigua certifica a la nueva. La antigua pierde la capacidad de volver atrás.
 [ -f "$LINEAGE" ] || "$APKSIGNER" rotate --out "$LINEAGE" --old-signer "${OLD[@]}" --new-signer "${NEW[@]}"
 
-OUT=app/build/outputs/apk/signed
+IN=${1:-app/build/outputs/apk/release}
+OUT=${2:-app/build/outputs/apk/signed}
 rm -rf "$OUT" && mkdir -p "$OUT"
-for apk in app/build/outputs/apk/release/*.apk; do
+for apk in "$IN"/*.apk; do
     out=$OUT/$(basename "$apk")
     # rotation-min-sdk-version 28: sin él, la clave nueva solo se aplicaría desde Android 13.
     "$APKSIGNER" sign "${OLD[@]}" --next-signer "${NEW[@]}" --lineage "$LINEAGE" --rotation-min-sdk-version 28 --out "$out" "$apk"
