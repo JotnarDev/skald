@@ -223,6 +223,9 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     miniPlayer = mini,
                     onOpenPlayer = showPlayer,
                     home = { padding, selectTab -> signInAgain {
+                        val update by graph.updates.available.collectAsStateWithLifecycle(initialValue = null)
+                        LaunchedEffect(Unit) { graph.updates.check() }
+                        val dismissUpdate: () -> Unit = { update?.let { u -> scope.launch { graph.updates.dismiss(u) } } }
                         if (phone) {
                             val plays by graph.replay.plays.collectAsStateWithLifecycle()
                             val summary = remember(plays, replayVm.spoken) { replayVm.summary(plays, dev.jotnar.skald.data.replay.ReplayPeriod.Month) }
@@ -234,8 +237,10 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                                 onBooksTab = { selectTab(2) }, onMusicTab = { selectTab(1) },
                                 onSettings = { backStack.add(SettingsKey) }, onReplay = { backStack.add(ReplayKey) },
                                 contentPadding = padding,
+                                update = update, onDismissUpdate = dismissUpdate,
                             )
                         } else HomeScreen(
+                            update = update, onDismissUpdate = dismissUpdate,
                             vm = homeVm,
                             sources = HomeSources(server = server != null && sources.server, local = sources.local, abs = absConnected),
                             onAlbum = { open(AlbumKey(it)) },

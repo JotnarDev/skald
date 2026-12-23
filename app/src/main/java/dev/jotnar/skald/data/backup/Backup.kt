@@ -76,7 +76,7 @@ private val IMPORTABLE: Map<String, Class<*>> = buildMap {
     listOf(
         "source_server", "source_local", "source_abs", "wallpaper_colors", "cover_colors", "download_wifi_only", "local_lyrics",
         "local_mixed", "local_skip_short", "abs_books", "abs_podcasts", "skip_silence", "voice_boost", "shake_extend",
-        "lyrics_online", "pure_black", "mix_keep_going", "gapless_albums", "show_missing_albums", "show_translation", "artist_logos",
+        "lyrics_online", "pure_black", "mix_keep_going", "gapless_albums", "show_missing_albums", "show_translation", "artist_logos", "update_check",
     ).forEach { put(it, java.lang.Boolean::class.java) }
     listOf("skip_back", "skip_forward", "shake_minutes", "no_info_db", "crossfade_sec", "wifi_kbps", "mobile_kbps",
         "ahead_songs", "ahead_minutes", "cache_mb").forEach { put(it, java.lang.Integer::class.java) }

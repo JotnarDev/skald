@@ -52,6 +52,7 @@ class AppGraph(context: Context) {
     val credentials = CredentialStore(app)
     val settings = SettingsStore(app)
     val accounts = AccountStore(app, json, credentials)
+    val updates = dev.jotnar.skald.data.update.Updates(rawHttp, settings, BuildConfig.VERSION_NAME)
     val subsonic = SubsonicClient(http, json)
     val abs = AbsClient(http, json)
     /** Copia de las bibliotecas para verlas sin conexión (se borra al cerrar sesión). */

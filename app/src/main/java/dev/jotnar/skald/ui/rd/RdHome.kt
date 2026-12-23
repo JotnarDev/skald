@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.ui.components.UpdateCard
+import dev.jotnar.skald.data.update.Update
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -106,6 +108,8 @@ fun RdHome(
     onSettings: () -> Unit,
     onReplay: () -> Unit,
     contentPadding: PaddingValues,
+    update: Update? = null,
+    onDismissUpdate: () -> Unit = {},
 ) {
     LaunchedEffect(sources) { vm.show(sources) }
     val player = LocalPlayer.current
@@ -138,6 +142,7 @@ fun RdHome(
                         }
                     }
                 }
+                if (update != null) item(key = "update") { UpdateCard(update, onDismissUpdate, Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp)) }
                 if (!sources.any) {
                     item(key = "nothing") { EmptyNote("Nothing connected yet. Open Settings to connect a music server or Audiobookshelf, or turn on music from this phone.") }
                     return@LazyColumn

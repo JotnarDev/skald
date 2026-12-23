@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.home
 
+import dev.jotnar.skald.ui.components.UpdateCard
+import dev.jotnar.skald.data.update.Update
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 
 import dev.jotnar.skald.ui.components.focusFrame
@@ -100,6 +102,8 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onDownloads: () -> Unit,
     contentPadding: PaddingValues,
+    update: Update? = null,
+    onDismissUpdate: () -> Unit = {},
 ) {
     LaunchedEffect(sources) { vm.show(sources) }
     if (!sources.any) { NothingConnected(onSettings); return }
@@ -107,15 +111,20 @@ fun HomeScreen(
     val downloadsRepo = dev.jotnar.skald.ui.components.LocalDownloads.current
     val allDownloads by (downloadsRepo?.groups ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())).collectAsStateWithLifecycle()
     val downloaded = allDownloads.filter { it.complete }
+    // La tarjeta llega cuando la lista ya está puesta y se colaría por encima, fuera de la pantalla.
+    val list = rememberLazyListState()
+    LaunchedEffect(update != null) { if (update != null && list.firstVisibleItemIndex <= 1) list.scrollToItem(0) }
     dev.jotnar.skald.ui.components.RefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
         val empty = vm.continueItems.isEmpty() && vm.recentlyPlayed.isEmpty() && vm.recentlyAdded.isEmpty() && vm.newEpisodes.isEmpty() && downloaded.isEmpty()
         when {
             vm.loading && empty -> CenteredLoading()
             empty -> NothingYet()
             else -> LazyColumn(
+                state = list,
                 contentPadding = PaddingValues(top = 0.dp, bottom = contentPadding.calculateBottomPadding() + 24.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (update != null) item(key = "update") { UpdateCard(update, onDismissUpdate, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
                 var section = 0
                 if (vm.continueItems.isNotEmpty()) {
                     val n = section++

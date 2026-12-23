@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.TravelExplore
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.outlined.FileUpload
@@ -521,6 +522,8 @@ fun SettingsScreen(
             Column(Modifier.rise(parts[6].value, px)) {
                 Section("About")
                 SettingRow(Icons.Outlined.Info, "Skald", "Version ${BuildConfig.VERSION_NAME} · github.com/JotnarDev/skald")
+                val updateCheck by graph.settings.updateCheck.collectAsStateWithLifecycle(initialValue = true)
+                SwitchRow(Icons.Outlined.Update, "Check for new versions", "Asks GitHub once a day; nothing is installed by itself", updateCheck) { on -> scope.launch { graph.settings.setUpdateCheck(on) } }
                 SettingRow(Icons.Outlined.Replay, "Show welcome again", "Choose your sources again; accounts stay signed in", onClick = onReplayWelcome)
             }
             }

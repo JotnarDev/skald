@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.settings
 
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.Preferences
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -124,6 +125,10 @@ class SettingsStore(private val context: Context) {
         val showMissingAlbums = booleanPreferencesKey("show_missing_albums")
         val showTranslation = booleanPreferencesKey("show_translation")
         val artistLogos = booleanPreferencesKey("artist_logos")
+        val updateCheck = booleanPreferencesKey("update_check")
+        val updateCheckedAt = longPreferencesKey("update_checked_at")
+        val updateLatest = stringPreferencesKey("update_latest")
+        val updateDismissed = stringPreferencesKey("update_dismissed")
         fun bookSpeed(id: String) = floatPreferencesKey("book_speed:$id")
         fun bookSilence(id: String) = booleanPreferencesKey("book_silence:$id")
         fun bookBoost(id: String) = booleanPreferencesKey("book_boost:$id")
@@ -289,7 +294,16 @@ class SettingsStore(private val context: Context) {
     val artistLogos: Flow<Boolean> = context.settingsStore.data.map { it[K.artistLogos] ?: true }
     suspend fun setArtistLogos(on: Boolean) { context.settingsStore.edit { it[K.artistLogos] = on } }
 
-    private val deviceOnly = setOf("device_id", "onboarded", "local_folder", "local_tree")
+    /** Aviso de versión nueva: el interruptor, y lo último que se supo (de este aparato, no va en las copias). */
+    val updateCheck: Flow<Boolean> = context.settingsStore.data.map { it[K.updateCheck] ?: true }
+    val latestVersion: Flow<String> = context.settingsStore.data.map { it[K.updateLatest] ?: "" }
+    val dismissedVersion: Flow<String> = context.settingsStore.data.map { it[K.updateDismissed] ?: "" }
+    suspend fun setUpdateCheck(on: Boolean) { context.settingsStore.edit { it[K.updateCheck] = on } }
+    suspend fun updateCheckedAt(): Long = context.settingsStore.data.first()[K.updateCheckedAt] ?: 0
+    suspend fun setLatestVersion(version: String, at: Long) { context.settingsStore.edit { it[K.updateLatest] = version; it[K.updateCheckedAt] = at } }
+    suspend fun setDismissedVersion(version: String) { context.settingsStore.edit { it[K.updateDismissed] = version } }
+
+    private val deviceOnly = setOf("device_id", "onboarded", "local_folder", "local_tree", "update_checked_at", "update_latest", "update_dismissed")
 
     /** Todos los ajustes como (clave → valor), sin los de este móvil. */
     suspend fun exportPrefs(): Map<String, Any> =

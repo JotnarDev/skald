@@ -223,6 +223,7 @@ Skald talks to your own servers, and has no analytics, ads or accounts of its ow
 | [TheAudioDB](https://www.theaudiodb.com) | Artist name or MusicBrainz id | Opening an artist without a logo. Turn off in *Settings → Appearance* |
 | [LRCLIB](https://lrclib.net) | Title, artist, album and length | Only with *Find lyrics online* on (off by default) |
 | GitHub (AutoEq) | Nothing about your library | Only when you search for a headphone preset |
+| GitHub (releases) | Nothing about you | Once a day, to tell you about a new version. Turn off in *Settings → About* |
 
 Plain HTTP is allowed because many home servers use it; Skald warns you before using it outside your network or VPN.
 
