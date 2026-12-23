@@ -10,11 +10,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.io.File
 import java.io.FileNotFoundException
-import java.security.MessageDigest
 
 /**
  * Portadas para Android Auto y otras pantallas externas: no pueden pedirlas al servidor (necesitan
- * credenciales), así que piden content://…/cover?u=<url> y la app la descarga firmada y la sirve.
+ * credenciales), así que piden content://…/cover/<id> y la app la descarga firmada y la sirve. El id solo
+ * existe si la propia app lo generó: la dirección del servidor no va en la URI y nadie puede pedir otra cosa.
  *
  * Solo sirve portadas (getCoverArt de Subsonic, /api/items/<id>/cover de Audiobookshelf) de los
  * servidores conectados: nunca audio ni otras rutas de la API.
@@ -23,18 +23,17 @@ class ArtworkProvider : ContentProvider() {
     override fun onCreate() = true
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        val target = uri.getQueryParameter("u")?.toHttpUrlOrNull() ?: throw FileNotFoundException("no url")
+        val cache = context!!.cacheDir
+        val id = uri.pathSegments.takeIf { it.size == 2 && it[0] == "cover" }?.get(1) ?: throw FileNotFoundException("no cover")
+        val target = ArtworkCache.url(cache, id)?.toHttpUrlOrNull() ?: throw FileNotFoundException("unknown cover")
         val graph = (context!!.applicationContext as SkaldApplication).graph
         if (!allowed(target, graph)) throw FileNotFoundException("not a cover of a connected server")
-        val dir = File(context!!.cacheDir, "artwork").apply { mkdirs() }
-        val file = File(dir, MessageDigest.getInstance("SHA-1").digest(target.toString().toByteArray()).joinToString("") { "%02x".format(it) })
-        if (!file.exists() || file.length() == 0L) {
+        val file = ArtworkCache.file(cache, id)
+        if (file.length() == 0L) {
             graph.mediaHttp.newCall(Request.Builder().url(target).build()).execute().use { r ->
                 val type = r.header("Content-Type").orEmpty()
                 if (!r.isSuccessful || !type.startsWith("image/")) throw FileNotFoundException("cover unavailable")
-                val tmp = File(dir, file.name + ".tmp")
-                tmp.outputStream().use { r.body.byteStream().copyTo(it) }
-                tmp.renameTo(file)
+                ArtworkCache.store(file, r.body.byteStream())
             }
         }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -60,6 +59,7 @@ class ArtworkProvider : ContentProvider() {
 
     companion object {
         const val AUTHORITY = "dev.jotnar.skald.artwork"
-        fun uriFor(url: String?): Uri? = url?.let { Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("cover").appendQueryParameter("u", it).build() }
+        fun uriFor(cacheDir: File, url: String?): Uri? =
+            url?.let { Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("cover").appendPath(ArtworkCache.register(cacheDir, it)).build() }
     }
 }

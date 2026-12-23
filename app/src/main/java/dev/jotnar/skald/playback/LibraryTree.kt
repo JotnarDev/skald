@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.first
  * "pltrack:<playlistId>|<posición>",
  * "book:<id>", "ep:<itemId>/<episodeId>", "lastmusic", "dl:<grupo>", "shuffle" (reproducibles).
  */
-class LibraryTree(private val graph: AppGraph, private val packageName: String) {
+class LibraryTree(private val graph: AppGraph, private val packageName: String, private val cacheDir: java.io.File) {
     companion object {
         const val ROOT = "root"
         private const val LISTEN = "listen"
@@ -126,7 +126,7 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String) 
                        type: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, childStyle: Int? = null): MediaItem =
         MediaItem.Builder().setMediaId(id).setMediaMetadata(
             MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setArtist(subtitle)
-                .setArtworkUri(icon ?: ArtworkProvider.uriFor(art))
+                .setArtworkUri(icon ?: ArtworkProvider.uriFor(cacheDir, art))
                 .setIsBrowsable(true).setIsPlayable(false).setMediaType(type)
                 .setExtras(Bundle().apply {
                     childStyle?.let {
@@ -139,7 +139,7 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String) 
     private fun playable(id: String, title: String, subtitle: String?, art: String?, type: Int, group: String? = null, progress: Progress? = null): MediaItem =
         MediaItem.Builder().setMediaId(id).setMediaMetadata(
             MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setArtist(subtitle)
-                .setArtworkUri(if (art?.startsWith("http") == true) ArtworkProvider.uriFor(art) else art?.toUri())
+                .setArtworkUri(if (art?.startsWith("http") == true) ArtworkProvider.uriFor(cacheDir, art) else art?.toUri())
                 .setIsBrowsable(false).setIsPlayable(true).setMediaType(type)
                 .setExtras(Bundle().apply {
                     group?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) }
@@ -156,7 +156,7 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String) 
 
     private fun albumItem(a: Album) = MediaItem.Builder().setMediaId("album:${a.id}").setMediaMetadata(
         MediaMetadata.Builder().setTitle(a.title).setSubtitle(a.artist).setArtist(a.artist).setAlbumTitle(a.title)
-            .setArtworkUri(if (a.cover?.startsWith("http") == true) ArtworkProvider.uriFor(a.cover) else a.cover?.toUri())
+            .setArtworkUri(if (a.cover?.startsWith("http") == true) ArtworkProvider.uriFor(cacheDir, a.cover) else a.cover?.toUri())
             .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_ALBUM).build()
     ).build()
 

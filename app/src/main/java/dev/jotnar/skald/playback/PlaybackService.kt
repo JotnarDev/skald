@@ -149,7 +149,7 @@ class PlaybackService : MediaLibraryService() {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        tree = LibraryTree(graph, packageName)
+        tree = LibraryTree(graph, packageName, cacheDir)
         session = MediaLibrarySession.Builder(this, skipper, object : MediaLibrarySession.Callback {
                 override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
                     val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
