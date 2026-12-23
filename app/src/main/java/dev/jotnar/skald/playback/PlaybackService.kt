@@ -48,6 +48,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flatMapLatest
 
+/** Apps que ven la biblioteca aunque el sistema no las marque de confianza: Android Auto, coches, Asistente, Bluetooth. */
+private val BROWSERS = setOf(
+    "com.google.android.projection.gearhead", "com.android.car.media", "com.google.android.googlequicksearchbox",
+    "com.google.android.carassistant", "com.android.systemui", "com.android.bluetooth", "com.google.android.wearable.app",
+)
+
 /**
  * Servicio de reproducción: ExoPlayer + MediaLibrarySession (notificación, pantalla de bloqueo, Bluetooth
  * y Android Auto, que navega el catálogo de [LibraryTree]).
@@ -152,20 +158,27 @@ class PlaybackService : MediaLibraryService() {
         tree = LibraryTree(graph, packageName, cacheDir)
         session = MediaLibrarySession.Builder(this, skipper, object : MediaLibrarySession.Callback {
                 override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+                    val own = session.isMediaNotificationController(controller) || controller.uid == android.os.Process.myUid()
+                    // Ven la biblioteca: Skald, el sistema, quien tiene acceso a tus notificaciones y el coche.
+                    val trusted = own || controller.isTrusted || (controller.isPackageNameVerified && controller.packageName in BROWSERS)
+                    val legacy = controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION
+                    // Una app cualquiera con Media3 solo podía leer, y leía también las direcciones del servidor.
+                    if (!trusted && !legacy) return MediaSession.ConnectionResult.reject()
                     val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                     // Controles de otras apps con un MediaController de Android (islas, widgets, relojes): para
                     // tener uno, el usuario ya les dio acceso a las notificaciones. Media3 no puede comprobarlo
                     // (Android ya no deja leer esa lista) y los trataría como desconocidos: solo lectura, y
                     // play, pausa o siguiente se ignorarían sin avisar.
-                    if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
-                        result.setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
-                    }
-                    // Solo la propia app (y su notificación) recibe además las órdenes del temporizador.
-                    if (session.isMediaNotificationController(controller) || controller.packageName == packageName) {
-                        result.setAvailableSessionCommands(
+                    if (legacy) result.setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+                    when {
+                        // Solo la propia app (y su notificación) recibe además las órdenes del temporizador.
+                        own -> result.setAvailableSessionCommands(
                             MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(Sleep.setCommand).add(Sleep.cancelCommand)
                                 .add(Sleep.extendCommand).add(Sleep.undoCommand).build()
                         )
+                        trusted -> result.setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS)
+                        // Sin biblioteca: quien pida recorrerla como MediaBrowser no llega ni a conectarse.
+                        else -> result.setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS)
                     }
                     return result.build()
                 }

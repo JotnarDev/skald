@@ -19,7 +19,7 @@ La fase 1 se publicó como 0.4.1; la rama sigue para las fases 2 y 3.
 
 - [x] S5: clave de release propia con rotación (`scripts/sign-release.sh`). Probada la actualización en
   emuladores con API 28 y 37. Se publica por primera vez con la 0.5.0
-- [ ] S2: limitar quién lee la biblioteca (probar Android Auto, widget y controles externos)
+- [x] S2: solo ven la biblioteca las apps de confianza (sistema, acceso a notificaciones, coche). Falta probar Android Auto real
 - [ ] S4: Music Tags por HTTPS si se puede; aviso de HTTP fuera de casa y del modo `legacy`
 - [ ] S7: interruptor de TheAudioDB y sección de privacidad en el README
 - [ ] S8: limitar el texto de `MEDIA_PLAY_FROM_SEARCH`
