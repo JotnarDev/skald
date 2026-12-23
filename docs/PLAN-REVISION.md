@@ -3,7 +3,7 @@
 Revisión de código y seguridad sobre `8426bff` (0.4.0). Los identificadores (S1, B2…) son los de esa revisión.
 Todo se hace en la rama `revision-seguridad`; al terminar se sube a `main` y se borra la rama.
 
-La fase 1 se publicó como 0.4.1; la rama sigue para las fases 2 y 3.
+La fase 1 se publicó como 0.4.1 y la 2 como 0.5.0; la rama sigue para la fase 3.
 
 ## Fase 1 · Seguridad y fiabilidad (sin cambios visibles) → 0.4.1
 
@@ -28,22 +28,18 @@ La fase 1 se publicó como 0.4.1; la rama sigue para las fases 2 y 3.
 - [x] Aviso de nueva versión
 - [x] Baseline Profile (se regenera con `scripts/baseline-profile.sh <serie>`; no usar las tareas de Gradle con dispositivos conectados)
 
-## Dónde quedó (2026-12-22)
+## Dónde quedó (2026-12-23)
 
-Hecho: fases 1 y 2. La 1 está publicada (0.4.1). La 2 está solo en esta rama (**sin subir ni publicar**) e
-instalada en el Pixel con la firma nueva. Tablet y TV siguen con la firma anterior.
+Hecho y publicado: fases 1 (0.4.1) y 2 (0.5.0). El Pixel tiene la firma nueva; tablet y TV siguen con la anterior.
 
 Para seguir:
 
-- [ ] Probar la fase 2 en el Pixel (instalada el 2026-12-23 con las dependencias nuevas; arranca y las cuentas
-  siguen). Falta: descargas; reproducir; notificación, bloqueo, widget y
-  auriculares; interruptores "Find artist logos online" y "Check for new versions"
-- [ ] Android Auto real (S2 sin probar ahí)
-- [x] Dependabot (#4 a #13): aplicadas juntas en la rama y agrupadas en `dependabot.yml`. Las PR siguen abiertas
-  hasta que el cambio llegue a `main`. Los flujos de GitHub Actions aún no se han ejecutado con las versiones nuevas
+- [ ] Probar en el Pixel (arranca y las cuentas siguen). Falta: descargas; reproducir; notificación, bloqueo,
+  widget y auriculares; interruptores "Find artist logos online" y "Check for new versions"
+- [ ] Android Auto real (S2 se publicó sin probar ahí)
+- [x] Dependabot (#4 a #13): aplicadas juntas y agrupadas en `dependabot.yml`
 - [ ] Instalar en tablet y TV (preguntar antes: la firma nueva no tiene vuelta atrás)
-- [ ] Publicar la 0.5.0 (firmada con el script; avisar en las notas de que un APK compilado por uno mismo
-  no se instala encima)
+- [x] Publicar la 0.5.0
 
 Visto en los emuladores de demo (2026-12-23): interruptor "Check for new versions", tarjeta y "Download" en móvil
 (abre el navegador) y en TV (foco con el mando y aviso sin navegador), diálogo y aviso de HTTP en móvil.

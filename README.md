@@ -26,9 +26,9 @@ It runs on phones, tablets and Android TV, and in the car with Android Auto.
   <img src="site/img/tablet-player.webp" width="720" alt="Tablet layout: an album with the player as a side panel, showing translated lyrics">
 </p>
 
-> **Status:** version 0.4.1. All ten planned milestones are done and the app is in daily use;
-> 0.4.0 brought a new look on phones and tablets, Replay and a sound console, and 0.4.1 is a
-> security update: please install it over any earlier version.
+> **Status:** version 0.5.0. All ten planned milestones are done and the app is in daily use;
+> 0.4.0 brought a new look on phones and tablets, Replay and a sound console, and 0.4.1 and 0.5.0
+> are about security and privacy: please update from any earlier version.
 > Next: a desktop version. See the [roadmap](#roadmap).
 
 ## Download
@@ -42,7 +42,8 @@ Get the latest APK from [Releases](https://github.com/JotnarDev/skald/releases/l
 | Anything else (emulators, Chromebooks, older phones) | `Skald-<version>-universal.apk` |
 
 Skald is not on the Play Store: Android asks once to allow installs from your browser or file manager.
-Updates install over the previous version and keep your accounts and downloads.
+Updates install over the previous version and keep your accounts and downloads. Since 0.5.0 releases are
+signed with the project's own key, so an APK you built yourself can't be installed on top of them.
 
 ## Features
 
@@ -209,6 +210,12 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Security fix: other apps on the device could make Skald send requests to your server with your account
 - Safer cover sharing, backup import and state files
 - Music Tags access token; genre cards and *About this album* (with Music Tags)
+
+**Version 0.5.0**
+- Releases are signed with the project's own key
+- Only trusted apps (system, notification access, the car) can browse your library
+- Warnings before using plain HTTP, a switch for TheAudioDB and a notice when there is a new version
+- Faster startup and scrolling
 
 **Next:** a desktop version for Linux and Windows. Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
