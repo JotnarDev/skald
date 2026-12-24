@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -90,7 +91,7 @@ fun RdFloatingBar(
     modifier: Modifier = Modifier,
 ) {
     val player = LocalPlayer.current
-    val hasMini = player.current != null
+    val hasMini = player.current != null && !LocalSidePlayerOpen.current
     val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Dp>()
     BoxWithConstraints(modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
         // Tablet: grupo de ~400 dp centrado (como Voxtrona en horizontal), no de borde a borde.
@@ -102,13 +103,18 @@ fun RdFloatingBar(
         val miniSide by animateDpAsState(if (collapsed) 84.dp else 12.dp, spring, label = "miniSide")
         val miniY by animateDpAsState(if (collapsed) 0.dp else (-76).dp, spring, label = "miniY")
         val height by animateDpAsState(rdBarHeight(collapsed, hasMini), spring, label = "barH")
-        Box(Modifier.align(Alignment.BottomCenter).width(group).height(height)) {
-            NavPill(tabs, selected, navW, full, onSelect, onExpand, Modifier.align(Alignment.BottomStart).padding(start = 12.dp))
-            SearchCircle(onSearch, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp))
+        // Tablet en vertical: el mini reproductor desplegado ocupa casi todo el ancho; las pestañas, centradas.
+        val broad = wide && maxWidth < 840.dp && hasMini && !collapsed
+        val outer by animateDpAsState(if (broad) maxWidth - 56.dp else group, spring, label = "barOuter")
+        val side = ((outer - group) / 2).coerceAtLeast(0.dp)
+        Box(Modifier.align(Alignment.BottomCenter).width(if (wide) outer else group).height(height)) {
+            val inset = if (wide) side else 0.dp
+            NavPill(tabs, selected, navW, full, onSelect, onExpand, Modifier.align(Alignment.BottomStart).padding(start = 12.dp + inset))
+            SearchCircle(onSearch, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp + inset))
             AnimatedVisibility(
                 hasMini, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
                 modifier = Modifier.align(Alignment.BottomStart).offset(y = miniY).padding(start = miniSide, end = miniSide),
-            ) { RdMiniPill(onOpenPlayer, showNext = !collapsed) }
+            ) { RdMiniPill(onOpenPlayer, showNext = !collapsed, showPrevious = broad) }
         }
     }
 }
@@ -125,7 +131,7 @@ fun RdDetailBar(tab: RdTab, onNavigation: () -> Unit, onSearch: (() -> Unit)?, o
         ) { Box(contentAlignment = Alignment.Center) { Icon(tab.selectedIcon, "Show navigation (${tab.label})", Modifier.size(26.dp)) } }
         if (onSearch != null) SearchCircle(onSearch, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
         AnimatedVisibility(
-            player.current != null, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f),
+            player.current != null && !LocalSidePlayerOpen.current, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f),
             modifier = Modifier.padding(start = 84.dp, end = if (onSearch != null) 84.dp else 12.dp),
         ) { RdMiniPill(onOpenPlayer, showNext = onSearch == null) }
     }
@@ -184,7 +190,7 @@ private fun SearchCircle(onClick: () -> Unit, modifier: Modifier) {
  * círculo primario de 44, siguiente, y la línea de progreso de 3 dp dentro, abajo.
  */
 @Composable
-fun RdMiniPill(onOpen: () -> Unit, showNext: Boolean, modifier: Modifier = Modifier) {
+fun RdMiniPill(onOpen: () -> Unit, showNext: Boolean, modifier: Modifier = Modifier, showPrevious: Boolean = false) {
     val player = LocalPlayer.current
     val now = player.current ?: return
     val c = MaterialTheme.colorScheme
@@ -203,6 +209,7 @@ fun RdMiniPill(onOpen: () -> Unit, showNext: Boolean, modifier: Modifier = Modif
                     Text(now.title, style = rd(15, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(now.artist, style = rd(13), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (showPrevious && !now.isSpoken) RdIconButton(Icons.Rounded.SkipPrevious, "Previous", player::previous, size = 44.dp)
                 RdIconButton(
                     if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) "Pause" else "Play",
                     player::toggle, size = 44.dp, bg = c.primary, fg = c.onPrimary,

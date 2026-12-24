@@ -439,28 +439,3 @@ private fun HistoryRow(m: PositionMark, chapters: List<Chapter>, first: Boolean,
         }
     }
 }
-
-/**
- * Icono de salto con su número: los de Material cuando existen (5/10/30) y, si no, la flecha circular
- * con el número encima (15, 45, 60).
- */
-@Composable
-fun SkipIcon(back: Boolean, seconds: Int, size: Dp) {
-    val stock = when {
-        back && seconds == 5 -> Icons.Rounded.Replay5
-        back && seconds == 10 -> Icons.Rounded.Replay10
-        back && seconds == 30 -> Icons.Rounded.Replay30
-        !back && seconds == 5 -> Icons.Rounded.Forward5
-        !back && seconds == 10 -> Icons.Rounded.Forward10
-        !back && seconds == 30 -> Icons.Rounded.Forward30
-        else -> null
-    }
-    if (stock != null) { Icon(stock, contentDescription = null, Modifier.size(size)); return }
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.Replay, contentDescription = null, Modifier.size(size).graphicsLayer { if (!back) scaleX = -1f })
-        Text(
-            "$seconds", fontFamily = GoogleSans, fontWeight = FontWeight(700), fontSize = (size.value * 0.24f).sp,
-            lineHeight = (size.value * 0.24f).sp, modifier = Modifier.padding(top = size * 0.12f),
-        )
-    }
-}

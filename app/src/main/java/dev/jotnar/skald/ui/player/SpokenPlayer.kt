@@ -200,8 +200,7 @@ fun SpokenPlayer(
         Surface(color = c.surface, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
           // Tablet y tele: el reproductor a la izquierda y capítulos / marcadores / Up next a la derecha.
           Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-          androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-            val coverH = if (expanded) (maxHeight - 380.dp).coerceIn(140.dp, 320.dp) else 320.dp
+          Box(Modifier.weight(1f).fillMaxHeight()) {
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // Fase 4: si hay música guardada, la cabecera es el cambio Music | Book.
                 val lastMusic by graph.history.last.collectAsStateWithLifecycle()
@@ -229,19 +228,20 @@ fun SpokenPlayer(
                     }
                 }
 
-                // Portada: libro vertical (236 × 320); podcast cuadrado. Respira con el play.
-                val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.92f, m.slowSpatialSpec(), label = "cover")
-                val coverMod = if (now.isPodcast) Modifier.size(minOf(280.dp, coverH)) else Modifier.size(coverH * 236f / 320f, coverH)
-                Box(Modifier.padding(top = 12.dp).weight(1f, fill = false), contentAlignment = Alignment.Center) {
-                    Cover(now.cover, coverMod.graphicsLayer { scaleX = scale; scaleY = scale }.shadow(20.dp, RoundedCornerShape(24.dp)), RoundedCornerShape(24.dp))
-                }
-
-                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp).rise(parts[0].value, px), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        now.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(600)),
-                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                // Portada (libro vertical, podcast cuadrado) al lado del título: en la tele el alto no da para ponerla encima.
+                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp).rise(parts[0].value, px), verticalAlignment = Alignment.CenterVertically) {
+                    val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.94f, m.slowSpatialSpec(), label = "cover")
+                    Cover(
+                        now.cover,
+                        (if (now.isPodcast) Modifier.size(150.dp) else Modifier.size(126.dp, 170.dp)).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(16.dp, RoundedCornerShape(16.dp)),
+                        RoundedCornerShape(16.dp),
                     )
-                    Text(now.artist, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f).padding(start = 20.dp)) {
+                        Text(
+                            now.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight(600)),
+                            maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(now.artist, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     AnimatedVisibility(chapter != null, enter = fadeIn(m.defaultEffectsSpec()) + scaleIn(m.fastSpatialSpec(), 0.8f), exit = fadeOut()) {
                         val chip = c.primary.copy(alpha = 0.12f).compositeOver(c.surface)
                         Surface(
@@ -259,6 +259,7 @@ fun SpokenPlayer(
                                 }
                             }
                         }
+                    }
                     }
                 }
 
@@ -281,10 +282,8 @@ fun SpokenPlayer(
                     )
                 }
 
-                Spacer(Modifier.weight(0.5f))
-                val tv = dev.jotnar.skald.ui.components.LocalLayout.current.tv
-                // Tele: los mismos controles como botones redondos con foco blanco; el foco empieza en play.
-                if (tv) {
+                Spacer(Modifier.weight(1f))
+                // Botones redondos con foco blanco; el foco empieza en play.
                     val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(Unit) { suspendRunCatching { playFocus.requestFocus() } }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -295,52 +294,12 @@ fun SpokenPlayer(
                         TvRound(Icons.Rounded.Forward30, "Forward ${listening.skipForward} seconds", { player.skip(listening.skipForward) }, 56.dp)
                         TvRound(Icons.Rounded.SkipNext, "Next chapter", { chapters.getOrNull(chapterIndex + 1)?.let { player.seekGlobal(it.startSec) } }, 48.dp, enabled = chapterIndex + 1 < chapters.size)
                     }
-                } else {
-                Row(Modifier.fillMaxWidth().rise(parts[2].value, px), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    SkipButton(
-                        Icons.Rounded.SkipPrevious, "Previous chapter",
-                        { chapters.getOrNull(if (pos - segStart > 3) chapterIndex else chapterIndex - 1)?.let { player.seekGlobal(it.startSec) } ?: player.seekGlobal(0.0) },
-                        tint = c.onSurfaceVariant, box = 48.dp, iconSize = 30.dp,
-                    )
-                    SkipButton("Back ${listening.skipBack} seconds", { player.skip(-listening.skipBack) }, tint = c.onPrimaryContainer) {
-                        SkipIcon(back = true, seconds = listening.skipBack, size = 50.dp)
-                    }
-                    PlayButton(player.isPlaying, player::toggle, icon = 44.dp)
-                    SkipButton("Forward ${listening.skipForward} seconds", { player.skip(listening.skipForward) }, tint = c.onPrimaryContainer) {
-                        SkipIcon(back = false, seconds = listening.skipForward, size = 50.dp)
-                    }
-                    SkipButton(
-                        Icons.Rounded.SkipNext, "Next chapter",
-                        { chapters.getOrNull(chapterIndex + 1)?.let { player.seekGlobal(it.startSec) } },
-                        tint = c.onSurfaceVariant, box = 48.dp, iconSize = 30.dp, enabled = chapterIndex + 1 < chapters.size,
-                    )
-                }
-                }
                 player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
-                Spacer(Modifier.weight(0.5f))
+                Spacer(Modifier.weight(1f))
 
-                if (tv) Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TvChip(Icons.Rounded.Speed, speedText(player.speed).replace(".0×", "×"), { showSpeed = true })
                     TvChip(Icons.Outlined.Bedtime, sleepLabel ?: "Sleep", { showSleep = true })
-                } else {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).rise(parts[3].value, px), horizontalArrangement = Arrangement.SpaceAround) {
-                    val pill = c.surfaceContainerHighest
-                    ActionPill("Speed", { showSpeed = true }, c.primary, pill) {
-                        Text(speedText(player.speed).replace(".0×", "×"), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(650))
-                    }
-                    ActionPill(sleepLabel ?: "Sleep", { showSleep = true }, if (sleepLabel != null) c.primary else c.onSurfaceVariant, pill) {
-                        Icon(Icons.Outlined.Bedtime, contentDescription = null)
-                    }
-                    if (!expanded && chapters.isNotEmpty()) ActionPill("Chapters", { showChapters = true }, c.onSurfaceVariant, pill) {
-                        Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, contentDescription = null)
-                    }
-                    if (!expanded && historyKey != null) ActionPill(if (canBookmark) "Bookmark" else "History", {
-                        showMarks = true
-                        scope.launch { reloadBookmarks() }
-                    }, c.onSurfaceVariant, pill) {
-                        Icon(if (canBookmark) Icons.Outlined.BookmarkAdd else Icons.Outlined.History, contentDescription = null)
-                    }
-                }
                 }
             }
           }

@@ -80,6 +80,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.blur
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -104,17 +106,15 @@ import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import kotlinx.coroutines.launch
 
 /**
- * Reproductor de música (lienzo "Now playing · music", aprobado): colores de la portada, portada que
- * "respira" y se desliza al cambiar de canción, favorita, aleatorio y repetir, barra ondulada,
- * controles grandes y Lyrics / Queue / Details abajo. El temporizador y "ir al álbum/artista" están
- * en el menú de la cabecera.
+ * Reproductor de música de la tele (propuesta aprobada el 24-12-2026): portada grande a la izquierda con
+ * título y artista, la letra al lado, la barra a todo lo ancho y abajo los controles, con el foco en
+ * play/pausa al abrir. El teléfono y la tablet usan [dev.jotnar.skald.ui.rd.RdMusicPlayer].
  */
 @Composable
 fun NowPlayingScreen(
     repo: MusicRepository,
     settings: dev.jotnar.skald.data.settings.SettingsStore,
     onClose: () -> Unit,
-    onLyrics: () -> Unit,
     onQueue: () -> Unit,
     onArtist: (String) -> Unit,
     onAlbum: (String) -> Unit,
@@ -126,11 +126,8 @@ fun NowPlayingScreen(
     val scope = rememberCoroutineScope()
     CoverTheme(now?.cover) {
         val c = MaterialTheme.colorScheme
-        val m = MaterialTheme.motionScheme
-        val px = with(LocalDensity.current) { 16.dp.toPx() }
-        val parts = List(4) { entrance(60L + it * 60L, m.defaultSpatialSpec()) }
         Surface(color = c.surface, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
-            if (now == null) { LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); onClose() } /* al girar, el reproductor tarda en reconectarse */; return@Surface }
+            if (now == null) { LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); onClose() } /* el reproductor tarda en reconectarse */; return@Surface }
             val fromServer = !now.id.startsWith(LOCAL)
             var info by remember(now.id) { mutableStateOf<SongInfo?>(null) }
             var starred by remember(now.id) { mutableStateOf<Boolean?>(null) }
@@ -147,172 +144,75 @@ fun NowPlayingScreen(
                     }
                 }
             }
-            var menu by remember { mutableStateOf(false) }
             var sleep by remember { mutableStateOf(false) }
             var details by remember { mutableStateOf(false) }
-            var addTo by remember { mutableStateOf(false) }
+            var showLyrics by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
             val sleepLabel = rememberSleepLabel()
+            val musicPrefs by settings.music.collectAsStateWithLifecycle(initialValue = dev.jotnar.skald.data.settings.MusicPrefs())
+            val translation = rememberTranslation(translations, settings, now.artist, now.album, now.title)
+            val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            LaunchedEffect(Unit) { suspendRunCatching { playFocus.requestFocus() } }
 
-            val expanded = dev.jotnar.skald.ui.components.LocalLayout.current.expanded
-            var panelTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
-            var queueTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
-            // Tele (tablero TV · Now playing): portada a la izquierda, controles grandes con foco blanco.
-            if (dev.jotnar.skald.ui.components.LocalLayout.current.tv) TvMusicPlayer(
-                starred = starred.takeIf { fromServer },
-                onStar = { on ->
-                    starred = on
-                    scope.launch {
-                        suspendRunCatching { repo.setStarred(now.id, on) }.onFailure {
-                            starred = !on
-                            Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                },
-                onLyrics = onLyrics, onQueue = onQueue, onDetails = { details = true }, onSleep = { sleep = true },
-                sleepLabel = sleepLabel,
-            ) else {
-            // Tablet: el reproductor a la izquierda y Up next / Lyrics / Details a la derecha.
-            Row(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-            val coverMax = if (expanded) (maxHeight - 360.dp).coerceIn(160.dp, 420.dp) else androidx.compose.ui.unit.Dp.Unspecified
-            Column(Modifier.fillMaxSize().then(if (expanded) Modifier.padding(horizontal = 40.dp) else Modifier)) {
-                // Fase 4: si hay un libro o episodio a medias, la cabecera es el cambio Music | Book.
-                val spokenNow by LocalContext.current.graph.spoken.state.collectAsStateWithLifecycle()
-                val switcher = rememberQueueSwitcher()
-                val other = spokenNow.now
-                PlayerHeader(
-                    if (now.mixSeed != null) "Playing from mix" else "Playing from album", now.mixSeed ?: now.album, onClose,
-                    center = other?.let { o -> { QueueSwitch(music = true, podcast = o.isPodcast, onMusic = {}, onSpoken = { switcher.toSpoken() }) } },
-                ) {
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            now.albumId?.let { id -> DropdownMenuItem(text = { Text("Go to album") }, leadingIcon = { Icon(Icons.Outlined.Album, null) }, onClick = { menu = false; onAlbum(id) }) }
-                            now.artistId?.let { id -> DropdownMenuItem(text = { Text("Go to artist") }, leadingIcon = { Icon(Icons.Outlined.Person, null) }, onClick = { menu = false; onArtist(id) }) }
-                            if (fromServer && stars != null) DropdownMenuItem(
-                                text = { Text("Rate · " + dev.jotnar.skald.ui.smart.starsLabel(stars)) },
-                                leadingIcon = { Icon(Icons.Rounded.StarBorder, null) },
-                                onClick = { menu = false; rate = true },
-                            )
-                            if (fromServer) DropdownMenuItem(text = { Text("Add to playlist") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) }, onClick = { menu = false; addTo = true })
-                            DropdownMenuItem(
-                                text = { Text(sleepLabel?.let { "Sleep timer · $it" } ?: "Sleep timer") },
-                                leadingIcon = { Icon(Icons.Outlined.Bedtime, null) },
-                                onClick = { menu = false; sleep = true },
-                            )
-                        }
-                    }
-                }
-
-                // Portada: crece al sonar, se encoge al pausar; al cambiar de canción se desliza de lado.
-                val scale by animateFloatAsState(if (player.isPlaying) 1f else 0.9f, m.slowSpatialSpec(), label = "cover")
-                AnimatedContent(
-                    now.id to now.cover,
-                    transitionSpec = {
-                        (slideInHorizontally(m.defaultSpatialSpec()) { it / 3 } + fadeIn(m.defaultEffectsSpec())) togetherWith
-                            (slideOutHorizontally(m.defaultSpatialSpec()) { -it / 3 } + fadeOut(m.fastEffectsSpec()))
-                    },
-                    label = "art",
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp),
-                ) { (_, url) ->
-                    Cover(
-                        url,
-                        (if (expanded) Modifier.fillMaxWidth().wrapContentWidth().size(coverMax) else Modifier.fillMaxWidth().aspectRatio(1f)).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(24.dp, RoundedCornerShape(32.dp)),
-                        RoundedCornerShape(32.dp),
-                    )
-                }
-
-                Row(Modifier.padding(start = 24.dp, end = 16.dp, top = 28.dp).rise(parts[0].value, px), verticalAlignment = Alignment.CenterVertically) {
-                    AnimatedContent(now, transitionSpec = { fadeIn(m.defaultEffectsSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "meta", modifier = Modifier.weight(1f)) { n ->
-                        Column {
-                            Text(
-                                n.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(600)),
-                                maxLines = 1, modifier = Modifier.basicMarquee(),
-                            )
-                            Text(
-                                n.artist, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 21.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clickable(enabled = n.artistId != null) { n.artistId?.let(onArtist) },
-                            )
-                        }
-                    }
-                    if (fromServer) Heart(starred) { on ->
-                        starred = on
-                        scope.launch {
-                            suspendRunCatching { repo.setStarred(now.id, on) }.onFailure {
-                                starred = !on
-                                Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
-                    IconButton(onClick = player::toggleShuffle) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (player.shuffle) c.primary else c.onSurfaceVariant)
-                    }
-                    IconButton(onClick = player::cycleRepeat) {
-                        Icon(
-                            if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                            contentDescription = "Repeat",
-                            tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) c.primary else c.onSurfaceVariant,
+            // Fondo: la portada muy desenfocada y oscurecida (antes de Android 12 no hay desenfoque).
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                Cover(now.cover, Modifier.fillMaxSize().blur(72.dp).graphicsLayer { scaleX = 1.4f; scaleY = 1.4f })
+                Box(Modifier.fillMaxSize().background(c.surface.copy(alpha = 0.7f)))
+            }
+            Column(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, top = 32.dp, bottom = 28.dp)) {
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally)) {
+                    Column(Modifier.width(300.dp).fillMaxHeight()) {
+                        Cover(now.cover, Modifier.weight(1f, fill = false).aspectRatio(1f, matchHeightConstraintsFirst = true).shadow(24.dp, RoundedCornerShape(24.dp)), RoundedCornerShape(24.dp))
+                        Text(
+                            now.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(700)),
+                            maxLines = 1, modifier = Modifier.padding(top = 12.dp).basicMarquee(),
                         )
+                        Text(listOf(now.artist, now.album).filter { it.isNotBlank() }.joinToString(" · "), fontFamily = GoogleSans, fontSize = 15.sp, color = c.primary,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (showLyrics) LyricsPanel(repo, musicPrefs.lyricsOnline, Modifier.weight(1f).fillMaxHeight(), translations, settings, interactive = false)
+                }
+                player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp) }
+                MusicSeek(Modifier.padding(top = 10.dp))
+                Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(72.dp)) {
+                    Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (fromServer && starred != null) TvRound(
+                            if (starred == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            if (starred == true) "Remove from favourites" else "Add to favourites",
+                            {
+                                val on = starred != true
+                                starred = on
+                                scope.launch {
+                                    suspendRunCatching { repo.setStarred(now.id, on) }.onFailure {
+                                        starred = !on
+                                        Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                            44.dp, tint = if (starred == true) FavoriteRed else c.onSurface,
+                        )
+                        TvRound(Icons.Outlined.Bedtime, sleepLabel?.let { "Sleep timer, $it" } ?: "Sleep timer", { sleep = true }, 44.dp,
+                            tint = if (sleepLabel != null) c.primary else c.onSurface)
+                        TvRound(Icons.Outlined.Info, "Details", { details = true }, 44.dp)
+                    }
+                    Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TvRound(Icons.Rounded.Shuffle, "Shuffle", player::toggleShuffle, 44.dp, tint = if (player.shuffle) c.primary else c.onSurfaceVariant)
+                        TvRound(Icons.Rounded.SkipPrevious, "Previous", player::previous, 52.dp)
+                        TvRound(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) "Pause" else "Play", player::toggle, 68.dp,
+                            main = true, modifier = Modifier.focusRequester(playFocus))
+                        TvRound(Icons.Rounded.SkipNext, "Next", player::next, 52.dp, enabled = player.hasNext)
+                        TvRound(if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Repeat", player::cycleRepeat, 44.dp,
+                            tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) c.primary else c.onSurfaceVariant)
+                    }
+                    Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (showLyrics && translation.available) TvRound(Icons.Rounded.Translate, if (translation.show) "Hide translation" else "Show translation", translation.toggle, 44.dp,
+                            tint = if (translation.show) c.primary else c.onSurface)
+                        TvRound(Icons.Outlined.Lyrics, if (showLyrics) "Hide lyrics" else "Show lyrics", { showLyrics = !showLyrics }, 44.dp,
+                            tint = if (showLyrics) c.primary else c.onSurface)
+                        TvRound(Icons.AutoMirrored.Rounded.QueueMusic, "Up next", onQueue, 44.dp)
                     }
                 }
-
-                MusicSeek(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp).rise(parts[1].value, px))
-
-                Spacer(Modifier.weight(1f))
-                Row(
-                    Modifier.fillMaxWidth().rise(parts[2].value, px),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SkipButton(Icons.Rounded.SkipPrevious, "Previous", player::previous, tint = c.onPrimaryContainer)
-                    PlayButton(player.isPlaying, player::toggle)
-                    SkipButton(Icons.Rounded.SkipNext, "Next", player::next, tint = c.onPrimaryContainer, enabled = player.hasNext)
-                }
-                player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) }
-                Spacer(Modifier.weight(1f))
-
-                if (!expanded) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).rise(parts[3].value, px), horizontalArrangement = Arrangement.SpaceAround) {
-                    val pill = c.surfaceContainerHighest
-                    ActionPill("Lyrics", onLyrics, c.onSurfaceVariant, pill) { Icon(Icons.Outlined.Lyrics, contentDescription = null) }
-                    ActionPill("Queue", onQueue, c.onSurfaceVariant, pill) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = null) }
-                    ActionPill("Details", { details = true }, c.onSurfaceVariant, pill) { Icon(Icons.Outlined.Info, contentDescription = null) }
-                }
-            }
-            }
-            if (expanded) Surface(
-                color = c.surfaceContainerLow, shape = RoundedCornerShape(28.dp),
-                modifier = Modifier.weight(1f).fillMaxHeight().padding(top = 16.dp, end = 16.dp, bottom = 16.dp),
-            ) {
-                Column {
-                    Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Up next", "Lyrics", "Details").forEachIndexed { i, t ->
-                            androidx.compose.material3.FilterChip(selected = panelTab == i, onClick = { panelTab = i }, label = { Text(t) },
-                                shape = RoundedCornerShape(18.dp), border = null)
-                        }
-                    }
-                    val musicPrefs by settings.music.collectAsStateWithLifecycle(initialValue = dev.jotnar.skald.data.settings.MusicPrefs())
-                    when (panelTab) {
-                        0 -> QueueTabs(queueTab, { queueTab = it }, settings, Modifier.fillMaxSize())
-                        1 -> LyricsPanel(repo, musicPrefs.lyricsOnline, Modifier.fillMaxSize(), translations, settings)
-                        else -> {
-                            val startMix = dev.jotnar.skald.ui.music.rememberStartMix()
-                            DetailsSheet(
-                                now = now, info = info, fromServer = fromServer, durationMs = player.durationMs,
-                                levelling = musicPrefs.levelling != dev.jotnar.skald.data.settings.Levelling.Off,
-                                onAlbum = now.albumId?.let { id -> { onAlbum(id) } }, onArtist = onArtist,
-                                onMix = if (fromServer) ({ startMix(dev.jotnar.skald.ui.music.MixSeed(now.id, now.title, now.artist, first = player.currentTrack())) }) else null,
-                                onDismiss = {}, inline = true,
-                            )
-                        }
-                    }
-                }
-            }
-            }
-
             }
             if (sleep) SleepTimerSheet(chapterEnd = null, spoken = false, onDismiss = { sleep = false })
-            if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(now.id)) { addTo = false }
-            val musicPrefs by settings.music.collectAsStateWithLifecycle(initialValue = dev.jotnar.skald.data.settings.MusicPrefs())
             val startMix = dev.jotnar.skald.ui.music.rememberStartMix()
             if (details) DetailsSheet(
                 now = now, info = info, fromServer = fromServer, durationMs = player.durationMs,
@@ -323,25 +223,10 @@ fun NowPlayingScreen(
                     details = false
                     startMix(dev.jotnar.skald.ui.music.MixSeed(now.id, now.title, now.artist, first = player.currentTrack()))
                 }) else null,
+                rating = stars?.takeIf { fromServer }, onRate = { details = false; rate = true },
                 onDismiss = { details = false },
             )
         }
-    }
-}
-
-/** Corazón de favorita: rebota al tocarlo. null = todavía no se sabe (o el servidor no respondió). */
-@Composable
-private fun Heart(starred: Boolean?, onChange: (Boolean) -> Unit) {
-    val bounce = remember { Animatable(1f) }
-    val m = MaterialTheme.motionScheme
-    LaunchedEffect(starred) { if (starred == true) { bounce.snapTo(0.6f); bounce.animateTo(1f, m.fastSpatialSpec()) } }
-    IconButton(onClick = { onChange(starred != true) }, enabled = starred != null) {
-        Icon(
-            if (starred == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-            contentDescription = if (starred == true) "Remove from favourites" else "Add to favourites",
-            tint = if (starred == true) FavoriteRed else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.graphicsLayer { scaleX = bounce.value; scaleY = bounce.value },
-        )
     }
 }
 
@@ -370,15 +255,12 @@ private fun MusicSeek(modifier: Modifier) {
 @Composable
 private fun DetailsSheet(
     now: NowPlaying, info: SongInfo?, fromServer: Boolean, durationMs: Long, levelling: Boolean,
-    onAlbum: (() -> Unit)?, onArtist: (String) -> Unit, onMix: (() -> Unit)?, onDismiss: () -> Unit, inline: Boolean = false,
+    onAlbum: (() -> Unit)?, onArtist: (String) -> Unit, onMix: (() -> Unit)?, rating: Int?, onRate: () -> Unit, onDismiss: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     var addTo by remember { mutableStateOf(false) }
     if (addTo) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(listOf(now.id)) { addTo = false }
-    val wrap: @Composable (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) -> Unit =
-        if (inline) { body -> Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(top = 12.dp, bottom = 16.dp)) { body() } }
-        else { body -> ModalBottomSheet(onDismissRequest = onDismiss) { body() } }
-    wrap {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(now.cover, Modifier.size(64.dp), RoundedCornerShape(16.dp))
             Column(Modifier.padding(start = 16.dp)) {
@@ -430,6 +312,7 @@ private fun DetailsSheet(
             }
         }
         HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 10.dp), color = c.outlineVariant.copy(alpha = 0.4f))
+        if (rating != null) DetailAction(Icons.Rounded.StarBorder, "Rate · " + dev.jotnar.skald.ui.smart.starsLabel(rating), onRate)
         onMix?.let { DetailAction(Icons.Rounded.Radio, "Start mix from this song", it) }
         onAlbum?.let { DetailAction(Icons.Outlined.Album, "Go to album", it) }
         if (fromServer) DetailAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist") { addTo = true }
@@ -450,52 +333,6 @@ private fun DetailAction(icon: ImageVector, label: String, onClick: () -> Unit) 
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 8.dp),
 )
-
-/**
- * Reproductor de música en la tele: la portada a la izquierda sobre el fondo del color de la portada;
- * a la derecha título, artista y álbum, la barra (◀ ▶ adelanta o atrasa con el mando), aleatorio,
- * anterior, play/pausa (con el foco al abrir), siguiente y repetir; debajo Letra, Cola, Detalles,
- * Me gusta y Temporizador.
- */
-@Composable
-private fun TvMusicPlayer(
-    starred: Boolean?, onStar: (Boolean) -> Unit, onLyrics: () -> Unit, onQueue: () -> Unit, onDetails: () -> Unit, onSleep: () -> Unit, sleepLabel: String?,
-) {
-    val player = LocalPlayer.current
-    val now = player.current ?: return
-    val c = MaterialTheme.colorScheme
-    val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    LaunchedEffect(Unit) { suspendRunCatching { playFocus.requestFocus() } }
-    Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxSize().padding(start = 60.dp, end = 60.dp, top = 56.dp), verticalAlignment = Alignment.Top) {
-            Cover(now.cover, Modifier.size(300.dp).shadow(24.dp, RoundedCornerShape(28.dp)), RoundedCornerShape(28.dp))
-            Column(Modifier.weight(1f).padding(start = 40.dp, top = 16.dp)) {
-                Text(now.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight(700)), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(now.artist, fontFamily = GoogleSans, fontSize = 18.sp, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                Text(now.album, fontFamily = GoogleSans, fontSize = 15.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-                MusicSeek(Modifier.padding(top = 36.dp))
-                Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TvRound(Icons.Rounded.Shuffle, "Shuffle", player::toggleShuffle, 48.dp, tint = if (player.shuffle) c.primary else c.onSurfaceVariant)
-                    TvRound(Icons.Rounded.SkipPrevious, "Previous", player::previous, 56.dp)
-                    TvRound(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) "Pause" else "Play", player::toggle, 76.dp,
-                        main = true, modifier = Modifier.focusRequester(playFocus))
-                    TvRound(Icons.Rounded.SkipNext, "Next", player::next, 56.dp, enabled = player.hasNext)
-                    TvRound(if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Repeat", player::cycleRepeat, 48.dp,
-                        tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) c.primary else c.onSurfaceVariant)
-                }
-                player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)) }
-            }
-        }
-        Row(Modifier.align(Alignment.BottomStart).padding(start = 60.dp, end = 60.dp, bottom = 36.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TvChip(Icons.Outlined.Lyrics, "Lyrics", onLyrics)
-            TvChip(Icons.AutoMirrored.Rounded.QueueMusic, "Up next", onQueue)
-            TvChip(Icons.Outlined.Info, "Details", onDetails)
-            if (starred != null) TvChip(if (starred) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (starred) "Liked" else "Like", { onStar(!starred) })
-            Spacer(Modifier.weight(1f))
-            TvChip(Icons.Outlined.Bedtime, sleepLabel ?: "Sleep", onSleep)
-        }
-    }
-}
 
 /** Botón redondo de la tele: translúcido y blanco con el foco; el principal, del color de la portada. */
 @Composable
@@ -519,13 +356,13 @@ internal fun TvRound(
 
 /** Píldora con icono y texto de la tele (Letra, Cola…): blanca con el foco. */
 @Composable
-internal fun TvChip(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun TvChip(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     Surface(onClick = onClick, interactionSource = source, shape = RoundedCornerShape(22.dp),
         color = if (focused) c.onSurface else c.onSurface.copy(alpha = 0.08f), contentColor = if (focused) c.surface else c.onSurface,
-        modifier = Modifier.height(44.dp)) {
+        modifier = modifier.height(44.dp)) {
         Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, Modifier.size(20.dp)); Text(label, fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp))
         }

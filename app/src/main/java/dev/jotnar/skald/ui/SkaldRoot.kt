@@ -65,7 +65,6 @@ import dev.jotnar.skald.ui.books.PodcastDetailViewModel
 import dev.jotnar.skald.ui.books.PodcastsScreen
 import dev.jotnar.skald.ui.books.PodcastsViewModel
 import dev.jotnar.skald.ui.player.LocalPlayer
-import dev.jotnar.skald.ui.player.LyricsScreen
 import dev.jotnar.skald.ui.player.QueueScreen
 import dev.jotnar.skald.ui.search.SearchScreen
 import dev.jotnar.skald.ui.downloads.DownloadsScreen
@@ -91,7 +90,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class AlbumKey(val id: String) : NavKey
 @Serializable data class ArtistKey(val id: String) : NavKey
 @Serializable data object NowPlayingKey : NavKey
-@Serializable data object LyricsKey : NavKey
 @Serializable data class BookKey(val id: String) : NavKey
 @Serializable data class PodcastKey(val id: String) : NavKey
 @Serializable data object QueueKey : NavKey
@@ -124,7 +122,9 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     val phone = dev.jotnar.skald.ui.rd.isPhone()
     // Tablet: el reproductor se abre en un panel a la derecha y lo de detrás sigue usable (como Voxtrona).
-    val wide = dev.jotnar.skald.ui.rd.rdWide()
+    val layout = dev.jotnar.skald.ui.components.LocalLayout.current
+    // Solo con sitio para las dos cosas (tablet en horizontal); en vertical se abre a pantalla completa.
+    val wide = layout.expanded && !layout.tv
     var sidePlayer by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val showPlayer: () -> Unit = { if (wide) sidePlayer = true else backStack.add(NowPlayingKey) }
     // Al girar: el panel pasa a pantalla completa y al revés.
@@ -132,7 +132,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
         if (!wide && sidePlayer) { sidePlayer = false; if (backStack.lastOrNull() !is NowPlayingKey) backStack.add(NowPlayingKey) }
         if (wide && backStack.lastOrNull() is NowPlayingKey) { backStack.removeAt(backStack.lastIndex); sidePlayer = true }
     }
-    if (player.current == null && sidePlayer) LaunchedEffect(Unit) { sidePlayer = false }
+    // Con una espera: al girar, lo que suena tarda un momento en volver y el panel no debe cerrarse.
+    if (player.current == null && sidePlayer) LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); sidePlayer = false }
 
     // Configuración inicial: servidor de música → Audiobookshelf → música del teléfono → inicio.
     fun setupSteps(chosen: Sources): List<NavKey> {
@@ -148,7 +149,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
 
     fun open(key: NavKey) {
         // Desde el reproductor, ir a un álbum/artista cierra antes el reproductor.
-        while (backStack.lastOrNull().let { it is NowPlayingKey || it is LyricsKey || it is QueueKey }) backStack.removeAt(backStack.lastIndex)
+        while (backStack.lastOrNull().let { it is NowPlayingKey || it is QueueKey }) backStack.removeAt(backStack.lastIndex)
         backStack.add(key)
     }
     // Teléfono: barra plegada (pestaña actual, mini reproductor y buscar) en las pantallas de detalle.
@@ -173,6 +174,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     dev.jotnar.skald.ui.theme.CoverTheme(player.current?.cover.takeIf { phone }, dark = baseDark, style = com.materialkolor.PaletteStyle.TonalSpot) {
     androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight()) {
+    // Con el panel abierto, la barra de abajo no repite el mini reproductor.
+    androidx.compose.runtime.CompositionLocalProvider(dev.jotnar.skald.ui.rd.LocalSidePlayerOpen provides (wide && sidePlayer)) {
     NavDisplay(
         backStack = backStack,
         onBack = back,
@@ -200,8 +203,6 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 }
                 val offline by graph.cache.offline.collectAsStateWithLifecycle()
                 val homeVm = viewModel(key = "home") { HomeViewModel(graph.music, graph.books, graph.history, graph.settings) }
-                val musicAcct by graph.accounts.musicServer.collectAsStateWithLifecycle(initialValue = null)
-                val absAcct by graph.accounts.audiobookshelf.collectAsStateWithLifecycle(initialValue = null)
                 val booksVm = viewModel(key = "books" + (absLibrary?.account?.id ?: "")) { BooksViewModel(graph.books, graph.settings) }
                 val podcastsVm = viewModel(key = "podcasts" + (absLibrary?.account?.id ?: "")) { PodcastsViewModel(graph.books, graph.settings) }
                 val replayVm = viewModel(key = "replay") { dev.jotnar.skald.ui.rd.ReplayViewModel(graph.replay, graph.books, absConnected) }
@@ -214,13 +215,11 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         }
                     },
                     onOpenSettings = { backStack.add(SettingsKey) },
-                    avatar = (musicAcct?.username?.takeIf { it.isNotBlank() } ?: absAcct?.username)?.firstOrNull()?.uppercase(),
                     onDownloads = { backStack.add(DownloadsKey) },
                     onSearch = { backStack.add(SearchKey) },
                     offline = offline.isNotEmpty(),
                     showBooks = absShow.books,
                     showPodcasts = absShow.podcasts,
-                    miniPlayer = mini,
                     onOpenPlayer = showPlayer,
                     home = { padding, selectTab -> signInAgain {
                         val update by graph.updates.available.collectAsStateWithLifecycle(initialValue = null)
@@ -248,6 +247,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                             onBook = { open(BookKey(it)) },
                             onPodcast = { open(PodcastKey(it)) },
                             onPodcastsTab = { selectTab(3) },
+                            onOpenPlayer = showPlayer,
                             onSettings = { backStack.add(SettingsKey) },
                             onDownloads = { backStack.add(DownloadsKey) },
                             contentPadding = padding,
@@ -267,44 +267,19 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                             )
                             return@MainShell
                         }
-                        // Tablet/tele en horizontal: biblioteca a la izquierda y el álbum al lado (lienzo "14 · Tablet").
-                        // En la tele no: biblioteca a pantalla completa y el álbum en su propia pantalla (lienzo "16 · TV").
-                        val expanded = dev.jotnar.skald.ui.components.LocalLayout.current.let { it.expanded && !it.tv }
-                        var paneAlbum by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
-                        val library: @Composable (androidx.compose.ui.Modifier) -> Unit = { m ->
-                            androidx.compose.foundation.layout.Box(m) {
-                                MusicScreen(
-                                    vm = library,
-                                    serverConnected = server != null && sources.server,
-                                    localEnabled = sources.local,
-                                    mixed = localOptions.mixed,
-                                    onAlbum = { if (expanded) paneAlbum = it else open(AlbumKey(it)) },
-                                    onArtist = { open(ArtistKey(it)) },
-                                    onPlaylist = { open(PlaylistKey(it)) },
-                                    contentPadding = padding,
-                                    onSmart = { open(SmartListKey(it)) },
-                                    onNewSmart = { open(SmartEditKey(it, isNew = true)) },
-                                )
-                            }
-                        }
-                        if (!expanded) library(androidx.compose.ui.Modifier)
-                        else androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxSize()) {
-                            androidx.compose.runtime.CompositionLocalProvider(
-                                dev.jotnar.skald.ui.components.LocalListPane provides true,
-                                dev.jotnar.skald.ui.components.LocalSelectedAlbum provides paneAlbum,
-                            ) { library(androidx.compose.ui.Modifier.width(472.dp)) }
-                            val id = paneAlbum
-                            if (id == null) androidx.compose.foundation.layout.Box(
-                                androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 16.dp, bottom = padding.calculateBottomPadding()),
-                                contentAlignment = androidx.compose.ui.Alignment.Center,
-                            ) {
-                                androidx.compose.material3.Text("Pick an album to see its songs here.", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else {
-                                val vm = viewModel(key = id) { AlbumViewModel(graph.music, id, graph.albumFacts) }
-                                dev.jotnar.skald.ui.music.AlbumPane(vm, onArtist = { open(ArtistKey(it)) },
-                                    modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 4.dp))
-                            }
-                        }
+                        // Tele: biblioteca a pantalla completa y el álbum en su propia pantalla.
+                        MusicScreen(
+                            vm = library,
+                            serverConnected = server != null && sources.server,
+                            localEnabled = sources.local,
+                            mixed = localOptions.mixed,
+                            onAlbum = { open(AlbumKey(it)) },
+                            onArtist = { open(ArtistKey(it)) },
+                            onPlaylist = { open(PlaylistKey(it)) },
+                            contentPadding = padding,
+                            onSmart = { open(SmartListKey(it)) },
+                            onNewSmart = { open(SmartEditKey(it, isNew = true)) },
+                        )
                     },
                     books = { padding ->
                         if (phone) signInAgain { dev.jotnar.skald.ui.rd.RdBooksTab(booksVm, absConnected, offline.isNotEmpty(), onBook = { open(BookKey(it)) }, contentPadding = padding) }
@@ -369,7 +344,6 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     repo = graph.music,
                     settings = graph.settings,
                     onClose = back,
-                    onLyrics = { backStack.add(LyricsKey) },
                     onQueue = { backStack.add(QueueKey) },
                     onArtist = { open(ArtistKey(it)) },
                     onAlbum = { open(AlbumKey(it)) },
@@ -463,10 +437,6 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
             entry<EqKey> { dev.jotnar.skald.ui.sound.EqScreen(graph, onBack = back, onDevices = { backStack.add(DevicesKey) }) }
             entry<DevicesKey> { dev.jotnar.skald.ui.sound.DevicesScreen(graph, onBack = back) }
             entry<QueueKey>(metadata = slideUp) { QueueScreen(onClose = back, settings = graph.settings) }
-            entry<LyricsKey>(metadata = slideUp) {
-                val music by graph.settings.music.collectAsStateWithLifecycle(initialValue = null)
-                music?.let { LyricsScreen(graph.music, onClose = back, online = it.lyricsOnline, translations = graph.translations, settings = graph.settings) }
-            }
             entry<SettingsKey> {
                 if (phone) dev.jotnar.skald.ui.rd.RdSettings(
                     graph, onBack = back, onSection = { sec, t -> backStack.add(SettingsSectionKey(sec, t)) },
@@ -533,13 +503,15 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
         },
     )
     }
+    }
+    val sideWidth = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1200) 440.dp else 400.dp
     androidx.compose.animation.AnimatedVisibility(
         wide && sidePlayer && player.current != null,
         enter = androidx.compose.animation.expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = androidx.compose.ui.Alignment.Start) + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.shrinkHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec(), shrinkTowards = androidx.compose.ui.Alignment.Start) + androidx.compose.animation.fadeOut(),
     ) {
         androidx.compose.foundation.layout.Box(
-            androidx.compose.ui.Modifier.width(400.dp).fillMaxHeight()
+            androidx.compose.ui.Modifier.width(sideWidth).fillMaxHeight()
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)),
         ) {
             val playing = player.current

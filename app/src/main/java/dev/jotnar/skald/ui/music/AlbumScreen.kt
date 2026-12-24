@@ -63,21 +63,6 @@ import dev.jotnar.skald.ui.components.rise
 import dev.jotnar.skald.ui.player.LocalPlayer
 import dev.jotnar.skald.ui.theme.CoverTheme
 
-/** Álbum en el panel de la derecha (tablet y tele, al lado de la biblioteca). */
-@Composable
-fun AlbumPane(vm: AlbumViewModel, onArtist: (String) -> Unit, modifier: Modifier = Modifier) {
-    val detail = (vm.state as? Loadable.Ready)?.value
-    CoverTheme(detail?.album?.cover, dark = true) {
-        androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(28.dp), modifier = modifier) {
-            when (val s = vm.state) {
-                Loadable.Loading -> CenteredLoading()
-                is Loadable.Failed -> ErrorMessage(s.message, vm::load)
-                is Loadable.Ready -> AlbumContent(s.value, PaddingValues(top = 8.dp), onArtist, pane = true)
-            }
-        }
-    }
-}
-
 /** Álbum: portada grande, datos, Play / Shuffle y lista de canciones, con los colores de la portada. */
 @Composable
 fun AlbumScreen(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, bottomBar: @Composable () -> Unit) {

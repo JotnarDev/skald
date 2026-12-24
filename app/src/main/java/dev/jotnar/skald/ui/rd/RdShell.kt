@@ -38,7 +38,7 @@ class BarFold : NestedScrollConnection {
 /** Relleno de abajo para las listas: la barra desplegada, la del sistema y un poco de aire. */
 @Composable
 fun rdBottomPadding(): androidx.compose.ui.unit.Dp {
-    val mini = LocalPlayer.current.current != null
+    val mini = LocalPlayer.current.current != null && !LocalSidePlayerOpen.current
     return WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 8.dp + rdBarHeight(false, mini) + 20.dp
 }
 

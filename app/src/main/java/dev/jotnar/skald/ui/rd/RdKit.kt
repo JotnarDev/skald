@@ -101,6 +101,9 @@ fun rdCenterPad(available: Dp, max: Dp = 760.dp): Dp = if (rdWide()) ((available
 @Composable
 fun rdWide(): Boolean = LocalLayout.current.let { it.wide && !it.tv }
 
+/** Tablet: el reproductor está abierto en el panel lateral (la barra no repite el mini reproductor). */
+val LocalSidePlayerOpen = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 val ColorScheme.bg get() = background
 val ColorScheme.s1 get() = surfaceContainerLow
 val ColorScheme.s2 get() = surfaceContainerHigh

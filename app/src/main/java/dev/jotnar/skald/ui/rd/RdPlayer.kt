@@ -305,9 +305,11 @@ private fun CompactHeader(cover: String?, title: String, sub: String, onBack: ()
 @Composable
 private fun PlayerHero(cover: String?, label: String, onClose: () -> Unit, onMore: () -> Unit, drag: DragClose, modifier: Modifier) {
     val m = MaterialTheme.motionScheme
-    Box(modifier.fillMaxWidth().clipToBounds().dragToClose(drag, onClose)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().clipToBounds().dragToClose(drag, onClose)) {
+        // Tablet en vertical: la portada llena todo el hueco (con 520 dp quedaba una franja arriba).
+        val height = if (maxWidth >= 600.dp) maxOf(520.dp, maxHeight) else 520.dp
         AnimatedContent(cover, transitionSpec = { fadeIn(m.slowEffectsSpec()) togetherWith fadeOut(m.slowEffectsSpec()) }, label = "hero", modifier = Modifier.align(Alignment.BottomCenter)) { url ->
-            RdHeroImage(url, 520.dp, 330.dp, placeholder = Icons.Rounded.MusicNote)
+            RdHeroImage(url, height, height - 190.dp, placeholder = Icons.Rounded.MusicNote)
         }
         Row(Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             RdScrimButton(Icons.Rounded.KeyboardArrowDown, "Close", onClose)

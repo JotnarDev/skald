@@ -37,12 +37,6 @@ fun ProvideWindowLayout(content: @Composable () -> Unit) {
     }
 }
 
-/** Dentro del panel de biblioteca (al lado del álbum): rejilla más estrecha. */
-val LocalListPane = staticCompositionLocalOf { false }
-
-/** Álbum abierto en el panel de al lado (se marca en la rejilla). */
-val LocalSelectedAlbum = staticCompositionLocalOf<String?> { null }
-
 /**
  * Marco visible cuando el elemento tiene el foco (mando de la tele, teclado): las portadas no
  * llevan ripple, así que sin esto no se sabría dónde está el cursor.

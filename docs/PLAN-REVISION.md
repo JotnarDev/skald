@@ -49,7 +49,10 @@ Visto en los emuladores de demo (2026-12-23): interruptor "Check for new version
 
 - [ ] Textos a `strings.xml` y traducción al español
 - [ ] Accesibilidad
-- [ ] B5: pantallas `ui/rd` en tablet y TV, borrando las antiguas
+- [x] B5 (2026-12-24, sin publicar): TV con Inicio y reproductor de música nuevos (propuesta aprobada); tablet con
+  el panel solo en horizontal y barra ancha en vertical; borradas las ramas de móvil/tablet de las pantallas
+  antiguas. Álbum, artista, biblioteca, libros, búsqueda y ajustes de TV conservan su diseño. Probado en
+  emuladores de demo; falta en la tele y la tablet reales
 - [ ] Transición de elemento compartido, retroceso predictivo, hápticos
 
 ## Para después

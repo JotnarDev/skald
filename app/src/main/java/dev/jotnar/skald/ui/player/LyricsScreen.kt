@@ -78,126 +78,13 @@ import kotlinx.coroutines.launch
 /** Tamaños de letra que alterna el botón "Text size". */
 private val LYRIC_SIZES = listOf(0.85f, 1f, 1.2f)
 
-/**
- * Letra (lienzo "Lyrics", aprobado) sobre la portada desenfocada y oscurecida con su color. Si está
- * sincronizada, la línea actual se ilumina y crece, las ya cantadas se apagan y la lista sube al ritmo;
- * tocar una línea salta a ese momento. Abajo, barra ondulada y controles.
- */
-@Composable
-fun LyricsScreen(
-    repo: MusicRepository, onClose: () -> Unit, online: Boolean = false,
-    translations: dev.jotnar.skald.data.music.TranslationSource? = null, settings: dev.jotnar.skald.data.settings.SettingsStore? = null,
-) {
-    val player = LocalPlayer.current
-    val now = player.current ?: run { LaunchedEffect(Unit) { kotlinx.coroutines.delay(1500); onClose() } /* al girar, el reproductor tarda en reconectarse */; return }
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val durationMs = player.durationMs
-    val lyrics by produceState<Result<Lyrics?>?>(null, now.id, online) {
-        value = suspendRunCatching { repo.lyrics(now.id, now.title, now.artist, now.album, durationMs, online) }
-    }
-    val fromServer = !now.id.startsWith(LOCAL)
-    var starred by remember(now.id) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(now.id) { starred = repo.songInfo(now.id)?.starred }
-    var size by rememberSaveable { mutableIntStateOf(1) }
-    val tr = rememberTranslation(translations, settings, now.artist, now.album, now.title)
-    CoverTheme(now.cover) {
-        val c = MaterialTheme.colorScheme
-        val m = MaterialTheme.motionScheme
-        val l = lyrics?.getOrNull()
-        Surface(color = c.surface, modifier = Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) {
-            Cover(now.cover, Modifier.fillMaxSize().blur(72.dp).graphicsLayer { scaleX = 1.6f; scaleY = 1.6f })
-            Box(Modifier.fillMaxSize().background(c.surface.copy(alpha = 0.62f)))
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Back to player") }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Lyrics", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(600))
-                        if (l != null) Text((if (l.synced) "Synced" else "Not synced") + (l.source?.let { " · from $it" } ?: ""), fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant)
-                    }
-                    // Solo si Music Tags tiene traducción de esta canción (y no es del mismo idioma).
-                    if (tr.available) IconButton(onClick = tr.toggle) {
-                        Icon(Icons.Rounded.Translate, contentDescription = if (tr.show) "Hide translation" else "Show translation", tint = if (tr.show) c.primary else c.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { size = (size + 1) % LYRIC_SIZES.size }) { Icon(Icons.Outlined.TextFields, contentDescription = "Text size") }
-                }
-                Row(Modifier.padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Cover(now.cover, Modifier.size(48.dp), RoundedCornerShape(12.dp))
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(now.title, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight(600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(now.artist, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (fromServer) IconButton(onClick = {
-                        val on = starred != true
-                        starred = on
-                        scope.launch {
-                            suspendRunCatching { repo.setStarred(now.id, on) }.onFailure {
-                                starred = !on
-                                Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }, enabled = starred != null) {
-                        Icon(
-                            if (starred == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = if (starred == true) "Remove from favourites" else "Add to favourites",
-                            tint = if (starred == true) FavoriteRed else c.onSurfaceVariant,
-                        )
-                    }
-                }
-                Box(Modifier.weight(1f)) {
-                    when (val r = lyrics) {
-                        null -> CenteredLoading()
-                        else -> if (l == null) Text(
-                            if (r.isFailure) "Couldn't load the lyrics." else "No lyrics for this song.",
-                            color = c.onSurfaceVariant, modifier = Modifier.align(Alignment.Center),
-                        ) else LyricLines(l, LYRIC_SIZES[size], translation = tr.shown)
-                    }
-                }
-                // Lienzo "Lyrics found on LRCLIB" (aprobado): de dónde salió y qué se envió.
-                if (l?.source != null) Row(
-                    Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                        .background(c.surfaceContainer.copy(alpha = 0.85f)).padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(Icons.Outlined.Public, contentDescription = null, tint = c.primary)
-                    Text("Your server had none, so Skald found these on ${l.source}. Only the title, artist, album and length were sent.",
-                        fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
-                }
-                AnimatedVisibility(l?.synced == true) {
-                    Row(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Outlined.TouchApp, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                        Text("Tap a line to jump to it", fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant)
-                    }
-                }
-                val position by player.rememberPosition(200)
-                var drag by remember { mutableStateOf<Float?>(null) }
-                val duration = player.durationMs
-                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp)) {
-                    WaveSeek(
-                        progress = if (duration > 0) position.toFloat() / duration else 0f, playing = player.isPlaying,
-                        onSeek = { if (duration > 0) player.seekTo((it * duration).toLong()) }, onDrag = { drag = it },
-                    )
-                    SeekTimes(formatDuration(drag?.let { (it * duration).toLong() } ?: position), formatDuration(duration))
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SkipButton(Icons.Rounded.SkipPrevious, "Previous", player::previous, tint = Color.White, box = 56.dp, iconSize = 28.dp)
-                    PlayButton(player.isPlaying, player::toggle, size = 64.dp, icon = 36.dp)
-                    SkipButton(Icons.Rounded.SkipNext, "Next", player::next, tint = Color.White, box = 56.dp, iconSize = 28.dp, enabled = player.hasNext)
-                }
-            }
-        } }
-    }
-}
-
 /** Solo la letra (sin cabecera ni controles), para el panel del reproductor en tablet y tele. */
 @Composable
 fun LyricsPanel(
     repo: MusicRepository, online: Boolean, modifier: Modifier = Modifier,
     translations: dev.jotnar.skald.data.music.TranslationSource? = null, settings: dev.jotnar.skald.data.settings.SettingsStore? = null,
+    /** false (reproductor de la tele): las líneas no se pueden elegir y el mando no se pierde en ellas. */
+    interactive: Boolean = true,
 ) {
     val player = LocalPlayer.current
     val now = player.current ?: return
@@ -213,13 +100,15 @@ fun LyricsPanel(
             else -> if (l == null) Text(
                 if (r.isFailure) "Couldn't load the lyrics." else "No lyrics for this song.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Center),
-            ) else LyricLines(l, LYRIC_SIZES[0], translation = tr.shown)
+            ) else LyricLines(l, LYRIC_SIZES[0], translation = tr.shown, interactive = interactive)
         }
+        // La letra vino de fuera: se dice de dónde.
+        l?.source?.let { Text("From $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.TopEnd)) }
     }
 }
 
 @Composable
-fun LyricLines(l: Lyrics, scaleText: Float, start: androidx.compose.ui.unit.Dp = 28.dp, translation: dev.jotnar.skald.data.music.Translation? = null) {
+fun LyricLines(l: Lyrics, scaleText: Float, start: androidx.compose.ui.unit.Dp = 28.dp, translation: dev.jotnar.skald.data.music.Translation? = null, interactive: Boolean = true) {
     val player = LocalPlayer.current
     val c = MaterialTheme.colorScheme
     val m = MaterialTheme.motionScheme
@@ -242,7 +131,7 @@ fun LyricLines(l: Lyrics, scaleText: Float, start: androidx.compose.ui.unit.Dp =
                 // La línea actual pasa de 24 a 30 sp (el texto se recoloca, no se monta sobre las demás).
                 val grow by animateFloatAsState(if (active) 1f else 0f, m.defaultSpatialSpec(), label = "s")
                 val under = pairing?.under?.getOrNull(i)
-                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().clickable(enabled = line.startMs != null) { line.startMs?.let(player::seekTo) }.padding(bottom = 18.dp)) {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().then(if (interactive) Modifier.clickable(enabled = line.startMs != null) { line.startMs?.let(player::seekTo) } else Modifier).padding(bottom = 18.dp)) {
                     Text(
                         line.text.ifBlank { "♪" },
                         fontFamily = GoogleSansRounded,

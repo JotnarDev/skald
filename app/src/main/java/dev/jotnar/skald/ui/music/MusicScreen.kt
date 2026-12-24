@@ -6,8 +6,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 
 import dev.jotnar.skald.ui.components.focusFrame
-import dev.jotnar.skald.ui.components.LocalSelectedAlbum
-import dev.jotnar.skald.ui.components.LocalListPane
 import dev.jotnar.skald.ui.smart.smartListsSection
 import dev.jotnar.skald.ui.player.graph
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -273,7 +271,7 @@ private fun AlbumsView(
             Row(Modifier.fillMaxSize()) {
             LazyVerticalGrid(
                 state = gridState,
-                columns = if (grid) GridCells.Adaptive(if (tv) 118.dp else if (LocalListPane.current) 124.dp else 160.dp) else GridCells.Fixed(1),
+                columns = if (grid) GridCells.Adaptive(if (tv) 118.dp else 160.dp) else GridCells.Fixed(1),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = padding.calculateBottomPadding() + 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (tv) 20.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(if (grid) if (tv) 22.dp else 16.dp else 4.dp),
@@ -342,7 +340,7 @@ fun AlbumTile(a: Album, modifier: Modifier = Modifier, width: Dp? = null, onClic
         modifier.then(if (width != null) Modifier.width(width) else Modifier).graphicsLayer { scaleX = scale; scaleY = scale }
             .clickable(interactionSource = source, indication = null, onClick = onClick),
     ) {
-        Cover(a.cover, Modifier.fillMaxWidth().aspectRatio(1f).focusFrame(source, RoundedCornerShape(20.dp), selected = a.id == LocalSelectedAlbum.current), RoundedCornerShape(20.dp))
+        Cover(a.cover, Modifier.fillMaxWidth().aspectRatio(1f).focusFrame(source, RoundedCornerShape(20.dp)), RoundedCornerShape(20.dp))
         Text(a.title, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(listOfNotNull(a.artist, a.year?.toString()).joinToString(" · "), fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

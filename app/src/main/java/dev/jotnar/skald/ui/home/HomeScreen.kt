@@ -60,9 +60,16 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.OpenInFull
+import dev.jotnar.skald.ui.player.rememberPosition
+import dev.jotnar.skald.ui.player.rememberGlobalSec
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -99,6 +106,7 @@ fun HomeScreen(
     onBook: (String) -> Unit,
     onPodcast: (String) -> Unit,
     onPodcastsTab: () -> Unit,
+    onOpenPlayer: () -> Unit,
     onSettings: () -> Unit,
     onDownloads: () -> Unit,
     contentPadding: PaddingValues,
@@ -108,14 +116,17 @@ fun HomeScreen(
     LaunchedEffect(sources) { vm.show(sources) }
     if (!sources.any) { NothingConnected(onSettings); return }
     val player = LocalPlayer.current
+    val playing = player.current
     val downloadsRepo = dev.jotnar.skald.ui.components.LocalDownloads.current
     val allDownloads by (downloadsRepo?.groups ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())).collectAsStateWithLifecycle()
     val downloaded = allDownloads.filter { it.complete }
     // La tarjeta llega cuando la lista ya está puesta y se colaría por encima, fuera de la pantalla.
     val list = rememberLazyListState()
+    // El foco va a "Sonando ahora" solo al entrar: la lista recompone la tarjeta al volver a subir.
+    var heroFocused by remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(update != null) { if (update != null && list.firstVisibleItemIndex <= 1) list.scrollToItem(0) }
     dev.jotnar.skald.ui.components.RefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
-        val empty = vm.continueItems.isEmpty() && vm.recentlyPlayed.isEmpty() && vm.recentlyAdded.isEmpty() && vm.newEpisodes.isEmpty() && downloaded.isEmpty()
+        val empty = playing == null && vm.continueItems.isEmpty() && vm.recentlyPlayed.isEmpty() && vm.recentlyAdded.isEmpty() && vm.newEpisodes.isEmpty() && downloaded.isEmpty()
         when {
             vm.loading && empty -> CenteredLoading()
             empty -> NothingYet()
@@ -125,6 +136,7 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (update != null) item(key = "update") { UpdateCard(update, onDismissUpdate, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
+                if (playing != null) item(key = "now") { NowHero(playing, onOpenPlayer, focusOnEntry = { !heroFocused.also { heroFocused = true } }) }
                 var section = 0
                 if (vm.continueItems.isNotEmpty()) {
                     val n = section++
@@ -136,7 +148,7 @@ fun HomeScreen(
                             LaunchedEffect(shown.firstOrNull()?.key()) { row.animateScrollToItem(0) }
                             LazyRow(state = row, contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(shown, key = { it.key() }) { c ->
-                                    ContinueCard(c, vm, Modifier.animateItem(), onAlbum, onBook, onPodcast)
+                                    ContinueCard(c, vm, Modifier.animateItem())
                                 }
                             }
                         }
@@ -208,18 +220,17 @@ private fun AlbumShelf(index: Int, title: String, albums: List<Album>, onAlbum: 
 }
 
 @Composable
-private fun ContinueCard(c: ContinueItem, vm: HomeViewModel, modifier: Modifier, onAlbum: (String) -> Unit, onBook: (String) -> Unit, onPodcast: (String) -> Unit) {
+private fun ContinueCard(c: ContinueItem, vm: HomeViewModel, modifier: Modifier) {
     val player = LocalPlayer.current
     when (c) {
         is ContinueItem.Music -> {
             val t = c.last.current ?: return
             val playing = player.current?.id == t.id
             val frac = if (t.durationMs > 0) c.last.positionMs.toDouble() / t.durationMs else 0.0
-            CardBody(
+            TvContinueCard(
                 modifier, t.cover, Icons.Rounded.Album, "Music", t.title, t.artist,
                 Progress(c.last.positionMs / 1000.0, frac, false, c.last.at).takeIf { frac > 0.01 },
                 playing = playing, isPlaying = playing && player.isPlaying, starting = false,
-                onOpen = { t.albumId?.let(onAlbum) },
                 onPlay = { if (playing) player.toggle() else player.play(c.last.tracks, c.last.index, startMs = c.last.positionMs) },
             )
         }
@@ -229,14 +240,13 @@ private fun ContinueCard(c: ContinueItem, vm: HomeViewModel, modifier: Modifier,
             val itemId = ep?.let { i.podcast!!.id } ?: i.book!!.id
             val playing = if (ep != null) player.current?.absEpisodeId == ep.id else player.current?.absItemId == itemId && player.current?.absEpisodeId == null
             val progress = ep?.progress ?: i.book?.progress
-            CardBody(
+            TvContinueCard(
                 modifier, ep?.let { i.podcast!!.cover } ?: i.book!!.cover,
                 if (ep != null) Icons.Rounded.Podcasts else Icons.Rounded.AutoStories,
                 if (ep != null) "Podcast" else "Audiobook",
                 ep?.title ?: i.book!!.title,
                 remaining(ep?.durationSec ?: i.book!!.durationSec, progress),
                 progress, playing = playing, isPlaying = playing && player.isPlaying, starting = vm.starting == (ep?.id ?: itemId),
-                onOpen = { if (ep != null) onPodcast(itemId) else onBook(itemId) },
                 onPlay = { if (playing) player.toggle() else vm.start(itemId, ep?.id) { s, speed -> player.playSession(s, speed) } },
             )
         }
@@ -244,58 +254,44 @@ private fun ContinueCard(c: ContinueItem, vm: HomeViewModel, modifier: Modifier,
 }
 
 /**
- * Tarjeta de "Continue listening" (156 dp): portada con la etiqueta del tipo arriba a la izquierda
- * (barras si suena) y el botón de reproducir abajo a la derecha, todo en el color del tipo; debajo,
- * la barra de progreso, el título y lo que queda.
+ * "Sonando ahora" (propuesta de la tele aprobada el 24-12-2026): portada grande, título, progreso y
+ * los controles, con el foco en play/pausa al entrar.
  */
 @Composable
-private fun CardBody(
-    modifier: Modifier, cover: String?, icon: ImageVector, label: String, title: String, subtitle: String, progress: Progress?,
-    playing: Boolean, isPlaying: Boolean, starting: Boolean, onOpen: () -> Unit, onPlay: () -> Unit,
-) {
-    if (dev.jotnar.skald.ui.components.LocalLayout.current.tv) {
-        TvContinueCard(modifier, cover, icon, label, title, subtitle, progress, playing, isPlaying, starting, onPlay)
-        return
-    }
-    val c = MaterialTheme.colorScheme
-    val source = remember { MutableInteractionSource() }
-    val scale by pressScale(source)
-    Column(
-        modifier.width(156.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-            .clickable(interactionSource = source, indication = null, onClick = onOpen),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box {
-            Cover(cover, Modifier.size(156.dp).focusFrame(source, RoundedCornerShape(20.dp)), RoundedCornerShape(20.dp), icon)
-            Row(
-                Modifier.padding(8.dp).height(26.dp).background(c.surface, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (playing) Box(Modifier.padding(end = 4.dp).size(16.dp), contentAlignment = Alignment.Center) { EqualizerBars(c.primary, isPlaying) }
-                else Icon(icon, null, tint = c.primary, modifier = Modifier.padding(end = 4.dp).size(16.dp))
-                Text(label, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight(600), color = c.primary)
-            }
-            val corner by animateDpAsState(if (isPlaying) 22.dp else 14.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "cardPlay")
-            Surface(
-                onClick = onPlay, shape = RoundedCornerShape(corner), color = c.primary, contentColor = c.surface,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    when {
-                        starting -> LoadingIndicator(Modifier.size(28.dp), color = c.surface)
-                        isPlaying -> Icon(Icons.Rounded.Pause, contentDescription = "Pause", modifier = Modifier.size(26.dp))
-                        else -> Icon(Icons.Rounded.PlayArrow, contentDescription = if (progress != null) "Resume" else "Play", modifier = Modifier.size(26.dp))
-                    }
+private fun NowHero(now: dev.jotnar.skald.ui.player.NowPlaying, onOpenPlayer: () -> Unit, focusOnEntry: () -> Boolean) {
+    val player = LocalPlayer.current
+    val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    // Arriba del todo: sin esto, ▲ (y ▶ desde el último botón) saltaban al menú lateral.
+    val top = Modifier.focusProperties { up = androidx.compose.ui.focus.FocusRequester.Cancel }
+    val end = top.focusProperties { right = androidx.compose.ui.focus.FocusRequester.Cancel }
+    LaunchedEffect(Unit) { if (focusOnEntry()) dev.jotnar.skald.core.suspendRunCatching { playFocus.requestFocus() } }
+    val position by player.rememberPosition(500)
+    val global by player.rememberGlobalSec(1000)
+    val progress = if (now.isSpoken && now.totalSec > 0) (global / now.totalSec).toFloat()
+        else if (player.durationMs > 0) position.toFloat() / player.durationMs else 0f
+    dev.jotnar.skald.ui.theme.CoverTheme(now.cover) {
+        val c = MaterialTheme.colorScheme
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp).background(c.surfaceContainerLow, RoundedCornerShape(28.dp)).padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Cover(now.cover, Modifier.size(168.dp), RoundedCornerShape(20.dp))
+            Column(Modifier.weight(1f).padding(start = 24.dp)) {
+                Text("Now playing" + now.album.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), fontFamily = GoogleSans, fontSize = 13.sp, fontWeight = FontWeight(600), color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(now.title, fontFamily = dev.jotnar.skald.ui.theme.GoogleSansRounded, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight(700), color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(now.artist, fontFamily = GoogleSans, fontSize = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.padding(top = 12.dp).fillMaxWidth(0.8f).height(5.dp).background(c.outlineVariant, RoundedCornerShape(5.dp))) {
+                    Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(5.dp).background(c.primary, RoundedCornerShape(5.dp)))
+                }
+                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    dev.jotnar.skald.ui.player.TvRound(
+                        if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) "Pause" else "Play", player::toggle, 56.dp,
+                        modifier = top.focusRequester(playFocus), main = true,
+                    )
+                    if (!now.isSpoken) dev.jotnar.skald.ui.player.TvRound(Icons.Rounded.SkipNext, "Next", player::next, 48.dp, modifier = top, enabled = player.hasNext)
+                    dev.jotnar.skald.ui.player.TvChip(Icons.Rounded.OpenInFull, "Open player", onOpenPlayer, end)
                 }
             }
-        }
-        val frac by animateFloatAsState((progress?.fraction ?: 0.0).toFloat().coerceIn(0f, 1f), MaterialTheme.motionScheme.slowEffectsSpec(), label = "cardProgress")
-        Box(Modifier.fillMaxWidth().height(4.dp).then(if (progress != null) Modifier.background(c.outlineVariant, RoundedCornerShape(4.dp)) else Modifier)) {
-            if (progress != null) Box(Modifier.fillMaxWidth(frac).height(4.dp).background(c.primary, RoundedCornerShape(4.dp)))
-        }
-        Column {
-            Text(title, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
