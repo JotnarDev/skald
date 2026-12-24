@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.sound
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,10 +59,10 @@ fun kindIcon(kind: String): ImageVector = when (kind) {
 
 /** Lo que cambia una salida, en pocas palabras ("Bass boost · Track · 4 s"), o "General settings". */
 fun EqState.summary(d: DeviceProfile): String = listOfNotNull(
-    d.eq?.let { if (it == DeviceProfile.OFF) "No EQ" else preset(it)?.name },
-    d.levelling?.let { if (it == Levelling.Off) "No levelling" else "Levelling ${it.name.lowercase()}" },
-    d.crossfade?.let { if (it == 0) "No crossfade" else "Crossfade $it s" },
-).joinToString(" · ").ifEmpty { "General settings" }
+    d.eq?.let { if (it == DeviceProfile.OFF) str(R.string.no_eq) else preset(it)?.name },
+    d.levelling?.let { if (it == Levelling.Off) str(R.string.no_levelling_2) else str(R.string.levelling_device, it.label.lowercase()) },
+    d.crossfade?.let { if (it == 0) str(R.string.no_crossfade) else str(R.string.crossfade_s, it) },
+).joinToString(" · ").ifEmpty { str(R.string.general_settings_2) }
 
 /** "Sound by device" (lienzo aprobado): cada salida guarda su ecualizador, nivelado y crossfade. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,25 +75,25 @@ fun DevicesScreen(graph: AppGraph, onBack: () -> Unit) {
     val others = state.devices.filter { it.key != state.current }.sortedByDescending { it.lastSeen }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Sound by device") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
+            title = { Text(str(R.string.sound_by_device)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) } },
         )
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
-                Text("Each output keeps its own equalizer, levelling and crossfade. Skald switches when you connect.",
+                Text(str(R.string.each_output_keeps_its_own_equalizer),
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
             }
             if (now != null) {
-                item { Label("Playing on") }
+                item { Label(str(R.string.playing_on)) }
                 item { DeviceRow(now, state.summary(now), true) { open = now.key } }
             }
             if (others.isNotEmpty()) {
-                item { Label("Seen before") }
+                item { Label(str(R.string.seen_before)) }
                 items(others, key = { it.key }) { d -> DeviceRow(d, state.summary(d), false) { open = d.key } }
             }
             item {
-                Text("New outputs start with your general settings.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                Text(str(R.string.new_outputs_start_with_your_general), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
             }
         }
@@ -110,8 +112,8 @@ private fun DeviceRow(d: DeviceProfile, summary: String, now: Boolean, onClick: 
         modifier = Modifier.clickable(onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = if (now) c.primaryContainer.copy(alpha = 0.4f) else c.surface),
         leadingContent = { Icon(kindIcon(d.kind), null, tint = if (now) c.primary else c.onSurfaceVariant) },
-        headlineContent = { Text(d.name) },
-        supportingContent = { Text("${d.kind} · $summary") },
+        headlineContent = { Text(deviceText(d.name)) },
+        supportingContent = { Text("${deviceText(d.kind)} · $summary") },
         trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
     )
 }
@@ -122,27 +124,27 @@ private fun DeviceSheet(graph: AppGraph, state: EqState, d: DeviceProfile, onDis
     val c = MaterialTheme.colorScheme
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-            Text(d.name, style = MaterialTheme.typography.titleLarge)
-            Text(d.kind, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            Text(deviceText(d.name), style = MaterialTheme.typography.titleLarge)
+            Text(deviceText(d.kind), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             @Composable fun group(title: String, content: @Composable () -> Unit) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = c.primary, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
             }
             @Composable fun chip(label: String, selected: Boolean, onClick: () -> Unit) = FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
-            group("Equalizer") {
-                chip("General", d.eq == null) { graph.eq.updateDevice(d.key) { it.copy(eq = null) } }
-                chip("Off", d.eq == DeviceProfile.OFF) { graph.eq.updateDevice(d.key) { it.copy(eq = DeviceProfile.OFF) } }
+            group(str(R.string.equalizer)) {
+                chip(str(R.string.general), d.eq == null) { graph.eq.updateDevice(d.key) { it.copy(eq = null) } }
+                chip(str(R.string.off), d.eq == DeviceProfile.OFF) { graph.eq.updateDevice(d.key) { it.copy(eq = DeviceProfile.OFF) } }
                 state.presets.forEach { p -> chip(p.name, d.eq == p.id) { graph.eq.updateDevice(d.key) { it.copy(eq = p.id) } } }
             }
-            group("Volume levelling") {
-                chip("General", d.levelling == null) { graph.eq.updateDevice(d.key) { it.copy(levelling = null) } }
-                Levelling.entries.forEach { l -> chip(l.name, d.levelling == l) { graph.eq.updateDevice(d.key) { it.copy(levelling = l) } } }
+            group(str(R.string.volume_levelling)) {
+                chip(str(R.string.general), d.levelling == null) { graph.eq.updateDevice(d.key) { it.copy(levelling = null) } }
+                Levelling.entries.forEach { l -> chip(l.label, d.levelling == l) { graph.eq.updateDevice(d.key) { it.copy(levelling = l) } } }
             }
-            group("Crossfade") {
-                chip("General", d.crossfade == null) { graph.eq.updateDevice(d.key) { it.copy(crossfade = null) } }
-                listOf(0, 2, 4, 6, 8, 12).forEach { s -> chip(if (s == 0) "Off" else "$s s", d.crossfade == s) { graph.eq.updateDevice(d.key) { it.copy(crossfade = s) } } }
+            group(str(R.string.crossfade)) {
+                chip(str(R.string.general), d.crossfade == null) { graph.eq.updateDevice(d.key) { it.copy(crossfade = null) } }
+                listOf(0, 2, 4, 6, 8, 12).forEach { s -> chip(if (s == 0) str(R.string.off) else "$s s", d.crossfade == s) { graph.eq.updateDevice(d.key) { it.copy(crossfade = s) } } }
             }
-            if (d.key != state.current) TextButton(onClick = { graph.eq.forget(d.key); onDismiss() }, modifier = Modifier.padding(top = 12.dp)) { Text("Forget this output") }
+            if (d.key != state.current) TextButton(onClick = { graph.eq.forget(d.key); onDismiss() }, modifier = Modifier.padding(top = 12.dp)) { Text(str(R.string.forget_this_output)) }
             Text(" ", Modifier.padding(bottom = 16.dp))
         }
     }

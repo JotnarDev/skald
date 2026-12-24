@@ -1,5 +1,6 @@
 package dev.jotnar.skald.widget
 
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.content.ComponentName
 import android.content.Context
@@ -145,7 +146,7 @@ class NowPlayingWidget : GlanceAppWidget() {
                 style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = if (big) 17.sp else 15.sp, fontWeight = FontWeight.Medium),
             )
             Text(
-                if (s.empty) "Tap ▶ to resume" else s.subtitle, maxLines = 1,
+                if (s.empty) str(R.string.tap_to_resume) else s.subtitle, maxLines = 1,
                 style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = if (big) 14.sp else 13.sp),
             )
         }
@@ -153,13 +154,13 @@ class NowPlayingWidget : GlanceAppWidget() {
 
     @Composable
     private fun Controls(s: NowPlaying, gap: Int) {
-        if (s.spoken) IconAction(R.drawable.ic_w_back, "Back 10 seconds", key(KeyEvent.KEYCODE_MEDIA_REWIND))
-        else IconAction(R.drawable.ic_w_prev, "Previous", key(KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+        if (s.spoken) IconAction(R.drawable.ic_w_back, str(R.string.back_10_seconds), key(KeyEvent.KEYCODE_MEDIA_REWIND))
+        else IconAction(R.drawable.ic_w_prev, str(R.string.previous), key(KeyEvent.KEYCODE_MEDIA_PREVIOUS))
         Spacer(GlanceModifier.width(gap.dp))
         PlayButton(s)
         Spacer(GlanceModifier.width(gap.dp))
-        if (s.spoken) IconAction(R.drawable.ic_w_forward, "Forward 30 seconds", key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD))
-        else IconAction(R.drawable.ic_w_next, "Next", key(KeyEvent.KEYCODE_MEDIA_NEXT))
+        if (s.spoken) IconAction(R.drawable.ic_w_forward, str(R.string.forward_30_seconds), key(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD))
+        else IconAction(R.drawable.ic_w_next, str(R.string.next), key(KeyEvent.KEYCODE_MEDIA_NEXT))
     }
 
     @Composable
@@ -167,7 +168,7 @@ class NowPlayingWidget : GlanceAppWidget() {
         Box(
             GlanceModifier.size(48.dp).cornerRadius(16.dp).background(GlanceTheme.colors.primary)
                 .clickable(key(if (s.playing) KeyEvent.KEYCODE_MEDIA_PAUSE else KeyEvent.KEYCODE_MEDIA_PLAY, foreground = !s.playing))
-                .semantics { contentDescription = if (s.playing) "Pause" else "Play" },
+                .semantics { contentDescription = if (s.playing) str(R.string.pause) else str(R.string.play) },
             contentAlignment = Alignment.Center,
         ) {
             Image(ImageProvider(if (s.playing) R.drawable.ic_w_pause else R.drawable.ic_w_play), contentDescription = null,

@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.components
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
@@ -39,25 +41,25 @@ fun UpdateCard(update: Update, onDismiss: () -> Unit, modifier: Modifier = Modif
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(Icons.Rounded.Update, contentDescription = null, tint = c.primary, modifier = Modifier.size(28.dp))
             Column {
-                Text("Skald ${update.version} is available", style = MaterialTheme.typography.titleMedium)
-                Text("You have ${update.current}", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                Text(str(R.string.skald_is_available, update.version), style = MaterialTheme.typography.titleMedium)
+                Text(str(R.string.you_have, update.current), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             val later = remember { MutableInteractionSource() }
             val get = remember { MutableInteractionSource() }
-            TextButton(onClick = onDismiss, interactionSource = later, modifier = Modifier.focusFrame(later, CircleShape)) { Text("Not now") }
+            TextButton(onClick = onDismiss, interactionSource = later, modifier = Modifier.focusFrame(later, CircleShape)) { Text(str(R.string.not_now)) }
             Button(
                 onClick = {
                     try {
                         context.startActivity(Intent(Intent.ACTION_VIEW, update.page.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     } catch (e: ActivityNotFoundException) {
                         // Muchas teles no traen navegador.
-                        Toast.makeText(context, "No browser here. Get it at ${update.page.removePrefix("https://")}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, str(R.string.no_browser_here_get_it_at, update.page.removePrefix("https://")), Toast.LENGTH_LONG).show()
                     }
                 },
                 interactionSource = get, modifier = Modifier.focusFrame(get, CircleShape),
-            ) { Text("Download") }
+            ) { Text(str(R.string.download_2)) }
         }
     }
 }

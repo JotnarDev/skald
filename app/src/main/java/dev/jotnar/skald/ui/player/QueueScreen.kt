@@ -1,5 +1,10 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import dev.jotnar.skald.ui.components.a11yReorder
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.PauseCircle
@@ -83,15 +88,15 @@ fun QueueScreen(onClose: () -> Unit, settings: dev.jotnar.skald.data.settings.Se
         if (saveAs) dev.jotnar.skald.ui.playlists.AddToPlaylistSheet(player.queue.map { it.id }) { saveAs = false }
         Scaffold(topBar = {
             TopAppBar(
-                title = { Text("Queues") },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close") } },
+                title = { Text(str(R.string.queues)) },
+                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = str(R.string.close)) } },
                 actions = {
                     if (tab == 0 && musicLive) {
                         val ids = player.queue.map { it.id }
                         if (dev.jotnar.skald.ui.playlists.canAddToPlaylist(ids) && dev.jotnar.skald.ui.playlists.LocalMusic.current != null)
-                            IconButton(onClick = { saveAs = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = "Save queue as playlist") }
+                            IconButton(onClick = { saveAs = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = str(R.string.save_queue_as_playlist)) }
                         IconButton(onClick = player::toggleShuffle) {
-                            Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle", tint = if (player.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Rounded.Shuffle, contentDescription = str(R.string.shuffle), tint = if (player.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
@@ -114,8 +119,8 @@ fun QueueTabs(tab: Int, onTab: (Int) -> Unit, settings: dev.jotnar.skald.data.se
         val musicCount = if (musicLive) player.queue.size else last?.tracks?.size ?: 0
         val spokenCount = (if (spoken.now != null) 1 else 0) + spoken.upNext.size
         androidx.compose.material3.SecondaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
-            QueueTab("Music", musicCount, tab == 0) { onTab(0) }
-            QueueTab("Books & podcasts", spokenCount, tab == 1) { onTab(1) }
+            QueueTab(str(R.string.music), musicCount, tab == 0) { onTab(0) }
+            QueueTab(str(R.string.books_podcasts), spokenCount, tab == 1) { onTab(1) }
         }
         if (tab == 0) {
             if (musicLive) MusicQueueList(settings)
@@ -137,6 +142,7 @@ private fun QueueTab(label: String, count: Int, selected: Boolean, onClick: () -
 /** La cola de música que suena: tocar salta, deslizar quita, ☰ reordena (no con aleatorio). */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.MusicQueueList(settings: dev.jotnar.skald.data.settings.SettingsStore?) {
+    val haptics = LocalHapticFeedback.current
     val player = LocalPlayer.current
         val list = rememberLazyListState()
         // Copia local para mover filas mientras se arrastra; se sincroniza con el reproductor al soltar.
@@ -163,7 +169,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MusicQueueList(settin
                     val handle = Modifier.pointerInput(q.index, canDrag) {
                         if (!canDrag) return@pointerInput
                         detectVerticalDragGestures(
-                            onDragStart = { val p = items.indexOfFirst { it.index == q.index }; dragging = p; dragFrom = p; offset = 0f },
+                            onDragStart = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); val p = items.indexOfFirst { it.index == q.index }; dragging = p; dragFrom = p; offset = 0f },
                             onVerticalDrag = { change, dy ->
                                 change.consume()
                                 offset += dy
@@ -175,6 +181,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MusicQueueList(settin
                                 // Intercambia en la copia local y compensa el desplazamiento.
                                 items = items.toMutableList().apply { add(target.index, removeAt(cur)) }
                                 offset += (me.offset - target.offset)
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 dragging = target.index
                             },
                             onDragEnd = {
@@ -189,7 +196,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.MusicQueueList(settin
                         QueueRow(q, handle.takeIf { canDrag }) { player.jumpTo(q.index) }
                     }
                     Box(
-                        Modifier.zIndex(if (isDragged) 1f else 0f)
+                        Modifier.a11yReorder(
+                            up = { player.move(player.queue[pos].index, player.queue[pos - 1].index) }.takeIf { canDrag && pos > 0 && pos < player.queue.size },
+                            down = { player.move(player.queue[pos].index, player.queue[pos + 1].index) }.takeIf { canDrag && pos < player.queue.lastIndex },
+                        ).zIndex(if (isDragged) 1f else 0f)
                             .graphicsLayer { translationY = if (isDragged) offset else 0f }
                             .then(if (isDragged) Modifier else Modifier.animateItem()),
                     ) {
@@ -206,6 +216,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.MusicQueueList(settin
 @Composable
 private fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState()
+    val swipe = LocalHapticFeedback.current
+    LaunchedEffect(state.targetValue) { if (state.targetValue != SwipeToDismissBoxValue.Settled) swipe.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
     SwipeToDismissBox(
         state = state,
         onDismiss = { onRemove() },
@@ -217,7 +229,7 @@ private fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit)
                     .padding(horizontal = 24.dp),
                 horizontalArrangement = if (state.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
-            ) { Icon(Icons.Rounded.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onErrorContainer) }
+            ) { Icon(Icons.Rounded.Delete, contentDescription = str(R.string.remove), tint = MaterialTheme.colorScheme.onErrorContainer) }
         },
     ) { content() }
 }
@@ -241,7 +253,7 @@ private fun QueueRow(q: QueueItem, handle: Modifier?, live: Boolean = true, onCl
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatDuration(q.durationMs), style = MaterialTheme.typography.bodySmall)
-                if (handle != null) Icon(Icons.Rounded.DragHandle, contentDescription = "Reorder", modifier = handle.padding(start = 12.dp).size(28.dp))
+                if (handle != null) Icon(Icons.Rounded.DragHandle, contentDescription = str(R.string.reorder), modifier = handle.padding(start = 12.dp).size(28.dp))
             }
         },
     ) { Text(q.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (q.current) c.primary else c.onSurface) }
@@ -261,8 +273,8 @@ private fun MixCard(seed: String, keepGoing: Boolean, onKeepGoing: (Boolean) -> 
     ) {
         Icon(Icons.Rounded.Radio, null, tint = c.primary)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text("Mix from $seed", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (keepGoing) "Similar songs from your library\nAdds more when 3 are left" else "Similar songs from your library\nKeep it going is off",
+            Text(str(R.string.mix_from, seed), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (keepGoing) str(R.string.similar_songs_from_your_library_nadds) else str(R.string.similar_songs_from_your_library_nkeep),
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         }
         androidx.compose.material3.Switch(checked = keepGoing, onCheckedChange = onKeepGoing)
@@ -277,7 +289,7 @@ private fun PausedMusic(last: dev.jotnar.skald.data.history.LastMusic?, listenin
     val switcher = rememberQueueSwitcher()
     val c = MaterialTheme.colorScheme
     if (last == null || last.tracks.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("No music yet", color = c.onSurfaceVariant) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(str(R.string.no_music_yet), color = c.onSurfaceVariant) }
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -290,20 +302,20 @@ private fun PausedMusic(last: dev.jotnar.skald.data.history.LastMusic?, listenin
                 Icon(Icons.Rounded.PauseCircle, null, tint = c.onSurfaceVariant)
                 Text(
                     androidx.compose.ui.text.buildAnnotatedString {
-                        append("Paused at ${formatDuration(last.positionMs)}")
+                        append(str(R.string.paused_at, formatDuration(last.positionMs)))
                         if (listeningTo != null) {
-                            append(" while you listen to ")
+                            append(str(R.string.while_you_listen_to))
                             withStyle(androidx.compose.ui.text.SpanStyle(color = c.onSurface)) { append(listeningTo) }
                         }
                         append(". ")
-                        append(if (last.shuffle || last.repeat != 0) "Shuffle and repeat are kept." else "It picks up right there.")
+                        append(if (last.shuffle || last.repeat != 0) str(R.string.shuffle_and_repeat_are_kept) else str(R.string.it_picks_up_right_there))
                     },
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                 )
                 androidx.compose.material3.Button(onClick = switcher::toMusic, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) {
                     Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
-                    Text("Resume", Modifier.padding(start = 6.dp))
+                    Text(str(R.string.resume_2), Modifier.padding(start = 6.dp))
                 }
             }
         }
@@ -318,6 +330,7 @@ private fun PausedMusic(last: dev.jotnar.skald.data.history.LastMusic?, listenin
 /** Pestaña de libros y podcasts: "Now", "Up next" (reordenable) y "Play the next one". */
 @Composable
 private fun SpokenQueueTab(state: dev.jotnar.skald.data.history.SpokenQueueState) {
+    val haptics = LocalHapticFeedback.current
     val player = LocalPlayer.current
     val queue = androidx.compose.ui.platform.LocalContext.current.graph.spoken
     val switcher = rememberQueueSwitcher()
@@ -330,25 +343,25 @@ private fun SpokenQueueTab(state: dev.jotnar.skald.data.history.SpokenQueueState
     LaunchedEffect(state.upNext) { if (dragging == null) items = state.upNext }
     val base = 3 // "Now", su fila y "Up next" van antes en la lista
     LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
-        item(key = "now-h") { SectionLabel("Now") }
+        item(key = "now-h") { SectionLabel(str(R.string.now)) }
         item(key = "now") {
             val r = state.now
-            if (r == null) Text("Nothing yet. Play a book or an episode.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            if (r == null) Text(str(R.string.nothing_yet_play_a_book_or), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             else {
                 val live = player.current?.let { it.absItemId == r.itemId && it.absEpisodeId == r.episodeId } == true
                 SpokenRow(r, current = true, live = live, starting = switcher.starting == r.key, handle = null) { if (live) player.toggle() else switcher.toSpoken(r) }
             }
         }
-        item(key = "next-h") { SectionLabel("Up next") }
+        item(key = "next-h") { SectionLabel(str(R.string.up_next)) }
         if (items.isEmpty()) item(key = "next-none") {
-            Text("Add episodes or books with Play next or Add to Up next.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text(str(R.string.add_episodes_or_books_with_play), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         }
         itemsIndexed(items, key = { _, r -> r.key }) { pos, r ->
             val isDragged = dragging == pos
             val elevation by animateDpAsState(if (isDragged) 8.dp else 0.dp, label = "lift")
             val handle = Modifier.pointerInput(r.key) {
                 detectVerticalDragGestures(
-                    onDragStart = { val p = items.indexOfFirst { it.key == r.key }; dragging = p; dragFrom = p; offset = 0f },
+                    onDragStart = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); val p = items.indexOfFirst { it.key == r.key }; dragging = p; dragFrom = p; offset = 0f },
                     onVerticalDrag = { change, dy ->
                         change.consume()
                         offset += dy
@@ -360,6 +373,7 @@ private fun SpokenQueueTab(state: dev.jotnar.skald.data.history.SpokenQueueState
                             ?: return@detectVerticalDragGestures
                         items = items.toMutableList().apply { add(target.index - base, removeAt(cur)) }
                         offset += (me.offset - target.offset)
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         dragging = target.index - base
                     },
                     onDragEnd = {
@@ -371,7 +385,10 @@ private fun SpokenQueueTab(state: dev.jotnar.skald.data.history.SpokenQueueState
                 )
             }
             Box(
-                Modifier.zIndex(if (isDragged) 1f else 0f)
+                Modifier.a11yReorder(
+                    up = { queue.move(pos, pos - 1) }.takeIf { pos > 0 },
+                    down = { queue.move(pos, pos + 1) }.takeIf { pos < items.lastIndex },
+                ).zIndex(if (isDragged) 1f else 0f)
                     .graphicsLayer { translationY = if (isDragged) offset else 0f }
                     .then(if (isDragged) Modifier else Modifier.animateItem()),
             ) {
@@ -387,13 +404,13 @@ private fun SpokenQueueTab(state: dev.jotnar.skald.data.history.SpokenQueueState
                 modifier = Modifier.padding(top = 6.dp).clickable { queue.setAutoNext(!state.autoNext) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) },
-                headlineContent = { Text("Play the next one") },
-                supportingContent = { Text("When a book or episode ends") },
+                headlineContent = { Text(str(R.string.play_the_next_one)) },
+                supportingContent = { Text(str(R.string.when_a_book_or_episode_ends)) },
                 trailingContent = { androidx.compose.material3.Switch(checked = state.autoNext, onCheckedChange = queue::setAutoNext) },
             )
         }
         item(key = "note") {
-            Text("Each keeps its own speed and position on Audiobookshelf.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+            Text(str(R.string.each_keeps_its_own_speed_and), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp))
         }
     }
@@ -423,6 +440,6 @@ private fun SpokenRow(r: dev.jotnar.skald.data.history.SpokenRef, current: Boole
         supportingContent = {
             Text(listOf(r.subtitle, if (r.isPodcast) "episode" else "book").filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        trailingContent = handle?.let { h -> { Icon(Icons.Rounded.DragHandle, contentDescription = "Reorder", modifier = h.size(28.dp)) } },
+        trailingContent = handle?.let { h -> { Icon(Icons.Rounded.DragHandle, contentDescription = str(R.string.reorder), modifier = h.size(28.dp)) } },
     ) { Text(r.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current) c.primary else c.onSurface) }
 }

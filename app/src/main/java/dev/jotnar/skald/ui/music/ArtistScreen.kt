@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.rounded.Radio
 import android.widget.Toast
@@ -118,7 +121,7 @@ fun ArtistScreen(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> U
     val detail = (vm.state as? Loadable.Ready)?.value
     val context = LocalContext.current
     LaunchedEffect(vm.starError) {
-        if (vm.starError) { Toast.makeText(context, "Couldn't save the favourite", Toast.LENGTH_SHORT).show(); vm.starError = false }
+        if (vm.starError) { Toast.makeText(context, str(R.string.couldnt_save_the_favourite), Toast.LENGTH_SHORT).show(); vm.starError = false }
     }
     CoverTheme(detail?.image, dark = true) {
         val c = MaterialTheme.colorScheme
@@ -152,14 +155,14 @@ fun ArtistScreen(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> U
                 if (!layout.tv) Box(Modifier.fillMaxWidth().graphicsLayer { alpha = solid }.background(c.surface).statusBarsPadding().height(64.dp))
                 if (detail != null && !layout.tv) CollapsingName(detail.artist.name, logo, { logoFailed = true }, slot, list)
                 Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back), tint = Color.White) }
                     Spacer(Modifier.weight(1f))
                     if (detail != null && vm.canStar) {
                         val scale by animateFloatAsState(if (vm.starred) 1f else 0.9f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "heart")
                         IconButton(onClick = vm::toggleStar) {
                             Icon(
                                 if (vm.starred) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = if (vm.starred) "Remove from favourites" else "Add to favourites",
+                                contentDescription = if (vm.starred) str(R.string.remove_from_favourites) else str(R.string.add_to_favourites),
                                 tint = if (vm.starred) FavoriteRed else Color.White,
                                 modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
                             )
@@ -178,14 +181,14 @@ private fun ArtistMenu(vm: ArtistViewModel, d: ArtistDetail) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = Color.White) }
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.more), tint = Color.White) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text("Play top songs next") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
+                text = { Text(str(R.string.play_top_songs_next)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
                 enabled = d.topTracks.isNotEmpty(), onClick = { open = false; player.playNext(d.topTracks) },
             )
             DropdownMenuItem(
-                text = { Text("Add all songs to queue") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
+                text = { Text(str(R.string.add_all_songs_to_queue)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
                 onClick = { open = false; scope.launch { player.addToQueue(vm.allTracks(d)) } },
             )
         }
@@ -224,8 +227,8 @@ private fun ArtistContent(
                     name()
                     Text(
                         listOfNotNull(
-                            if (d.albums.size == 1) "1 album" else "${d.albums.size} albums",
-                            songs.takeIf { it > 0 }?.let { if (it == 1) "1 song" else "$it songs" },
+                            plural(R.plurals.albums, d.albums.size),
+                            songs.takeIf { it > 0 }?.let { plural(R.plurals.songs, it) },
                         ).joinToString(" · "),
                         fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
                     )
@@ -236,7 +239,7 @@ private fun ArtistContent(
             ArtistActions(vm, d, Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp).rise(parts[1].value, px))
         }
         if (d.topTracks.isNotEmpty()) {
-            item(key = "topTitle") { SectionTitle("Top songs", Modifier.rise(parts[2].value, px)) }
+            item(key = "topTitle") { SectionTitle(str(R.string.top_songs), Modifier.rise(parts[2].value, px)) }
             itemsIndexed(d.topTracks.take(5), key = { _, t -> "top" + t.id }) { i, t ->
                 SongRow(
                     t, formatDuration(t.durationMs), player.current?.id == t.id, player.isPlaying,
@@ -247,7 +250,7 @@ private fun ArtistContent(
         if (d.albums.isNotEmpty()) {
             item(key = "albums") {
                 Column(Modifier.rise(parts[3].value, px)) {
-                    SectionTitle("Albums")
+                    SectionTitle(str(R.string.albums))
                     CoverFlow(d.albums, onAlbum, Modifier.padding(top = 4.dp))
                 }
             }
@@ -255,7 +258,7 @@ private fun ArtistContent(
         if (d.similar.isNotEmpty()) {
             item(key = "similar") {
                 Column(Modifier.rise(parts[4].value, px)) {
-                    SectionTitle("Similar artists")
+                    SectionTitle(str(R.string.similar_artists))
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(d.similar, key = { "sim" + it.id }) { a -> SimilarArtist(a, onArtist) }
                     }
@@ -274,18 +277,18 @@ private fun ArtistActions(vm: ArtistViewModel, d: ArtistDetail, modifier: Modifi
     val c = MaterialTheme.colorScheme
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HeroButton(
-            Icons.Rounded.PlayArrow, "Play", c.primary, c.onPrimary, 28,
+            Icons.Rounded.PlayArrow, str(R.string.play), c.primary, c.onPrimary, 28,
             modifier = if (playFocus != null) Modifier.focusRequester(playFocus) else Modifier,
         ) {
             // Sin canciones populares (artistas pequeños o del teléfono): todas, álbum por álbum.
             if (d.topTracks.isNotEmpty()) player.play(d.topTracks) else scope.launch { player.play(vm.allTracks(d)) }
         }
-        HeroButton(Icons.Rounded.Shuffle, "Shuffle", c.secondaryContainer, c.onSecondaryContainer, 16) {
+        HeroButton(Icons.Rounded.Shuffle, str(R.string.shuffle), c.secondaryContainer, c.onSecondaryContainer, 16) {
             scope.launch { player.play(vm.allTracks(d), shuffled = true) }
         }
         if (canMix(d.artist.id)) {
             val startMix = rememberStartMix()
-            HeroButton(Icons.Rounded.Radio, "Mix", c.secondaryContainer, c.onSecondaryContainer, 16) {
+            HeroButton(Icons.Rounded.Radio, str(R.string.mix), c.secondaryContainer, c.onSecondaryContainer, 16) {
                 startMix(MixSeed(d.artist.id, d.artist.name, d.artist.name))
             }
         }
@@ -326,8 +329,8 @@ private fun ArtistTv(
     // Lo que falta y lo anunciado, en una fila más (sin reproducir: abre una ficha).
     val missing = disco?.let { it.missing + it.upcoming }.orEmpty()
     val tabs = buildList {
-        if (d.albums.isNotEmpty()) add("Albums"); if (d.similar.isNotEmpty()) add("Similar artists")
-        if (missing.isNotEmpty()) add("Not in your library")
+        if (d.albums.isNotEmpty()) add(str(R.string.albums)); if (d.similar.isNotEmpty()) add(str(R.string.similar_artists))
+        if (missing.isNotEmpty()) add(str(R.string.not_in_your_library))
     }
     var tab by remember(d.artist.id) { mutableStateOf(0) }
     var release by remember { mutableStateOf<dev.jotnar.skald.data.music.ReleaseGroup?>(null) }
@@ -341,8 +344,8 @@ private fun ArtistTv(
                 ArtistName(d.artist.name, logo, onLogoError)
                 Text(
                     listOfNotNull(
-                        if (d.albums.size == 1) "1 album" else "${d.albums.size} albums",
-                        songs.takeIf { it > 0 }?.let { if (it == 1) "1 song" else "$it songs" },
+                        plural(R.plurals.albums, d.albums.size),
+                        songs.takeIf { it > 0 }?.let { plural(R.plurals.songs, it) },
                         dev.jotnar.skald.ui.rd.discographyLabel(disco),
                     ).joinToString(" · "),
                     fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
@@ -356,11 +359,11 @@ private fun ArtistTv(
                 }
                 Box(Modifier.fillMaxWidth().height(232.dp).padding(top = 10.dp, end = 40.dp)) {
                     when (tabs.getOrNull(tab)) {
-                        "Albums" -> CoverFlow(d.albums, onAlbum, coverSize = 140.dp, reflectionHeight = 26.dp)
-                        "Similar artists" -> LazyRow(contentPadding = PaddingValues(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                        str(R.string.albums) -> CoverFlow(d.albums, onAlbum, coverSize = 140.dp, reflectionHeight = 26.dp)
+                        str(R.string.similar_artists) -> LazyRow(contentPadding = PaddingValues(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                             items(d.similar, key = { "sim" + it.id }) { a -> SimilarArtist(a, onArtist) }
                         }
-                        "Not in your library" -> LazyRow(contentPadding = PaddingValues(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                        str(R.string.not_in_your_library) -> LazyRow(contentPadding = PaddingValues(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                             items(missing, key = { "miss" + it.id }) { g -> TvMissing(g) { release = g } }
                         }
                     }
@@ -489,7 +492,7 @@ private fun TvMissing(g: dev.jotnar.skald.data.music.ReleaseGroup, onClick: () -
         dev.jotnar.skald.ui.rd.MissingCover(g.coverUrl, Modifier.size(128.dp).focusFrame(source, shape), shape, dim = !g.upcoming)
         Text(g.title, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 1,
             overflow = TextOverflow.Ellipsis, color = if (g.upcoming) c.onSurface else c.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-        Text(dev.jotnar.skald.ui.rd.releaseSubtitle(g).let { if (g.upcoming) "Upcoming · $it" else it }, fontFamily = GoogleSans, fontSize = 12.sp,
+        Text(dev.jotnar.skald.ui.rd.releaseSubtitle(g).let { if (g.upcoming) str(R.string.upcoming, it) else it }, fontFamily = GoogleSans, fontSize = 12.sp,
             lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -509,14 +512,14 @@ private fun TvReleaseDialog(g: dev.jotnar.skald.data.music.ReleaseGroup, onDismi
                     Text(g.title, fontFamily = GoogleSans, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(700), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(listOfNotNull(dev.jotnar.skald.ui.rd.prettyDate(g.date.ifBlank { g.year }).ifBlank { null }, g.kindLabel).joinToString(" · "),
                         fontFamily = GoogleSans, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-                    Text(if (g.upcoming) "Not out yet" else "Not in your library", fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(600),
+                    Text(if (g.upcoming) str(R.string.not_out_yet) else str(R.string.not_in_your_library), fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(600),
                         color = if (g.upcoming) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
                 }
             }
         },
         confirmButton = {
-            if (canOpen) androidx.compose.material3.TextButton(onClick = { suspendRunCatching { context.startActivity(intent) }; onDismiss() }) { Text("Open on MusicBrainz") }
+            if (canOpen) androidx.compose.material3.TextButton(onClick = { suspendRunCatching { context.startActivity(intent) }; onDismiss() }) { Text(str(R.string.open_on_musicbrainz)) }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(str(R.string.close)) } },
     )
 }

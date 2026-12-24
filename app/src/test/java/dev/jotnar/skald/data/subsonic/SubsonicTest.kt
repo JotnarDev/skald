@@ -15,6 +15,8 @@ import org.junit.Before
 import org.junit.Test
 
 class SubsonicTest {
+    init { dev.jotnar.skald.l10n.L10n.texts = dev.jotnar.skald.l10n.TestTexts() }
+
     private val server = MockWebServer()
     private val client = SubsonicClient(OkHttpClient(), Json { ignoreUnknownKeys = true })
 

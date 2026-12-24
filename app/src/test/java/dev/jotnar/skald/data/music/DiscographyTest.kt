@@ -11,6 +11,8 @@ import org.junit.Test
 import java.io.File
 
 class DiscographyTest {
+    init { dev.jotnar.skald.l10n.L10n.texts = dev.jotnar.skald.l10n.TestTexts() }
+
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
     private val src = DiscographySource(OkHttpClient(), json, File("unused")) { emptyList() }
 

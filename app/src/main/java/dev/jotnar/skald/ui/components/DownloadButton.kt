@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.components
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,26 +64,26 @@ fun DownloadButton(group: String, what: String, modifier: Modifier = Modifier, o
     }
     AnimatedContent(phase, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.8f)) togetherWith fadeOut() }, label = "dl", modifier = modifier) { p ->
         when (p) {
-            0 -> IconButton(onClick = onDownload) { Icon(Icons.Rounded.Download, contentDescription = "Download $what") }
+            0 -> IconButton(onClick = onDownload) { Icon(Icons.Rounded.Download, contentDescription = str(R.string.download, what)) }
             1 -> IconButton(onClick = { downloads.remove(group) }) {
                 Box(contentAlignment = Alignment.Center) {
                     val progress = state?.progress ?: 0f
                     if (progress > 0f) CircularWavyProgressIndicator(progress = { progress }, modifier = Modifier.size(32.dp))
                     else CircularWavyProgressIndicator(Modifier.size(32.dp))
-                    Icon(Icons.Rounded.Stop, contentDescription = "Cancel download", Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Stop, contentDescription = str(R.string.cancel_download), Modifier.size(16.dp))
                 }
             }
-            2 -> FilledTonalIconButton(onClick = { confirm = true }) { Icon(Icons.Rounded.DownloadDone, contentDescription = "Downloaded. Remove download") }
+            2 -> FilledTonalIconButton(onClick = { confirm = true }) { Icon(Icons.Rounded.DownloadDone, contentDescription = str(R.string.downloaded_remove_download)) }
             else -> IconButton(onClick = { downloads.remove(group); onDownload() }) {
-                Icon(Icons.Rounded.ErrorOutline, contentDescription = "Download failed. Try again", tint = MaterialTheme.colorScheme.error)
+                Icon(Icons.Rounded.ErrorOutline, contentDescription = str(R.string.download_failed_try_again), tint = MaterialTheme.colorScheme.error)
             }
         }
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Remove download?") },
-        text = { Text("You'll need a connection to play $what again.") },
-        confirmButton = { TextButton(onClick = { confirm = false; downloads.remove(group) }) { Text("Remove") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+        title = { Text(str(R.string.remove_download)) },
+        text = { Text(str(R.string.youll_need_a_connection_to_play, what)) },
+        confirmButton = { TextButton(onClick = { confirm = false; downloads.remove(group) }) { Text(str(R.string.remove)) } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text(str(R.string.cancel)) } },
     )
 }

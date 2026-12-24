@@ -2,6 +2,9 @@
 
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,22 +98,22 @@ fun PodcastDetailScreen(vm: PodcastDetailViewModel, onBack: () -> Unit, bottomBa
     Scaffold(containerColor = c.surface, contentColor = c.onSurface, bottomBar = bottomBar) { padding ->
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) }
                 Spacer(Modifier.weight(1f))
                 val ready = vm.state as? Loadable.Ready
                 if (ready != null && offline != null) {
                     val on = ready.value.podcast.id in rules.podcasts
                     IconButton(onClick = { autoSheet = true }) {
                         Icon(if (on) Icons.Rounded.DownloadForOffline else Icons.Outlined.DownloadForOffline,
-                            contentDescription = if (on) "Auto-download is on" else "Auto-download", tint = if (on) c.primary else c.onSurface)
+                            contentDescription = if (on) str(R.string.auto_download_is_on) else str(R.string.auto_download), tint = if (on) c.primary else c.onSurface)
                     }
                 }
                 if (vm.state is Loadable.Ready) Box {
                     var open by remember { mutableStateOf(false) }
-                    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.more)) }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                         DropdownMenuItem(
-                            text = { Text(if (oldestFirst) "Newest first" else "Oldest first") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Sort, null) },
+                            text = { Text(if (oldestFirst) str(R.string.newest_first) else str(R.string.oldest_first)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Sort, null) },
                             onClick = { open = false; oldestFirst = !oldestFirst },
                         )
                     }
@@ -161,7 +164,7 @@ private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding
                 Column(Modifier.padding(start = 18.dp)) {
                     Text(d.podcast.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(600)), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(d.podcast.author, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                    Text(if (d.episodes.size == 1) "1 episode" else "${d.episodes.size} episodes", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                    Text(plural(R.plurals.episodes, d.episodes.size), fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                 }
             }
         }
@@ -170,7 +173,7 @@ private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).rise(parts[1].value, px)) {
                     Text(text, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 21.sp, color = c.onSurfaceVariant,
                         maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.animateContentSize(m.defaultSpatialSpec()))
-                    Text(if (expanded) "Less" else "More", fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550), color = c.primary,
+                    Text(if (expanded) str(R.string.less) else str(R.string.more), fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550), color = c.primary,
                         modifier = Modifier.padding(top = 2.dp).clickable { expanded = !expanded })
                 }
             }
@@ -193,7 +196,7 @@ private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding
                         if (latest != null && vm.starting == latest.id) LoadingIndicator(Modifier.size(30.dp), color = c.onPrimary)
                         else {
                             Icon(if (latestPlaying && player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(24.dp))
-                            Text(if (latestPlaying && player.isPlaying) "Pause" else "Play latest", fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp))
+                            Text(if (latestPlaying && player.isPlaying) str(R.string.pause) else str(R.string.play_latest), fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }
@@ -204,13 +207,13 @@ private fun PodcastContent(vm: PodcastDetailViewModel, d: PodcastDetail, padding
                 ) {
                     Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.FilterList, null, Modifier.size(20.dp))
-                        Text("Unplayed", fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(550), modifier = Modifier.padding(start = 6.dp))
+                        Text(str(R.string.unplayed), fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(550), modifier = Modifier.padding(start = 6.dp))
                     }
                 }
             }
         }
         if (episodes.isEmpty()) item(key = "none") {
-            Text("No unplayed episodes.", fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
+            Text(str(R.string.no_unplayed_episodes), fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(20.dp))
         }
         items(episodes, key = { it.id }) { e ->
             val ref = dev.jotnar.skald.data.history.SpokenRef(d.podcast.id, e.id, e.title, d.podcast.title, d.podcast.cover)
@@ -245,7 +248,7 @@ private fun EpisodeRow(
                 }
                 if (p != null && !finished && p.fraction > 0) SlimProgress(p.fraction.toFloat(), Modifier.padding(top = 8.dp).width(96.dp))
             }
-            dev.jotnar.skald.ui.components.DownloadButton(dev.jotnar.skald.data.downloads.Downloads.episodeGroup(e.podcastId, e.id), "this episode", onDownload = onDownload)
+            dev.jotnar.skald.ui.components.DownloadButton(dev.jotnar.skald.data.downloads.Downloads.episodeGroup(e.podcastId, e.id), str(R.string.this_episode), onDownload = onDownload)
             OutlinedPlay(thisOne && player.isPlaying, starting, finished, size = 48.dp) {
                 if (thisOne) player.toggle() else start { s, speed -> player.playSession(s, speed) }
             }

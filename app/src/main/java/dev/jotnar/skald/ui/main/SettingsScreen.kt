@@ -2,6 +2,12 @@
 
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import dev.jotnar.skald.ui.sound.label
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.TravelExplore
 import dev.jotnar.skald.core.suspendRunCatching
@@ -159,7 +165,7 @@ fun SettingsScreen(
     onDevices: () -> Unit = {},
     /** Teléfono: solo estas secciones (separadas por comas) y este título. */
     only: String? = null,
-    title: String = "Settings",
+    title: String = str(R.string.settings),
 ) {
     val shown = only?.split(",")?.map { it.trim() }?.toSet()
     fun show(section: String) = shown == null || section in shown
@@ -194,7 +200,7 @@ fun SettingsScreen(
         val side = dev.jotnar.skald.ui.rd.rdCenterPad(maxWidth)
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = side)) {
             Row(Modifier.height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) }
             }
             Text(
                 title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
@@ -203,12 +209,12 @@ fun SettingsScreen(
 
             // Fuentes
             if (show("Sources")) {
-            Section("Sources", Modifier.rise(parts[1].value, px))
+            Section(str(R.string.section_sources), Modifier.rise(parts[1].value, px))
             Column(Modifier.rise(parts[1].value, px), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SourceCard(
                     Icons.Outlined.LibraryMusic, c.primaryContainer, c.onPrimaryContainer,
-                    title = music?.serverType?.replaceFirstChar { it.uppercase() } ?: "Music server",
-                    line1 = music?.let { "${it.username.ifEmpty { "API key" }} · v${it.serverVersion.substringBefore(' ')}" } ?: "Not connected",
+                    title = music?.serverType?.replaceFirstChar { it.uppercase() } ?: str(R.string.music_server),
+                    line1 = music?.let { "${it.username.ifEmpty { str(R.string.api_key) }} · v${it.serverVersion.substringBefore(' ')}" } ?: str(R.string.not_connected),
                     line2 = music?.let { routeLine(musicRoute, host(it.url)).first },
                     line2Icon = routeLine(musicRoute, "").second,
                     problem = (musicHealth as? AccountHealth.Problem)?.message.takeIf { music != null && sources.server },
@@ -219,7 +225,7 @@ fun SettingsScreen(
                 SourceCard(
                     Icons.Outlined.AutoStories, c.tertiaryContainer, c.onTertiaryContainer,
                     title = "Audiobookshelf",
-                    line1 = abs?.let { "${it.username} · v${it.serverVersion}" } ?: "Not connected",
+                    line1 = abs?.let { "${it.username} · v${it.serverVersion}" } ?: str(R.string.not_connected),
                     line2 = abs?.let { routeLine(absRoute, host(it.url)).first },
                     line2Icon = routeLine(absRoute, "").second,
                     problem = (absHealth as? AccountHealth.Problem)?.message.takeIf { abs != null && sources.audiobookshelf },
@@ -230,12 +236,12 @@ fun SettingsScreen(
                 val extra = LocalSkaldColors.current
                 SourceCard(
                     Icons.Outlined.Smartphone, extra.phoneContainer, extra.onPhoneContainer,
-                    title = "This phone", line1 = "Local music", line2 = folderLabel(local), problem = null,
-                    status = { Text(if (sources.local) "On" else "Off", fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant) },
+                    title = str(R.string.this_phone), line1 = str(R.string.local_music), line2 = folderLabel(local), problem = null,
+                    status = { Text(if (sources.local) str(R.string.on) else str(R.string.off), fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant) },
                     top = 6.dp, bottom = 24.dp, onClickDirect = null,
                 ) { close ->
-                    MenuItem(Icons.Outlined.Folder, "Folder and options") { close(); onLocalOptions() }
-                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.local) "Turn off" else "Turn on") { close(); setSources(sources.copy(local = !sources.local)) }
+                    MenuItem(Icons.Outlined.Folder, str(R.string.folder_and_options)) { close(); onLocalOptions() }
+                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.local) str(R.string.turn_off) else str(R.string.turn_on)) { close(); setSources(sources.copy(local = !sources.local)) }
                 }
             }
             }
@@ -246,13 +252,13 @@ fun SettingsScreen(
             val setListening = { f: (Listening) -> Listening -> scope.launch { graph.settings.setListening(f) }; Unit }
             if (show("Listening")) {
             Column(Modifier.rise(parts[2].value, px)) {
-                Section("Listening")
-                SettingRow(Icons.Rounded.Replay, "Skip back", "Audiobooks and podcasts", value = "${listening.skipBack} s", onClick = { pickSkip = "back" })
-                SettingRow(Icons.Rounded.Replay, "Skip forward", "Audiobooks and podcasts", value = "${listening.skipForward} s", onClick = { pickSkip = "forward" }, mirrorIcon = true)
-                SettingRow(Icons.Outlined.Speed, "Default speed", "Books without their own speed", value = speedText(speed), onClick = { pickSpeed = true })
-                SwitchRow(Icons.Outlined.ContentCut, "Skip silence", "Default for new books", listening.silence, { on -> setListening { it.copy(silence = on) } })
-                SwitchRow(Icons.Outlined.RecordVoiceOver, "Voice boost", "Default for new books", listening.boost, { on -> setListening { it.copy(boost = on) } })
-                SwitchRow(Icons.Outlined.Vibration, "Shake to add time", "While the sleep timer fades out", listening.shake, { on -> setListening { it.copy(shake = on) } })
+                Section(str(R.string.section_listening))
+                SettingRow(Icons.Rounded.Replay, str(R.string.skip_back), str(R.string.audiobooks_and_podcasts), value = "${listening.skipBack} s", onClick = { pickSkip = "back" })
+                SettingRow(Icons.Rounded.Replay, str(R.string.skip_forward), str(R.string.audiobooks_and_podcasts), value = "${listening.skipForward} s", onClick = { pickSkip = "forward" }, mirrorIcon = true)
+                SettingRow(Icons.Outlined.Speed, str(R.string.default_speed), str(R.string.books_without_their_own_speed), value = speedText(speed), onClick = { pickSpeed = true })
+                SwitchRow(Icons.Outlined.ContentCut, str(R.string.skip_silence), str(R.string.default_for_new_books), listening.silence, { on -> setListening { it.copy(silence = on) } })
+                SwitchRow(Icons.Outlined.RecordVoiceOver, str(R.string.voice_boost), str(R.string.default_for_new_books), listening.boost, { on -> setListening { it.copy(boost = on) } })
+                SwitchRow(Icons.Outlined.Vibration, str(R.string.shake_to_add_time), str(R.string.while_the_sleep_timer_fades_out), listening.shake, { on -> setListening { it.copy(shake = on) } })
             }
             }
             pickSkip?.let { which ->
@@ -269,17 +275,17 @@ fun SettingsScreen(
             LaunchedEffect(offline) { waiting = graph.books.pending.all().size }
             if (show("Sync")) {
             Column(Modifier.rise(parts[3].value, px)) {
-                Section("Sync")
-                SettingRow(Icons.Outlined.Sync, "Progress sync", "Saved to Audiobookshelf while you listen", value = "Every 15 s")
+                Section(str(R.string.section_sync))
+                SettingRow(Icons.Outlined.Sync, str(R.string.progress_sync), str(R.string.saved_to_audiobookshelf_while_you_listen), value = str(R.string.every_15_s))
                 SettingRow(
-                    Icons.Outlined.CloudOff, "When offline",
-                    "Keep progress here and sync later" + if (waiting > 0) " · $waiting waiting" else "",
-                    value = "On",
+                    Icons.Outlined.CloudOff, str(R.string.when_offline),
+                    str(R.string.keep_progress_here_and_sync_later) + if (waiting > 0) str(R.string.waiting, waiting) else "",
+                    value = str(R.string.on),
                 )
                 SettingRow(
-                    Icons.Outlined.CloudDone, if (offline.isEmpty()) "Saved library" else "Offline",
-                    if (offline.isEmpty()) "Your libraries are saved on this phone, so you can browse them without a connection."
-                    else "Showing the saved copy of ${offline.joinToString { if (it == "music") "music" else "audiobooks and podcasts" }}.",
+                    Icons.Outlined.CloudDone, if (offline.isEmpty()) str(R.string.saved_library) else str(R.string.offline),
+                    if (offline.isEmpty()) str(R.string.your_libraries_are_saved_on_this)
+                    else str(R.string.showing_saved_copy, offline.joinToString { str(if (it == "music") R.string.offline_music else R.string.offline_spoken) }),
                 )
             }
             }
@@ -291,55 +297,55 @@ fun SettingsScreen(
             val eqState by graph.eq.state.collectAsStateWithLifecycle()
             if (show("Sound")) {
             Column(Modifier.rise(parts[4].value, px)) {
-                Section("Sound")
+                Section(str(R.string.section_sound))
                 SettingRow(
-                    Icons.Outlined.GraphicEq, "Equalizer",
-                    if (eqState.enabled) "On · ${eqState.selectedPreset.name}${eqState.selectedPreset.source?.let { " ($it)" } ?: ""}" else "Off",
+                    Icons.Outlined.GraphicEq, str(R.string.equalizer),
+                    if (eqState.enabled) str(R.string.on_2, eqState.selectedPreset.name, eqState.selectedPreset.source?.let { " ($it)" } ?: "") else str(R.string.off),
                     onClick = onEqualizer,
                 )
                 SettingRow(
-                    Icons.Outlined.Devices, "Sound by device",
-                    when (val n = eqState.devices.size) { 0 -> "Switches when you connect"; 1 -> "1 output · switches when you connect"; else -> "$n outputs · switches when you connect" },
+                    Icons.Outlined.Devices, str(R.string.sound_by_device),
+                    when (val n = eqState.devices.size) { 0 -> str(R.string.switches_when_you_connect); 1 -> str(R.string.t_1_output_switches_when_you_connect); else -> str(R.string.outputs_switches_when_you_connect, n) },
                     onClick = onDevices,
                 )
-                SettingRow(Icons.Outlined.BlurLinear, "Crossfade", "Songs blend into each other", value = if (musicPrefs.crossfadeSec == 0) "Off" else "${musicPrefs.crossfadeSec} s")
+                SettingRow(Icons.Outlined.BlurLinear, str(R.string.crossfade), str(R.string.songs_blend_into_each_other), value = if (musicPrefs.crossfadeSec == 0) str(R.string.off) else "${musicPrefs.crossfadeSec} s")
                 var fade by remember(musicPrefs.crossfadeSec) { mutableFloatStateOf(musicPrefs.crossfadeSec.toFloat()) }
                 androidx.compose.material3.Slider(
                     value = fade, onValueChange = { fade = it }, valueRange = 0f..12f, steps = 11,
                     onValueChangeFinished = { val v = fade.toInt(); setMusic { it.copy(crossfadeSec = v) } },
                     modifier = Modifier.padding(start = 60.dp, end = 20.dp),
                 )
-                if (musicPrefs.crossfadeSec > 0) SwitchRow(Icons.Outlined.Album, "Keep albums gapless", "No crossfade when an album plays in order", musicPrefs.gaplessAlbums) { on -> setMusic { it.copy(gaplessAlbums = on) } }
+                if (musicPrefs.crossfadeSec > 0) SwitchRow(Icons.Outlined.Album, str(R.string.keep_albums_gapless), str(R.string.no_crossfade_when_an_album_plays), musicPrefs.gaplessAlbums) { on -> setMusic { it.copy(gaplessAlbums = on) } }
             }
             }
 
             if (show("Music playback")) {
             Column(Modifier.rise(parts[4].value, px)) {
-                Section("Music playback")
-                SettingRow(Icons.Outlined.Equalizer, "Volume levelling", "Uses ReplayGain so songs play at the same loudness")
+                Section(str(R.string.section_music_playback))
+                SettingRow(Icons.Outlined.Equalizer, str(R.string.volume_levelling), str(R.string.uses_replaygain_so_songs_play_at))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                     Levelling.entries.forEachIndexed { i, l ->
                         SegmentedButton(
                             selected = musicPrefs.levelling == l, onClick = { setMusic { it.copy(levelling = l) } },
                             shape = SegmentedButtonDefaults.itemShape(i, Levelling.entries.size),
-                        ) { Text(l.name) }
+                        ) { Text(l.label) }
                     }
                 }
                 Text(
                     when (musicPrefs.levelling) {
-                        Levelling.Off -> "Songs play as they are"
-                        Levelling.Track -> "Every song at the same loudness"
-                        Levelling.Album -> "Keeps the loud and quiet songs of an album as they were mixed"
-                        Levelling.Auto -> "Auto: album gain when an album plays in order, track gain otherwise"
+                        Levelling.Off -> str(R.string.songs_play_as_they_are)
+                        Levelling.Track -> str(R.string.every_song_at_the_same_loudness)
+                        Levelling.Album -> str(R.string.keeps_the_loud_and_quiet_songs)
+                        Levelling.Auto -> str(R.string.auto_album_gain_when_an_album)
                     },
                     fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurfaceVariant,
                     modifier = Modifier.padding(start = 60.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
                 )
                 if (musicPrefs.levelling != Levelling.Off) SettingRow(
-                    Icons.AutoMirrored.Outlined.VolumeDown, "Songs without levelling info", "Lowered so they don't jump out",
-                    value = if (musicPrefs.noInfoDb == 0) "As they are" else "−${-musicPrefs.noInfoDb} dB", onClick = { pickNoInfo = true },
+                    Icons.AutoMirrored.Outlined.VolumeDown, str(R.string.songs_without_levelling_info), str(R.string.lowered_so_they_dont_jump_out),
+                    value = if (musicPrefs.noInfoDb == 0) str(R.string.as_they_are) else "−${-musicPrefs.noInfoDb} dB", onClick = { pickNoInfo = true },
                 )
-                SwitchRow(Icons.Outlined.Lyrics, "Find lyrics online", "When your server has none · LRCLIB", musicPrefs.lyricsOnline) { on -> setMusic { it.copy(lyricsOnline = on) } }
+                SwitchRow(Icons.Outlined.Lyrics, str(R.string.find_lyrics_online), str(R.string.when_your_server_has_none_lrclib), musicPrefs.lyricsOnline) { on -> setMusic { it.copy(lyricsOnline = on) } }
             }
             }
 
@@ -348,27 +354,27 @@ fun SettingsScreen(
             val cover by graph.settings.coverColors.collectAsStateWithLifecycle(initialValue = true)
             if (show("Appearance")) {
             Column(Modifier.rise(parts[4].value, px)) {
-                Section("Appearance")
-                if (android.os.Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Outlined.Wallpaper, "Wallpaper colours", "Use your wallpaper colours instead of Skald's", wallpaper) { scope.launch { graph.settings.setWallpaperColors(it) } }
-                SwitchRow(Icons.Outlined.Palette, "Colours from cover art", "The player, albums and artists take the colours of the cover", cover) { scope.launch { graph.settings.setCoverColors(it) } }
-                SwitchRow(Icons.Outlined.Contrast, "Pure black", "Black background for OLED screens", musicPrefs.pureBlack) { on -> setMusic { it.copy(pureBlack = on) } }
+                Section(str(R.string.section_appearance))
+                if (android.os.Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Outlined.Wallpaper, str(R.string.wallpaper_colours), str(R.string.use_your_wallpaper_colours_instead_of), wallpaper) { scope.launch { graph.settings.setWallpaperColors(it) } }
+                SwitchRow(Icons.Outlined.Palette, str(R.string.colours_from_cover_art), str(R.string.the_player_albums_and_artists_take), cover) { scope.launch { graph.settings.setCoverColors(it) } }
+                SwitchRow(Icons.Outlined.Contrast, str(R.string.pure_black), str(R.string.black_background_for_oled_screens), musicPrefs.pureBlack) { on -> setMusic { it.copy(pureBlack = on) } }
                 // Logos de artistas (TheAudioDB): si se sube uno que faltaba, se vuelve a buscar sin esperar 30 días.
                 var logos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                 LaunchedEffect(Unit) { logos = graph.logos.counts() }
                 val missing = logos?.second ?: 0
                 val logosOn by graph.settings.artistLogos.collectAsStateWithLifecycle(initialValue = true)
-                SwitchRow(Icons.Outlined.TravelExplore, "Find artist logos online", "Sends the artist's name to TheAudioDB", logosOn) { on -> scope.launch { graph.settings.setArtistLogos(on) } }
+                SwitchRow(Icons.Outlined.TravelExplore, str(R.string.find_artist_logos_online), str(R.string.sends_the_artists_name_to_theaudiodb), logosOn) { on -> scope.launch { graph.settings.setArtistLogos(on) } }
                 if (logosOn) SettingRow(
-                    Icons.Outlined.Image, "Artist logos",
-                    "From TheAudioDB" + (logos?.let { (found, none) -> " · $found found" + if (none > 0) " · $none without one" else "" } ?: ""),
+                    Icons.Outlined.Image, str(R.string.artist_logos),
+                    str(R.string.from_theaudiodb) + (logos?.let { (found, none) -> str(R.string.found, found) + if (none > 0) str(R.string.without_one, none) else "" } ?: ""),
                     trailing = {
                         TextButton(enabled = missing > 0, onClick = {
                             scope.launch {
                                 val n = graph.logos.forgetMissing()
                                 logos = graph.logos.counts()
-                                Toast.makeText(context, "Skald will look again for $n artist${if (n == 1) "" else "s"} when you open them", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, plural(R.plurals.look_again, n), Toast.LENGTH_SHORT).show()
                             }
-                        }) { Text("Look again") }
+                        }) { Text(str(R.string.look_again)) }
                     },
                 )
                 // Music Tags (editor de etiquetas del servidor): resumen, años, país y logo del artista.
@@ -378,13 +384,13 @@ fun SettingsScreen(
                 var accepted by remember { mutableStateOf<Boolean?>(null) }
                 LaunchedEffect(tagger, taggerDialog) { if (!taggerDialog) accepted = graph.eddaAccepts() }
                 SettingRow(
-                    Icons.Outlined.Info, "Artist info (Music Tags)",
-                    if (accepted == false) "Music Tags asks for an access token. Tap to add it."
-                    else "Summary, years, country and logo · " + tagger.ifBlank { "same server as Navidrome, port 4541" },
+                    Icons.Outlined.Info, str(R.string.artist_info_music_tags),
+                    if (accepted == false) str(R.string.music_tags_asks_for_an_access)
+                    else str(R.string.summary_years_country_and_logo) + tagger.ifBlank { str(R.string.same_server_as_navidrome_port_4541) },
                     onClick = { taggerDialog = true },
                 )
                 val showMissing by graph.settings.showMissingAlbums.collectAsStateWithLifecycle(initialValue = true)
-                SwitchRow(Icons.Outlined.LibraryMusic, "Show missing albums on artist pages", "Albums and EPs you don't have yet, from MusicBrainz via Music Tags", showMissing) { scope.launch { graph.settings.setShowMissingAlbums(it) } }
+                SwitchRow(Icons.Outlined.LibraryMusic, str(R.string.show_missing_albums_on_artist_pages), str(R.string.albums_and_eps_you_dont_have), showMissing) { scope.launch { graph.settings.setShowMissingAlbums(it) } }
                 if (taggerDialog) {
                     var text by remember { mutableStateOf(tagger) }
                     val bad = text.isNotBlank() && dev.jotnar.skald.data.music.ArtistInfoSource.parse(text) == null
@@ -393,20 +399,20 @@ fun SettingsScreen(
                     val badToken = !dev.jotnar.skald.data.music.EddaToken.valid(token.orEmpty())
                     AlertDialog(
                         onDismissRequest = { taggerDialog = false },
-                        title = { Text("Music Tags address") },
+                        title = { Text(str(R.string.music_tags_address)) },
                         text = {
                             Column {
-                                Text("Where Skald reads the artist info and logos you write in Music Tags. Leave it empty to use the Navidrome server on port 4541.", style = MaterialTheme.typography.bodyMedium)
+                                Text(str(R.string.where_skald_reads_the_artist_info), style = MaterialTheme.typography.bodyMedium)
                                 androidx.compose.material3.OutlinedTextField(
                                     text, { text = it }, singleLine = true, isError = bad, placeholder = { Text("http://192.168.1.10:4541") },
-                                    supportingText = { if (bad) Text("That doesn't look like an address") },
+                                    supportingText = { if (bad) Text(str(R.string.that_doesnt_look_like_an_address)) },
                                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
                                     modifier = Modifier.padding(top = 12.dp).fillMaxWidth(),
                                 )
                                 androidx.compose.material3.OutlinedTextField(
                                     token.orEmpty(), { token = it }, singleLine = true, enabled = token != null, isError = badToken,
-                                    label = { Text("Access token") },
-                                    supportingText = { Text(if (badToken) "A token has no spaces or accents" else "Only if Music Tags has a login: its EDDA_API_TOKEN") },
+                                    label = { Text(str(R.string.access_token)) },
+                                    supportingText = { Text(if (badToken) str(R.string.a_token_has_no_spaces_or) else str(R.string.only_if_music_tags_has_a)) },
                                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
                                     modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
@@ -421,9 +427,9 @@ fun SettingsScreen(
                                     token?.let { graph.eddaToken.set(it) }
                                     taggerDialog = false
                                 }
-                            }) { Text("Save") }
+                            }) { Text(str(R.string.save)) }
                         },
-                        dismissButton = { TextButton(onClick = { taggerDialog = false }) { Text("Cancel") } },
+                        dismissButton = { TextButton(onClick = { taggerDialog = false }) { Text(str(R.string.cancel)) } },
                     )
                 }
             }
@@ -437,19 +443,19 @@ fun SettingsScreen(
             LaunchedEffect(groups, data.cacheMb, dataDialog) { storage = graph.downloads.storage() }
             if (show("Data & storage")) {
             Column(Modifier.rise(parts[5].value, px)) {
-                Section("Data & storage")
+                Section(str(R.string.section_data_storage))
                 StorageCard(storage, onClick = onDownloads)
-                SettingRow(Icons.Outlined.Wifi, "Streaming on Wi-Fi", "Music from your server", value = qualityText(data.wifiKbps), onClick = { dataDialog = "wifi" })
-                SettingRow(Icons.Outlined.SignalCellularAlt, "Streaming on mobile data",
-                    if (data.mobileKbps > 0) "Your server converts it on the fly" else "Music from your server",
+                SettingRow(Icons.Outlined.Wifi, str(R.string.streaming_on_wi_fi), str(R.string.music_from_your_server), value = qualityText(data.wifiKbps), onClick = { dataDialog = "wifi" })
+                SettingRow(Icons.Outlined.SignalCellularAlt, str(R.string.streaming_on_mobile_data),
+                    if (data.mobileKbps > 0) str(R.string.your_server_converts_it_on_the) else str(R.string.music_from_your_server),
                     value = qualityText(data.mobileKbps), onClick = { dataDialog = "mobile" })
-                SettingRow(Icons.Outlined.FastForward, "Get ahead", "Saved while you listen, for tunnels and dead zones",
+                SettingRow(Icons.Outlined.FastForward, str(R.string.get_ahead), str(R.string.saved_while_you_listen_for_tunnels),
                     value = aheadText(data.aheadSongs, data.aheadMinutes), onClick = { dataDialog = "ahead" })
-                SettingRow(Icons.Outlined.Storage, "Cache limit", "Oldest is cleared first; downloads never are", value = mbText(data.cacheMb), onClick = { dataDialog = "limit" })
-                SettingRow(Icons.Outlined.DeleteSweep, "Clear cache", "Downloads stay",
+                SettingRow(Icons.Outlined.Storage, str(R.string.cache_limit), str(R.string.oldest_is_cleared_first_downloads_never), value = mbText(data.cacheMb), onClick = { dataDialog = "limit" })
+                SettingRow(Icons.Outlined.DeleteSweep, str(R.string.clear_cache), str(R.string.downloads_stay),
                     value = storage?.let { android.text.format.Formatter.formatShortFileSize(context, it.cache) },
                     onClick = { scope.launch { graph.downloads.clearCache(); storage = graph.downloads.storage() } })
-                SwitchRow(Icons.Outlined.WifiLock, "Download on Wi-Fi only", "Includes automatic downloads", wifiOnly) { scope.launch { graph.settings.setDownloadWifiOnly(it) } }
+                SwitchRow(Icons.Outlined.WifiLock, str(R.string.download_on_wi_fi_only), str(R.string.includes_automatic_downloads), wifiOnly) { scope.launch { graph.settings.setDownloadWifiOnly(it) } }
             }
             }
 
@@ -466,7 +472,7 @@ fun SettingsScreen(
                             val text = backup.export()
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } }
                         }.isSuccess
-                        Toast.makeText(context, if (ok) "Settings exported" else "Couldn't save the file", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, if (ok) str(R.string.settings_exported) else str(R.string.couldnt_save_the_file), Toast.LENGTH_SHORT).show()
                     }
                 }
                 val importer = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -475,26 +481,26 @@ fun SettingsScreen(
                         importText = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                             suspendRunCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
                         }
-                        if (importText == null) Toast.makeText(context, "Couldn't read the file", Toast.LENGTH_SHORT).show()
+                        if (importText == null) Toast.makeText(context, str(R.string.couldnt_read_the_file), Toast.LENGTH_SHORT).show()
                     }
                 }
-                Section("Backup")
-                SettingRow(Icons.Outlined.FileUpload, "Export settings", "Save a file with your settings", onClick = {
+                Section(str(R.string.section_backup))
+                SettingRow(Icons.Outlined.FileUpload, str(R.string.export_settings), str(R.string.save_a_file_with_your_settings), onClick = {
                     exporter.launch("skald-settings-${java.time.LocalDate.now()}.json")
                 })
-                SettingRow(Icons.Outlined.FileDownload, "Import settings", "From a file exported by Skald", onClick = {
+                SettingRow(Icons.Outlined.FileDownload, str(R.string.import_settings), str(R.string.from_a_file_exported_by_skald), onClick = {
                     importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
                 })
                 Text(
-                    "Includes server addresses and user names, the equalizer and sound by device, your settings, queues and smart lists. Never passwords or tokens, and no downloads.",
+                    str(R.string.includes_server_addresses_and_user_names),
                     fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurfaceVariant,
                     modifier = Modifier.padding(start = 60.dp, end = 20.dp, bottom = 4.dp),
                 )
                 importText?.let { text ->
                     AlertDialog(
                         onDismissRequest = { importText = null },
-                        title = { Text("Import these settings?") },
-                        text = { Text("They replace your current settings, equalizer and queues. Your accounts and downloads stay as they are.") },
+                        title = { Text(str(R.string.import_these_settings)) },
+                        text = { Text(str(R.string.they_replace_your_current_settings_equalizer)) },
                         confirmButton = {
                             TextButton(onClick = {
                                 importText = null
@@ -503,16 +509,16 @@ fun SettingsScreen(
                                     Toast.makeText(
                                         context,
                                         when {
-                                            missing == null -> "That isn't a Skald settings file"
-                                            missing.isEmpty() -> "Settings imported"
-                                            else -> "Settings imported. Connect ${missing.joinToString(" and ")} to sign in"
+                                            missing == null -> str(R.string.that_isnt_a_skald_settings_file)
+                                            missing.isEmpty() -> str(R.string.settings_imported)
+                                            else -> str(R.string.settings_imported_connect_to_sign_in, missing.joinToString(str(R.string.and)))
                                         },
                                         Toast.LENGTH_LONG,
                                     ).show()
                                 }
-                            }) { Text("Import") }
+                            }) { Text(str(R.string.import_label)) }
                         },
-                        dismissButton = { TextButton(onClick = { importText = null }) { Text("Cancel") } },
+                        dismissButton = { TextButton(onClick = { importText = null }) { Text(str(R.string.cancel)) } },
                     )
                 }
             }
@@ -520,11 +526,11 @@ fun SettingsScreen(
 
             if (show("About")) {
             Column(Modifier.rise(parts[6].value, px)) {
-                Section("About")
-                SettingRow(Icons.Outlined.Info, "Skald", "Version ${BuildConfig.VERSION_NAME} · github.com/JotnarDev/skald")
+                Section(str(R.string.section_about))
+                SettingRow(Icons.Outlined.Info, "Skald", str(R.string.version_github_com_jotnardev_skald, BuildConfig.VERSION_NAME))
                 val updateCheck by graph.settings.updateCheck.collectAsStateWithLifecycle(initialValue = true)
-                SwitchRow(Icons.Outlined.Update, "Check for new versions", "Asks GitHub once a day; nothing is installed by itself", updateCheck) { on -> scope.launch { graph.settings.setUpdateCheck(on) } }
-                SettingRow(Icons.Outlined.Replay, "Show welcome again", "Choose your sources again; accounts stay signed in", onClick = onReplayWelcome)
+                SwitchRow(Icons.Outlined.Update, str(R.string.check_for_new_versions), str(R.string.asks_github_once_a_day_nothing), updateCheck) { on -> scope.launch { graph.settings.setUpdateCheck(on) } }
+                SettingRow(Icons.Outlined.Replay, str(R.string.show_welcome_again), str(R.string.choose_your_sources_again_accounts_stay), onClick = onReplayWelcome)
             }
             }
             Spacer(Modifier.height(24.dp))
@@ -537,21 +543,21 @@ fun SettingsScreen(
         var choice by remember { mutableIntStateOf(m.noInfoDb) }
         AlertDialog(
             onDismissRequest = { pickNoInfo = false },
-            title = { Text("Songs without levelling info") },
+            title = { Text(str(R.string.songs_without_levelling_info)) },
             text = {
                 Column {
-                    Text("Most levelled songs end up a few dB quieter, so songs without the info are lowered to match.",
+                    Text(str(R.string.most_levelled_songs_end_up_a),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                     listOf(0, -3, -6, -9).forEach { v ->
                         Row(Modifier.fillMaxWidth().height(48.dp).clickable { choice = v }, verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = choice == v, onClick = { choice = v })
-                            Text(if (v == 0) "As they are" else "−${-v} dB", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
+                            Text(if (v == 0) str(R.string.as_they_are) else "−${-v} dB", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }
             },
             confirmButton = { TextButton(onClick = { pickNoInfo = false; scope.launch { graph.settings.setMusic { it.copy(noInfoDb = choice) } } }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { pickNoInfo = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickNoInfo = false }) { Text(str(R.string.cancel)) } },
         )
     }
     dataDialog?.let { which ->
@@ -579,7 +585,7 @@ fun SettingsScreen(
             icon = if (isMusic) Icons.Outlined.LibraryMusic else Icons.Outlined.AutoStories,
             container = if (isMusic) c.primaryContainer else c.tertiaryContainer,
             onContainer = if (isMusic) c.onPrimaryContainer else c.onTertiaryContainer,
-            subtitle = if (isMusic) "${music?.serverType?.replaceFirstChar { it.uppercase() } ?: "Music server"} · ${music?.username?.ifEmpty { "API key" }}" else "Audiobookshelf · ${abs?.username}",
+            subtitle = if (isMusic) str(R.string.text, music?.serverType?.replaceFirstChar { it.uppercase() } ?: str(R.string.music_server), music?.username?.ifEmpty { str(R.string.api_key) }) else "Audiobookshelf · ${abs?.username}",
             route = if (isMusic) musicRoute else absRoute,
             onMode = { mode -> scope.launch { graph.accountService.setAddressMode(isMusic, mode) } },
             onCheck = { scope.launch { graph.routes.check(if (isMusic) dev.jotnar.skald.data.sources.AccountStore.MUSIC_ID else dev.jotnar.skald.data.sources.AccountStore.ABS_ID) } },
@@ -588,11 +594,11 @@ fun SettingsScreen(
             legacyAuth = isMusic && music?.legacyAuth == true,
             menu = { close ->
                 if (isMusic) {
-                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.server) "Turn off" else "Turn on") { close(); setSources(sources.copy(server = !sources.server)) }
-                    MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); sheet = null; confirmSignOut = "music" }
+                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.server) str(R.string.turn_off) else str(R.string.turn_on)) { close(); setSources(sources.copy(server = !sources.server)) }
+                    MenuItem(Icons.AutoMirrored.Rounded.Logout, str(R.string.sign_out)) { close(); sheet = null; confirmSignOut = "music" }
                 } else {
-                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.audiobookshelf) "Turn off" else "Turn on") { close(); setSources(sources.copy(audiobookshelf = !sources.audiobookshelf)) }
-                    MenuItem(Icons.AutoMirrored.Rounded.Logout, "Sign out") { close(); sheet = null; confirmSignOut = "abs" }
+                    MenuItem(Icons.Outlined.PowerSettingsNew, if (sources.audiobookshelf) str(R.string.turn_off) else str(R.string.turn_on)) { close(); setSources(sources.copy(audiobookshelf = !sources.audiobookshelf)) }
+                    MenuItem(Icons.AutoMirrored.Rounded.Logout, str(R.string.sign_out)) { close(); sheet = null; confirmSignOut = "abs" }
                 }
             },
         )
@@ -600,15 +606,15 @@ fun SettingsScreen(
     confirmSignOut?.let { which ->
         AlertDialog(
             onDismissRequest = { confirmSignOut = null },
-            title = { Text("Sign out?") },
-            text = { Text(if (which == "music") "Skald will forget this music server and its saved password." else "Skald will sign out of Audiobookshelf and forget the session.") },
+            title = { Text(str(R.string.sign_out_2)) },
+            text = { Text(if (which == "music") str(R.string.skald_will_forget_this_music_server) else str(R.string.skald_will_sign_out_of_audiobookshelf)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSignOut = null
                     scope.launch { if (which == "music") graph.accountService.signOutMusicServer() else graph.accountService.signOutAudiobookshelf() }
-                }) { Text("Sign out") }
+                }) { Text(str(R.string.sign_out)) }
             },
-            dismissButton = { TextButton(onClick = { confirmSignOut = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmSignOut = null }) { Text(str(R.string.cancel)) } },
         )
     }
 }
@@ -616,13 +622,13 @@ fun SettingsScreen(
 @Composable
 private fun SpeedDialog(current: Float, onDismiss: () -> Unit, onPick: (Float) -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Default speed") },
+    title = { Text(str(R.string.default_speed)) },
     text = {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DEFAULT_SPEEDS.forEach { v -> FilterChip(selected = v == current, onClick = { onPick(v) }, label = { Text(speedText(v)) }) }
         }
     },
-    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    confirmButton = { TextButton(onClick = onDismiss) { Text(str(R.string.close)) } },
 )
 
 private val DEFAULT_SPEEDS = listOf(0.75f, 0.9f, 1f, 1.1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
@@ -634,10 +640,10 @@ private fun SkipDialog(back: Boolean, current: Int, onDismiss: () -> Unit, onPic
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.Replay, null, Modifier.graphicsLayer { if (!back) scaleX = -1f }) },
-        title = { Text(if (back) "Skip back" else "Skip forward") },
+        title = { Text(if (back) str(R.string.skip_back) else str(R.string.skip_forward)) },
         text = {
             Column {
-                Text("Player, notification, headphones and car", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(str(R.string.player_notification_headphones_and_car), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp))
                 (if (back) listOf(5, 10, 15, 30) else listOf(10, 15, 30, 45, 60)).forEach { v ->
                     Row(Modifier.fillMaxWidth().height(48.dp).clickable { choice = v }, verticalAlignment = Alignment.CenterVertically) {
@@ -648,7 +654,7 @@ private fun SkipDialog(back: Boolean, current: Int, onDismiss: () -> Unit, onPic
             }
         },
         confirmButton = { TextButton(onClick = { onPick(choice) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -656,13 +662,13 @@ private fun host(url: String) = url.toHttpUrlOrNull()?.let { if (it.port == 80 |
 
 private fun folderLabel(o: LocalOptions): String {
     val f = o.folder.trimEnd('/')
-    return if (f.isEmpty()) "All folders" else "Internal storage/$f"
+    return if (f.isEmpty()) str(R.string.all_folders) else str(R.string.internal_storage, f)
 }
 
 @Composable
 private fun Section(text: String, modifier: Modifier = Modifier) = Text(
     text, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(600), color = MaterialTheme.colorScheme.primary,
-    modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+    modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
 )
 
 /** Estado de una cuenta: punto y texto (Online, Checking…, Problem, Off, Connect). */
@@ -671,11 +677,11 @@ private fun HealthStatus(health: AccountHealth?, on: Boolean) {
     val c = MaterialTheme.colorScheme
     val ok = LocalSkaldColors.current.success
     val (label, color) = when {
-        health == null -> "Connect" to c.primary
-        !on -> "Off" to c.onSurfaceVariant
-        health == AccountHealth.Online -> "Online" to ok
-        health is AccountHealth.Problem -> "Problem" to c.error
-        else -> "Checking" to c.onSurfaceVariant
+        health == null -> str(R.string.connect) to c.primary
+        !on -> str(R.string.off) to c.onSurfaceVariant
+        health == AccountHealth.Online -> str(R.string.online) to ok
+        health is AccountHealth.Problem -> str(R.string.problem) to c.error
+        else -> str(R.string.checking_2) to c.onSurfaceVariant
     }
     val tint by animateColorAsState(color, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "health")
     Row(verticalAlignment = Alignment.CenterVertically) {

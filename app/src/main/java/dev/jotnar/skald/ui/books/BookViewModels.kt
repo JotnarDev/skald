@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,8 +36,8 @@ open class StartsPlayback(val absRepo: BookRepository, private val settings: Set
         starting = episodeId ?: itemId
         viewModelScope.launch {
             suspendRunCatching { absRepo.startSession(itemId, episodeId) }
-                .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = "This item has no playable audio." else play(s, settings.sound(itemId).first().speed) }
-                .onFailure { playError = "Couldn't start playback: ${it.friendly()}" }
+                .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = str(R.string.this_item_has_no_playable_audio) else play(s, settings.sound(itemId).first().speed) }
+                .onFailure { playError = str(R.string.couldnt_start_playback, it.friendly()) }
             starting = null
         }
     }
@@ -46,16 +48,16 @@ fun StartsPlayback.download(itemId: String, episodeId: String?, downloads: dev.j
     downloads ?: return
     viewModelScope.launch {
         suspendRunCatching { absRepo.sessionForDownload(itemId, episodeId) }
-            .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = "This item has no audio to download." else downloads.downloadSession(s, s.author) }
-            .onFailure { playError = "Couldn't start the download: ${it.friendly()}" }
+            .onSuccess { s -> if (s == null || s.tracks.isEmpty()) playError = str(R.string.this_item_has_no_audio_to) else downloads.downloadSession(s, s.author) }
+            .onFailure { playError = str(R.string.couldnt_start_the_download, it.friendly()) }
     }
 }
 
 /** Filtros de Audiobooks (chips). */
-enum class BookFilter(val label: String) { All("All"), InProgress("In progress"), NotStarted("Not started"), Finished("Finished") }
+enum class BookFilter(private val res: Int) { All(R.string.filter_all), InProgress(R.string.filter_in_progress), NotStarted(R.string.filter_not_started), Finished(R.string.filter_finished); val label get() = str(res) }
 
 /** Orden de Audiobooks (botón de la cabecera). */
-enum class BookSort(val label: String) { Recent("Recently listened"), Added("Recently added"), Title("Title"), Author("Author") }
+enum class BookSort(private val res: Int) { Recent(R.string.booksort_recent), Added(R.string.booksort_added), Title(R.string.booksort_title), Author(R.string.booksort_author); val label get() = str(res) }
 
 fun Book.matches(f: BookFilter): Boolean {
     val p = progress
@@ -120,11 +122,11 @@ class BookDetailViewModel(private val repo: BookRepository, settings: SettingsSt
     fun setFinished(finished: Boolean) = viewModelScope.launch {
         suspendRunCatching { repo.setFinished(id, null, finished) }
             .onSuccess { load() }
-            .onFailure { playError = "Couldn't update the book: ${it.friendly()}" }
+            .onFailure { playError = str(R.string.couldnt_update_the_book, it.friendly()) }
     }
     fun load() = viewModelScope.launch {
         if (state !is Loadable.Ready) state = Loadable.Loading
-        state = suspendRunCatching { repo.book(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Book not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        state = suspendRunCatching { repo.book(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed(str(R.string.book_not_found)) }.getOrElse { Loadable.Failed(it.friendly()) }
     }
 }
 
@@ -136,6 +138,6 @@ class PodcastDetailViewModel(
     init { load() }
     fun load() = viewModelScope.launch {
         if (state !is Loadable.Ready) state = Loadable.Loading
-        state = suspendRunCatching { repo.podcast(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Podcast not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        state = suspendRunCatching { repo.podcast(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed(str(R.string.podcast_not_found)) }.getOrElse { Loadable.Failed(it.friendly()) }
     }
 }

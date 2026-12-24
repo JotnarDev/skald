@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.eq
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import dev.jotnar.skald.BuildConfig
@@ -44,7 +46,7 @@ class AutoEq(private val http: OkHttpClient, private val cacheDir: File, private
     suspend fun profile(e: AutoEqEntry): EqPreset = withContext(Dispatchers.IO) {
         val file = e.path.substringAfterLast('/')
         val text = get("${e.path}/$file%20ParametricEQ.txt")
-        parseParametricEq(text, "autoeq:${e.path}", e.name, "AutoEQ · ${e.source}") ?: throw IOException("That profile has no filters")
+        parseParametricEq(text, "autoeq:${e.path}", e.name, "AutoEQ · ${e.source}") ?: throw IOException(str(R.string.that_profile_has_no_filters))
     }
 
     private fun get(path: String): String {

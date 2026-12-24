@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.ui.components.UpdateCard
 import dev.jotnar.skald.data.update.Update
 import androidx.compose.foundation.background
@@ -128,23 +130,23 @@ fun RdHome(
                 item(key = "top") {
                     Column {
                         RdTopRow(offline = offline, leading = { Icon(Icons.Rounded.GraphicEq, null, Modifier.size(26.dp), tint = c.primary) }) {
-                            RdIconButton(Icons.Rounded.MoreVert, "Settings", onSettings, bg = c.s2)
+                            RdIconButton(Icons.Rounded.MoreVert, str(R.string.settings), onSettings, bg = c.s2)
                         }
-                        RdH1("Listen now")
+                        RdH1(str(R.string.listen_now))
                         Row(
                             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            RdChip("All", filter == null, { vm.continueFilter = null }, Icons.Rounded.Explore)
-                            if (sources.server || sources.local) RdChip("Music", filter == ContinueKind.Music, { vm.continueFilter = ContinueKind.Music }, Icons.Rounded.MusicNote)
-                            if (sources.abs) RdChip("Books", filter == ContinueKind.Audiobooks, { vm.continueFilter = ContinueKind.Audiobooks }, Icons.Rounded.AutoStories)
-                            if (sources.abs) RdChip("Podcasts", filter == ContinueKind.Podcasts, { vm.continueFilter = ContinueKind.Podcasts }, Icons.Rounded.Podcasts)
+                            RdChip(str(R.string.filter_all_home), filter == null, { vm.continueFilter = null }, Icons.Rounded.Explore)
+                            if (sources.server || sources.local) RdChip(str(R.string.music), filter == ContinueKind.Music, { vm.continueFilter = ContinueKind.Music }, Icons.Rounded.MusicNote)
+                            if (sources.abs) RdChip(str(R.string.books), filter == ContinueKind.Audiobooks, { vm.continueFilter = ContinueKind.Audiobooks }, Icons.Rounded.AutoStories)
+                            if (sources.abs) RdChip(str(R.string.podcasts), filter == ContinueKind.Podcasts, { vm.continueFilter = ContinueKind.Podcasts }, Icons.Rounded.Podcasts)
                         }
                     }
                 }
                 if (update != null) item(key = "update") { UpdateCard(update, onDismissUpdate, Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp)) }
                 if (!sources.any) {
-                    item(key = "nothing") { EmptyNote("Nothing connected yet. Open Settings to connect a music server or Audiobookshelf, or turn on music from this phone.") }
+                    item(key = "nothing") { EmptyNote(str(R.string.nothing_connected_yet_open_settings_to)) }
                     return@LazyColumn
                 }
                 if (vm.loading && rows.isEmpty()) item(key = "loading") { CenteredLoading(Modifier.padding(top = 80.dp)) }
@@ -155,7 +157,7 @@ fun RdHome(
                 }
                 if (shows(ContinueKind.Music) && vm.recentlyAdded.isNotEmpty()) item(key = "added") {
                     Column(Modifier.padding(top = 28.dp)) {
-                        RdH2("Recently added", action = "See all", onAction = onMusicTab)
+                        RdH2(str(R.string.recently_added), action = str(R.string.see_all), onAction = onMusicTab)
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
                             items(vm.recentlyAdded, key = { it.id }) { a -> RdTile(a.cover, a.title, a.artist, { onAlbum(a.id) }, 156.dp, radius = 20.dp, placeholder = Icons.Rounded.Album) }
                         }
@@ -163,7 +165,7 @@ fun RdHome(
                 }
                 if (shows(ContinueKind.Audiobooks) && vm.yourBooks.isNotEmpty()) item(key = "books") {
                     Column(Modifier.padding(top = 26.dp)) {
-                        RdH2("Your books", action = "Library", onAction = onBooksTab)
+                        RdH2(str(R.string.your_books), action = str(R.string.library), onAction = onBooksTab)
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
                             items(vm.yourBooks, key = { it.id }) { b ->
                                 RdTile(b.cover, b.title, null, { onBook(b.id) }, 120.dp, 180.dp, 16.dp, Icons.Rounded.AutoStories) {
@@ -175,7 +177,7 @@ fun RdHome(
                 }
                 if (shows(ContinueKind.Podcasts) && vm.newEpisodes.isNotEmpty()) item(key = "episodes") {
                     Column(Modifier.padding(top = 26.dp)) {
-                        RdH2("New episodes")
+                        RdH2(str(R.string.new_episodes))
                         vm.newEpisodes.forEachIndexed { i, e ->
                             val ep = e.episode ?: return@forEachIndexed
                             val pod = e.podcast ?: return@forEachIndexed
@@ -188,13 +190,13 @@ fun RdHome(
                                 accent = thisOne, placeholder = Icons.Rounded.Podcasts, modifier = Modifier.rdEnter(i),
                             ) {
                                 Box {
-                                    RdIconButton(Icons.Rounded.MoreVert, "More", { menu = true }, size = 40.dp, fg = c.onv)
+                                    RdIconButton(Icons.Rounded.MoreVert, str(R.string.more), { menu = true }, size = 40.dp, fg = c.onv)
                                     DropdownMenu(menu, { menu = false }) {
-                                        DropdownMenuItem({ Text(if (thisOne && player.isPlaying) "Pause" else "Play") }, {
+                                        DropdownMenuItem({ Text(if (thisOne && player.isPlaying) str(R.string.pause) else str(R.string.play)) }, {
                                             menu = false
                                             if (thisOne) player.toggle() else vm.start(pod.id, ep.id) { s, speed -> player.playSession(s, speed) }
                                         }, leadingIcon = { Icon(if (thisOne && player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null) })
-                                        DropdownMenuItem({ Text("Open podcast") }, { menu = false; onPodcast(pod.id) }, leadingIcon = { Icon(Icons.Rounded.Podcasts, null) })
+                                        DropdownMenuItem({ Text(str(R.string.open_podcast)) }, { menu = false; onPodcast(pod.id) }, leadingIcon = { Icon(Icons.Rounded.Podcasts, null) })
                                     }
                                 }
                             }
@@ -202,7 +204,7 @@ fun RdHome(
                     }
                 }
                 if (!vm.loading && rows.isEmpty() && vm.recentlyAdded.isEmpty() && vm.yourBooks.isEmpty() && vm.newEpisodes.isEmpty()) item(key = "empty") {
-                    EmptyNote("Play something and it will show up here.")
+                    EmptyNote(str(R.string.play_something_and_it_will_show))
                 }
             }
         }
@@ -229,7 +231,7 @@ private fun buildRows(vm: HomeViewModel, onAlbum: (String) -> Unit, onBook: (Str
                     "music", ContinueKind.Music, t.cover, Icons.Rounded.Album, t.title, listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "),
                     null, playing, playing && player.isPlaying,
                     onPlay = { if (playing) player.toggle() else player.play(item.last.tracks, item.last.index, startMs = item.last.positionMs) },
-                    openLabel = "Go to album", onOpen = t.albumId?.let { id -> { onAlbum(id) } },
+                    openLabel = str(R.string.go_to_album), onOpen = t.albumId?.let { id -> { onAlbum(id) } },
                 )
             }
             is ContinueItem.Spoken -> {
@@ -245,7 +247,7 @@ private fun buildRows(vm: HomeViewModel, onAlbum: (String) -> Unit, onBook: (Str
                     listOf(if (ep != null) i.podcast!!.title else i.book!!.author, remaining(ep?.durationSec ?: i.book!!.durationSec, progress)).filter { it.isNotBlank() }.joinToString(" · "),
                     (progress?.fraction ?: 0.0).toFloat(), playing, playing && player.isPlaying,
                     onPlay = { if (playing) player.toggle() else vm.start(itemId, ep?.id) { s, speed -> player.playSession(s, speed) } },
-                    openLabel = if (ep != null) "Open podcast" else "Open book",
+                    openLabel = if (ep != null) str(R.string.open_podcast) else str(R.string.open_book),
                     onOpen = { if (ep != null) onPodcast(itemId) else onBook(itemId) },
                 )
             }
@@ -254,8 +256,8 @@ private fun buildRows(vm: HomeViewModel, onAlbum: (String) -> Unit, onBook: (Str
     // Detrás, los álbumes escuchados hace poco (lienzo: "God of War Ragnarök · Bear McCreary · album").
     vm.recentlyPlayed.forEach { a ->
         out += ContRow(
-            "album:" + a.id, ContinueKind.Music, a.cover, Icons.Rounded.Album, a.title, "${a.artist} · album",
-            null, false, false, onPlay = { onAlbum(a.id) }, openLabel = "Go to album", onOpen = { onAlbum(a.id) },
+            "album:" + a.id, ContinueKind.Music, a.cover, Icons.Rounded.Album, a.title, str(R.string.album_2, a.artist),
+            null, false, false, onPlay = { onAlbum(a.id) }, openLabel = str(R.string.go_to_album), onOpen = { onAlbum(a.id) },
         )
     }
     return out.distinctBy { it.key }
@@ -267,8 +269,8 @@ private fun ContinueSection(rows: List<ContRow>) {
     val c = MaterialTheme.colorScheme
     var grid by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.padding(top = 18.dp)) {
-        RdH2("Continue") {
-            RdIconButton(if (grid) Icons.Rounded.ViewAgenda else Icons.Outlined.GridView, if (grid) "Show as pages" else "Show as grid", { grid = !grid }, size = 40.dp, fg = c.onv, iconSize = 22.dp)
+        RdH2(str(R.string.continue_label)) {
+            RdIconButton(if (grid) Icons.Rounded.ViewAgenda else Icons.Outlined.GridView, if (grid) str(R.string.show_as_pages) else str(R.string.show_as_grid), { grid = !grid }, size = 40.dp, fg = c.onv, iconSize = 22.dp)
         }
         if (grid) {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp)) { rows.forEachIndexed { i, r -> ContinueRow(r, Modifier.rdEnter(i)) } }
@@ -312,9 +314,9 @@ private fun ContinueRow(r: ContRow, modifier: Modifier) {
             }
         }
         Box {
-            RdIconButton(Icons.Rounded.MoreVert, "More", { menu = true }, size = 40.dp, fg = c.onv)
+            RdIconButton(Icons.Rounded.MoreVert, str(R.string.more), { menu = true }, size = 40.dp, fg = c.onv)
             DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text(if (r.isPlaying) "Pause" else if (r.playing) "Resume" else "Play") }, { menu = false; r.onPlay() },
+                DropdownMenuItem({ Text(if (r.isPlaying) str(R.string.pause) else if (r.playing) str(R.string.resume_2) else str(R.string.play)) }, { menu = false; r.onPlay() },
                     leadingIcon = { Icon(if (r.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null) })
                 r.onOpen?.let { open -> DropdownMenuItem({ Text(r.openLabel) }, { menu = false; open() }, leadingIcon = { Icon(r.icon, null) }) }
             }
@@ -340,14 +342,14 @@ fun ReplayCard(s: ReplaySummary, onClick: () -> Unit, modifier: Modifier = Modif
                 RoundedCornerShape(44.dp),
             )
             Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp)) {
-                Text("Your Replay · ${s.name.replaceFirstChar { it.uppercase() }}", style = rd(14, 600), modifier = Modifier.graphicsLayer { alpha = 0.85f })
+                Text(str(R.string.your_replay, s.name.replaceFirstChar { it.uppercase() }), style = rd(14, 600), modifier = Modifier.graphicsLayer { alpha = 0.85f })
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
                     Text(Replay.number(s.minutes), style = rd(44, 800, 52.sp, (-1).sp))
-                    Text(" min", style = rd(20, 600), modifier = Modifier.padding(bottom = 7.dp))
+                    Text(str(R.string.min_4), style = rd(20, 600), modifier = Modifier.padding(bottom = 7.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                s.topArtists.firstOrNull()?.let { Text("Top artist · ${it.name}", style = rd(14), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(220.dp)) }
-                s.spoken.firstOrNull { !it.podcast }?.let { Text("Top book · ${it.title}", style = rd(14), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(220.dp)) }
+                s.topArtists.firstOrNull()?.let { Text(str(R.string.top_artist, it.name), style = rd(14), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(220.dp)) }
+                s.spoken.firstOrNull { !it.podcast }?.let { Text(str(R.string.top_book, it.title), style = rd(14), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(220.dp)) }
             }
         }
     }
@@ -359,8 +361,8 @@ fun dayLabel(ms: Long): String {
         java.time.LocalDate.now().toEpochDay() * 86_400_000L - java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() * 86_400_000L,
     )
     return when (days) {
-        0L -> "Today"
-        1L -> "Yesterday"
+        0L -> str(R.string.today)
+        1L -> str(R.string.yesterday)
         else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
     }
 }

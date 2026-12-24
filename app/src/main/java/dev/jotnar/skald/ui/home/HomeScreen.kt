@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.home
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.ui.components.UpdateCard
 import dev.jotnar.skald.data.update.Update
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -141,7 +143,7 @@ fun HomeScreen(
                 if (vm.continueItems.isNotEmpty()) {
                     val n = section++
                     item(key = "continue") {
-                        Section(n, "Continue listening") {
+                        Section(n, str(R.string.continue_listening)) {
                             val row = rememberLazyListState()
                             val shown = vm.continueItems
                             // Lo más reciente va primero: si cambia el orden, se vuelve al principio.
@@ -156,12 +158,12 @@ fun HomeScreen(
                 }
                 if (vm.recentlyPlayed.isNotEmpty()) {
                     val n = section++
-                    item(key = "played") { AlbumShelf(n, "Recently played", vm.recentlyPlayed, onAlbum, onMusicTab) }
+                    item(key = "played") { AlbumShelf(n, str(R.string.recently_played), vm.recentlyPlayed, onAlbum, onMusicTab) }
                 }
                 if (vm.newEpisodes.isNotEmpty()) {
                     val n = section++
                     item(key = "episodes") {
-                        Section(n, "New episodes", onMore = onPodcastsTab) {
+                        Section(n, str(R.string.new_episodes), onMore = onPodcastsTab) {
                             SpokenTheme(podcast = true) {
                                 Column { vm.newEpisodes.forEach { e -> NewEpisodeRow(e, vm.starting == e.episode?.id, onOpen = { onPodcast(e.podcast!!.id) }) {
                                     vm.start(e.podcast!!.id, e.episode!!.id) { s, speed -> player.playSession(s, speed) }
@@ -173,7 +175,7 @@ fun HomeScreen(
                 if (downloaded.isNotEmpty()) {
                     val n = section++
                     item(key = "downloads") {
-                        Section(n, "Downloaded", onMore = onDownloads) {
+                        Section(n, str(R.string.downloaded), onMore = onDownloads) {
                             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(downloaded, key = { it.group }) { g -> DownloadedTile(g, onAlbum, onBook, onPodcast) }
                             }
@@ -182,7 +184,7 @@ fun HomeScreen(
                 }
                 if (vm.recentlyAdded.isNotEmpty()) {
                     val n = section++
-                    item(key = "added") { AlbumShelf(n, "Recently added", vm.recentlyAdded, onAlbum, onMusicTab) }
+                    item(key = "added") { AlbumShelf(n, str(R.string.recently_added), vm.recentlyAdded, onAlbum, onMusicTab) }
                 }
             }
         }
@@ -204,7 +206,7 @@ private fun Section(index: Int, title: String, onMore: (() -> Unit)? = null, con
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 20.dp, bottom = 10.dp).heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontFamily = GoogleSans, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(600), modifier = Modifier.weight(1f))
             if (onMore != null) Text(
-                "See all", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), color = MaterialTheme.colorScheme.primary,
+                str(R.string.see_all), fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onMore).padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
@@ -228,7 +230,7 @@ private fun ContinueCard(c: ContinueItem, vm: HomeViewModel, modifier: Modifier)
             val playing = player.current?.id == t.id
             val frac = if (t.durationMs > 0) c.last.positionMs.toDouble() / t.durationMs else 0.0
             TvContinueCard(
-                modifier, t.cover, Icons.Rounded.Album, "Music", t.title, t.artist,
+                modifier, t.cover, Icons.Rounded.Album, str(R.string.music), t.title, t.artist,
                 Progress(c.last.positionMs / 1000.0, frac, false, c.last.at).takeIf { frac > 0.01 },
                 playing = playing, isPlaying = playing && player.isPlaying, starting = false,
                 onPlay = { if (playing) player.toggle() else player.play(c.last.tracks, c.last.index, startMs = c.last.positionMs) },
@@ -243,7 +245,7 @@ private fun ContinueCard(c: ContinueItem, vm: HomeViewModel, modifier: Modifier)
             TvContinueCard(
                 modifier, ep?.let { i.podcast!!.cover } ?: i.book!!.cover,
                 if (ep != null) Icons.Rounded.Podcasts else Icons.Rounded.AutoStories,
-                if (ep != null) "Podcast" else "Audiobook",
+                if (ep != null) str(R.string.podcast) else str(R.string.audiobook),
                 ep?.title ?: i.book!!.title,
                 remaining(ep?.durationSec ?: i.book!!.durationSec, progress),
                 progress, playing = playing, isPlaying = playing && player.isPlaying, starting = vm.starting == (ep?.id ?: itemId),
@@ -277,7 +279,7 @@ private fun NowHero(now: dev.jotnar.skald.ui.player.NowPlaying, onOpenPlayer: ()
         ) {
             Cover(now.cover, Modifier.size(168.dp), RoundedCornerShape(20.dp))
             Column(Modifier.weight(1f).padding(start = 24.dp)) {
-                Text("Now playing" + now.album.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), fontFamily = GoogleSans, fontSize = 13.sp, fontWeight = FontWeight(600), color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(str(R.string.now_playing) + now.album.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), fontFamily = GoogleSans, fontSize = 13.sp, fontWeight = FontWeight(600), color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(now.title, fontFamily = dev.jotnar.skald.ui.theme.GoogleSansRounded, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight(700), color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(now.artist, fontFamily = GoogleSans, fontSize = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.padding(top = 12.dp).fillMaxWidth(0.8f).height(5.dp).background(c.outlineVariant, RoundedCornerShape(5.dp))) {
@@ -285,11 +287,11 @@ private fun NowHero(now: dev.jotnar.skald.ui.player.NowPlaying, onOpenPlayer: ()
                 }
                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     dev.jotnar.skald.ui.player.TvRound(
-                        if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) "Pause" else "Play", player::toggle, 56.dp,
+                        if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) str(R.string.pause) else str(R.string.play), player::toggle, 56.dp,
                         modifier = top.focusRequester(playFocus), main = true,
                     )
-                    if (!now.isSpoken) dev.jotnar.skald.ui.player.TvRound(Icons.Rounded.SkipNext, "Next", player::next, 48.dp, modifier = top, enabled = player.hasNext)
-                    dev.jotnar.skald.ui.player.TvChip(Icons.Rounded.OpenInFull, "Open player", onOpenPlayer, end)
+                    if (!now.isSpoken) dev.jotnar.skald.ui.player.TvRound(Icons.Rounded.SkipNext, str(R.string.next), player::next, 48.dp, modifier = top, enabled = player.hasNext)
+                    dev.jotnar.skald.ui.player.TvChip(Icons.Rounded.OpenInFull, str(R.string.open_player), onOpenPlayer, end)
                 }
             }
         }
@@ -334,8 +336,8 @@ private fun NewEpisodeRow(e: InProgress, starting: Boolean, onOpen: () -> Unit, 
             Box(contentAlignment = Alignment.Center) {
                 when {
                     starting -> LoadingIndicator(Modifier.size(28.dp))
-                    thisOne && player.isPlaying -> Icon(Icons.Rounded.Pause, contentDescription = "Pause")
-                    else -> Icon(Icons.Rounded.PlayArrow, contentDescription = "Play")
+                    thisOne && player.isPlaying -> Icon(Icons.Rounded.Pause, contentDescription = str(R.string.pause))
+                    else -> Icon(Icons.Rounded.PlayArrow, contentDescription = str(R.string.play))
                 }
             }
         }
@@ -356,10 +358,10 @@ private fun NothingConnected(onSettings: () -> Unit) = Column(
     Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
 ) {
     SkaldLogo(Modifier.size(96.dp))
-    Text("Nothing connected yet", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp))
-    Text("Connect a music server or Audiobookshelf, or turn on music from this phone.", style = MaterialTheme.typography.bodyMedium,
+    Text(str(R.string.nothing_connected_yet), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp))
+    Text(str(R.string.connect_a_music_server_or_audiobookshelf), style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-    Button(onClick = onSettings, modifier = Modifier.padding(top = 20.dp)) { Text("Open settings") }
+    Button(onClick = onSettings, modifier = Modifier.padding(top = 20.dp)) { Text(str(R.string.open_settings)) }
 }
 
 @Composable
@@ -367,7 +369,7 @@ private fun NothingYet() = Column(
     Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
 ) {
     SkaldLogo(Modifier.size(80.dp))
-    Text("Play something and it will show up here.", style = MaterialTheme.typography.bodyLarge,
+    Text(str(R.string.play_something_and_it_will_show), style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
     Spacer(Modifier.height(8.dp))
 }

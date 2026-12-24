@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.connect
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -156,13 +158,13 @@ fun ConnectScreen(
                     if (music) c.onPrimaryContainer else c.onTertiaryContainer,
                 )
                 Text(
-                    if (music) "Connect a music server" else "Connect Audiobookshelf",
+                    if (music) str(R.string.connect_a_music_server) else str(R.string.connect_audiobookshelf),
                     style = MaterialTheme.typography.headlineLarge,
                     modifier = Modifier.padding(top = 20.dp).rise(parts[0].value, px),
                 )
                 Text(
-                    if (music) "Navidrome, Gonic, Airsonic or any Subsonic-compatible server."
-                    else "Audiobooks and podcasts, with your progress synced to the server.",
+                    if (music) str(R.string.navidrome_gonic_airsonic_or_any_subsonic)
+                    else str(R.string.audiobooks_and_podcasts_with_your_progress),
                     style = SetupBody,
                     color = c.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp).rise(parts[1].value, px),
@@ -173,13 +175,13 @@ fun ConnectScreen(
                 val port = if (music) 4533 else 13378
                 AddressField(
                     value = vm.url, onChange = { vm.url = it; vm.edited() },
-                    label = "Home address", placeholder = "http://192.168.1.10:$port", icon = Icons.Outlined.Home,
+                    label = str(R.string.home_address), placeholder = "http://192.168.1.10:$port", icon = Icons.Outlined.Home,
                     probe = vm.homeProbe, enabled = !working, colors = fieldColors,
                     modifier = Modifier.padding(top = 20.dp).rise(parts[2].value, px),
                 )
                 AddressField(
                     value = vm.away, onChange = { vm.away = it; vm.edited() },
-                    label = "Away address · optional", placeholder = "http://100.64.0.1:$port", icon = Icons.Outlined.VpnLock,
+                    label = str(R.string.away_address_optional), placeholder = "http://100.64.0.1:$port", icon = Icons.Outlined.VpnLock,
                     probe = vm.awayProbe, enabled = !working, colors = fieldColors,
                     modifier = Modifier.padding(top = 20.dp).rise(parts[2].value, px),
                 )
@@ -198,7 +200,7 @@ fun ConnectScreen(
                     OutlinedTextField(
                         value = vm.username,
                         onValueChange = { vm.username = it; vm.edited() },
-                        label = { Text("Username") },
+                        label = { Text(str(R.string.username)) },
                         singleLine = true,
                         enabled = !working,
                         shape = SkaldShapes.field,
@@ -212,7 +214,7 @@ fun ConnectScreen(
                 LaunchedEffect(vm) { snapshotFlow { vm.secret.text.toString() }.drop(1).filter { it.isNotEmpty() }.collect { vm.edited() } }
                 OutlinedSecureTextField(
                     state = vm.secret,
-                    label = { Text(if (vm.useApiKey) "API key" else "Password") },
+                    label = { Text(if (vm.useApiKey) str(R.string.api_key) else str(R.string.password)) },
                     enabled = !working,
                     shape = SkaldShapes.field,
                     colors = fieldColors,
@@ -221,7 +223,7 @@ fun ConnectScreen(
                         IconButton(onClick = { showSecret = !showSecret }) {
                             Icon(
                                 if (showSecret) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = if (showSecret) "Hide" else "Show",
+                                contentDescription = if (showSecret) str(R.string.hide) else str(R.string.show),
                             )
                         }
                     },
@@ -235,7 +237,7 @@ fun ConnectScreen(
                 modifier = Modifier.rise(parts[6].value, px),
             ) {
                     Text(
-                        "Saved accounts never show their ${if (vm.useApiKey) "key" else "password"}. Leave it empty to keep it, or enter it again to reconnect.",
+                        str(if (vm.useApiKey) R.string.saved_key_hidden else R.string.saved_password_hidden),
                         fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp,
                         color = c.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp, start = 4.dp),
@@ -262,7 +264,7 @@ fun ConnectScreen(
                             state is ConnectState.Connected -> 2
                             else -> 0
                         }
-                        ButtonMorph(shown, "Test", 550, color)
+                        ButtonMorph(shown, str(R.string.test), 550, color)
                     }
                     PillButton(
                         onClick = proceed, accent = accent, onAccent = onAccent,
@@ -274,7 +276,7 @@ fun ConnectScreen(
                             vm.proceeding && state is ConnectState.Connected -> 2
                             else -> 0
                         }
-                        ButtonMorph(shown, if (total > 0) "Continue" else "Save", 600, color)
+                        ButtonMorph(shown, if (total > 0) str(R.string.continue_label) else str(R.string.save), 600, color)
                     }
                 }
         }
@@ -302,15 +304,15 @@ fun ConnectScreen(
         AlertDialog(
             onDismissRequest = vm::dismissCleartext,
             icon = { Icon(Icons.Rounded.ErrorOutline, contentDescription = null) },
-            title = { Text("Unencrypted connection") },
+            title = { Text(str(R.string.unencrypted_connection)) },
             text = {
                 Text(
-                    "${state.host} is not on your local network or VPN, and the address uses http. " +
-                        "Your password and music would travel unencrypted. Use https if the server supports it."
+                    str(R.string.is_not_on_your_local_network, state.host) +
+                        str(R.string.your_password_and_music_would_travel)
                 )
             },
-            confirmButton = { TextButton(onClick = vm::confirmCleartext) { Text("Connect anyway") } },
-            dismissButton = { TextButton(onClick = vm::dismissCleartext) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = vm::confirmCleartext) { Text(str(R.string.connect_anyway)) } },
+            dismissButton = { TextButton(onClick = vm::dismissCleartext) { Text(str(R.string.cancel)) } },
         )
     }
 }
@@ -335,12 +337,12 @@ private fun AddressField(
                 when {
                     p == null -> Spacer(Modifier.width(1.dp))
                     p.ok -> Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = "Reachable", tint = ok, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = str(R.string.reachable), tint = ok, modifier = Modifier.size(18.dp))
                         Text("${p.ms} ms", fontFamily = GoogleSans, fontSize = 12.sp, color = ok, modifier = Modifier.padding(start = 4.dp))
                     }
                     else -> Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.CloudOff, contentDescription = null, tint = c.outline, modifier = Modifier.size(18.dp))
-                        Text("No reply", fontFamily = GoogleSans, fontSize = 12.sp, color = c.outline, modifier = Modifier.padding(start = 4.dp))
+                        Text(str(R.string.no_reply), fontFamily = GoogleSans, fontSize = 12.sp, color = c.outline, modifier = Modifier.padding(start = 4.dp))
                     }
                 }
             }
@@ -364,7 +366,7 @@ private fun ButtonMorph(shown: Int, label: String, weight: Int, color: Color) {
     ) { s ->
         when (s) {
             1 -> LoadingIndicator(Modifier.size(32.dp), color = color)
-            2 -> Icon(Icons.Rounded.Done, contentDescription = "Connected", tint = color)
+            2 -> Icon(Icons.Rounded.Done, contentDescription = str(R.string.connected), tint = color)
             else -> Text(label, style = pillLabel(16, weight), maxLines = 1)
         }
     }
@@ -382,7 +384,7 @@ private fun MethodToggle(apiKey: Boolean, enabled: Boolean, onChange: (Boolean) 
         val x by animateDpAsState(if (apiKey) half + 4.dp else 0.dp, m.fastSpatialSpec(), label = "seg")
         Box(Modifier.offset(x = x).width(half).fillMaxHeight().background(c.primary, RoundedCornerShape(18.dp)))
         Row(Modifier.fillMaxSize().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Username & password", "API key").forEachIndexed { i, label ->
+            listOf(str(R.string.username_password), str(R.string.api_key)).forEachIndexed { i, label ->
                 val selected = apiKey == (i == 1)
                 val color by animateColorAsState(if (selected) c.onPrimary else c.onSurfaceVariant, m.defaultEffectsSpec(), label = "segText")
                 Box(
@@ -403,9 +405,9 @@ private fun LibrariesCard(show: AbsShow, accent: Color, onChange: (AbsShow) -> U
     val c = MaterialTheme.colorScheme
     Surface(color = c.surfaceContainer, shape = RoundedCornerShape(16.dp), modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 6.dp)) {
-            Text("Libraries to show", fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp))
-            LibraryRow("Audiobooks", Icons.Outlined.Headphones, show.books, accent, enabled = !show.books || show.podcasts) { onChange(show.copy(books = it)) }
-            LibraryRow("Podcasts", Icons.Outlined.Podcasts, show.podcasts, accent, enabled = !show.podcasts || show.books) { onChange(show.copy(podcasts = it)) }
+            Text(str(R.string.libraries_to_show), fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp))
+            LibraryRow(str(R.string.audiobooks), Icons.Outlined.Headphones, show.books, accent, enabled = !show.books || show.podcasts) { onChange(show.copy(books = it)) }
+            LibraryRow(str(R.string.podcasts), Icons.Outlined.Podcasts, show.podcasts, accent, enabled = !show.podcasts || show.books) { onChange(show.copy(podcasts = it)) }
         }
     }
 }
@@ -457,8 +459,8 @@ private fun StatusCard(state: ConnectState, modifier: Modifier) {
             label = "status",
         ) { s ->
             when (s) {
-                is ConnectState.Connected -> StatusRow(Icons.Rounded.CheckCircle, "Connected", s.summary, c.surfaceContainer, LocalSkaldColors.current.success, c.onSurface)
-                is ConnectState.Failed -> StatusRow(Icons.Rounded.ErrorOutline, "Couldn't connect", s.message, c.errorContainer, c.onErrorContainer, c.onErrorContainer)
+                is ConnectState.Connected -> StatusRow(Icons.Rounded.CheckCircle, str(R.string.connected), s.summary, c.surfaceContainer, LocalSkaldColors.current.success, c.onSurface)
+                is ConnectState.Failed -> StatusRow(Icons.Rounded.ErrorOutline, str(R.string.couldnt_connect), s.message, c.errorContainer, c.onErrorContainer, c.onErrorContainer)
                 else -> Spacer(Modifier.fillMaxWidth())
             }
         }

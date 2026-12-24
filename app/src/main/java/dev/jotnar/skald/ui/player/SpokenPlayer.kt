@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Pause
@@ -121,10 +123,10 @@ fun ShakeNotice(modifier: Modifier = Modifier) {
         ) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Vibration, contentDescription = null)
-                Text("Shaken · ${ext?.minutes ?: 0} more minutes", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp,
+                Text(str(R.string.shaken_more_minutes, ext?.minutes ?: 0), fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp,
                     modifier = Modifier.weight(1f).padding(start = 12.dp))
                 androidx.compose.material3.TextButton(onClick = { visible = false; player.undoSleepExtend() }) {
-                    Text("Undo", color = MaterialTheme.colorScheme.inversePrimary, fontWeight = FontWeight(600))
+                    Text(str(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary, fontWeight = FontWeight(600))
                 }
             }
         }
@@ -172,7 +174,7 @@ fun SpokenPlayer(
         bookmarksLoading = true
         suspendRunCatching { graph.books.bookmarks(itemId) }
             .onSuccess { bookmarks = it; bookmarksError = null }
-            .onFailure { bookmarksError = "Couldn't load bookmarks from Audiobookshelf" }
+            .onFailure { bookmarksError = str(R.string.couldnt_load_bookmarks_from_audiobookshelf) }
         bookmarksLoading = false
     }
     SpokenTheme(podcast = now.isPodcast) {
@@ -207,20 +209,20 @@ fun SpokenPlayer(
                 LaunchedEffect(Unit) { graph.history.load() }
                 val switcher = rememberQueueSwitcher()
                 PlayerHeader(
-                    if (now.isPodcast) "Podcast" else "Audiobook", if (now.isPodcast) now.artist else now.title, onClose,
+                    if (now.isPodcast) str(R.string.podcast) else str(R.string.audiobook), if (now.isPodcast) now.artist else now.title, onClose,
                     center = lastMusic?.takeIf { it.tracks.isNotEmpty() }?.let { { QueueSwitch(music = false, podcast = now.isPodcast, onMusic = switcher::toMusic, onSpoken = {}) } },
                 ) {
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (onQueue != null) DropdownMenuItem(
-                                text = { Text("Queue") },
+                                text = { Text(str(R.string.queue)) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
                                 onClick = { menu = false; onQueue() },
                             )
                             if (onOpenItem != null)
                             DropdownMenuItem(
-                                text = { Text(if (now.isPodcast) "Go to podcast" else "Go to book") },
+                                text = { Text(if (now.isPodcast) str(R.string.go_to_podcast) else str(R.string.go_to_book)) },
                                 leadingIcon = { Icon(Icons.Outlined.Info, null) },
                                 onClick = { menu = false; onOpenItem?.invoke() },
                             )
@@ -252,7 +254,7 @@ fun SpokenPlayer(
                                 Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, contentDescription = null, Modifier.size(18.dp))
                                 AnimatedContent(chapterIndex, transitionSpec = { fadeIn(m.defaultEffectsSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "ch") { i ->
                                     Text(
-                                        "Ch. ${i + 1} · ${chapters.getOrNull(i)?.title.orEmpty()}",
+                                        str(R.string.ch_5, i + 1, chapters.getOrNull(i)?.title.orEmpty()),
                                         fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(start = 6.dp),
                                     )
@@ -277,7 +279,7 @@ fun SpokenPlayer(
                         "-" + formatDuration(((segEnd - at) * 1000).toLong().coerceAtLeast(0)),
                     )
                     if (total > 0) Text(
-                        "${hm((total - pos).coerceAtLeast(0.0))} left in ${if (now.isPodcast) "episode" else "book"}",
+                        str(if (now.isPodcast) R.string.left_in_episode else R.string.left_in_book, hm((total - pos).coerceAtLeast(0.0))),
                         fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
                     )
                 }
@@ -287,19 +289,19 @@ fun SpokenPlayer(
                     val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
                     LaunchedEffect(Unit) { suspendRunCatching { playFocus.requestFocus() } }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TvRound(Icons.Rounded.SkipPrevious, "Previous chapter", { chapters.getOrNull(if (pos - segStart > 3) chapterIndex else chapterIndex - 1)?.let { player.seekGlobal(it.startSec) } ?: player.seekGlobal(0.0) }, 48.dp)
-                        TvRound(Icons.Rounded.Replay, "Back ${listening.skipBack} seconds", { player.skip(-listening.skipBack) }, 56.dp)
-                        TvRound(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) "Pause" else "Play", player::toggle, 72.dp,
+                        TvRound(Icons.Rounded.SkipPrevious, str(R.string.previous_chapter), { chapters.getOrNull(if (pos - segStart > 3) chapterIndex else chapterIndex - 1)?.let { player.seekGlobal(it.startSec) } ?: player.seekGlobal(0.0) }, 48.dp)
+                        TvRound(Icons.Rounded.Replay, str(R.string.back_seconds, listening.skipBack), { player.skip(-listening.skipBack) }, 56.dp)
+                        TvRound(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) str(R.string.pause) else str(R.string.play), player::toggle, 72.dp,
                             main = true, modifier = Modifier.focusRequester(playFocus))
-                        TvRound(Icons.Rounded.Forward30, "Forward ${listening.skipForward} seconds", { player.skip(listening.skipForward) }, 56.dp)
-                        TvRound(Icons.Rounded.SkipNext, "Next chapter", { chapters.getOrNull(chapterIndex + 1)?.let { player.seekGlobal(it.startSec) } }, 48.dp, enabled = chapterIndex + 1 < chapters.size)
+                        TvRound(Icons.Rounded.Forward30, str(R.string.forward_seconds, listening.skipForward), { player.skip(listening.skipForward) }, 56.dp)
+                        TvRound(Icons.Rounded.SkipNext, str(R.string.next_chapter), { chapters.getOrNull(chapterIndex + 1)?.let { player.seekGlobal(it.startSec) } }, 48.dp, enabled = chapterIndex + 1 < chapters.size)
                     }
-                player.error?.let { Text("Playback error: $it", color = c.error, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
+                player.error?.let { Text(str(R.string.playback_error, it), color = c.error, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 8.dp)) }
                 Spacer(Modifier.weight(1f))
 
                 Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TvChip(Icons.Rounded.Speed, speedText(player.speed).replace(".0×", "×"), { showSpeed = true })
-                    TvChip(Icons.Outlined.Bedtime, sleepLabel ?: "Sleep", { showSleep = true })
+                    TvChip(Icons.Outlined.Bedtime, sleepLabel ?: str(R.string.sleep), { showSleep = true })
                 }
             }
           }
@@ -309,30 +311,30 @@ fun SpokenPlayer(
           ) {
               Column {
                   val tabs = buildList {
-                      if (chapters.isNotEmpty()) add("Chapters")
-                      if (historyKey != null) add(if (canBookmark) "Bookmarks" else "History")
-                      add("Up next")
+                      if (chapters.isNotEmpty()) add(str(R.string.chapters))
+                      if (historyKey != null) add(if (canBookmark) str(R.string.bookmarks) else str(R.string.history))
+                      add(str(R.string.up_next))
                   }
                   val sel = panelTab.coerceIn(0, tabs.lastIndex)
                   Row(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                       tabs.forEachIndexed { i, t ->
                           androidx.compose.material3.FilterChip(selected = sel == i, onClick = {
                               panelTab = i
-                              if (t == "Bookmarks") scope.launch { reloadBookmarks() }
+                              if (t == str(R.string.bookmarks)) scope.launch { reloadBookmarks() }
                           }, label = { Text(t) }, shape = RoundedCornerShape(18.dp), border = null)
                       }
                   }
-                  LaunchedEffect(itemId, tabs.getOrNull(sel)) { if (tabs.getOrNull(sel) == "Bookmarks" && bookmarks == null) reloadBookmarks() }
+                  LaunchedEffect(itemId, tabs.getOrNull(sel)) { if (tabs.getOrNull(sel) == str(R.string.bookmarks) && bookmarks == null) reloadBookmarks() }
                   when (tabs[sel]) {
-                      "Chapters" -> ChaptersSheet(chapters, total, onDismiss = {}, inline = true)
-                      "Up next" -> QueueTabs(1, {}, null, Modifier.fillMaxSize())
+                      str(R.string.chapters) -> ChaptersSheet(chapters, total, onDismiss = {}, inline = true)
+                      str(R.string.up_next) -> QueueTabs(1, {}, null, Modifier.fillMaxSize())
                       else -> if (historyKey != null) BookmarksSheet(
                           title = now.title, chapters = chapters, positionSec = pos,
                           bookmarks = if (canBookmark) bookmarks ?: if (bookmarksLoading || bookmarksError != null) null else emptyList() else null,
                           bookmarksError = bookmarksError, loading = canBookmark && bookmarksLoading,
                           history = marks[historyKey].orEmpty(),
                           onJump = { player.seekGlobal(it) },
-                          onAdd = { note -> graph.books.addBookmark(itemId, pos.toInt(), note.ifEmpty { chapter?.title ?: "Bookmark" }); reloadBookmarks() },
+                          onAdd = { note -> graph.books.addBookmark(itemId, pos.toInt(), note.ifEmpty { chapter?.title ?: str(R.string.bookmark) }); reloadBookmarks() },
                           onRename = { bm, t -> graph.books.renameBookmark(itemId, bm.timeSec, t); reloadBookmarks() },
                           onDelete = { bm -> graph.books.deleteBookmark(itemId, bm.timeSec); reloadBookmarks() },
                           onDismiss = {}, inline = true,
@@ -361,7 +363,7 @@ fun SpokenPlayer(
             onJump = { player.seekGlobal(it) },
             onAdd = { note ->
                 val at = pos.toInt()
-                graph.books.addBookmark(itemId, at, note.ifEmpty { chapter?.title ?: "Bookmark" })
+                graph.books.addBookmark(itemId, at, note.ifEmpty { chapter?.title ?: str(R.string.bookmark) })
                 reloadBookmarks()
             },
             onRename = { b, t -> graph.books.renameBookmark(itemId, b.timeSec, t); reloadBookmarks() },
@@ -370,7 +372,7 @@ fun SpokenPlayer(
         )
         if (showSleep) SleepTimerSheet(
             chapterEnd = chapter?.endSec, spoken = true, onDismiss = { showSleep = false },
-            chapterName = chapter?.let { "Ch. ${chapterIndex + 1}" }, listening = listening,
+            chapterName = chapter?.let { str(R.string.ch_6, chapterIndex + 1) }, listening = listening,
             onListening = { f -> scope.launch { graph.settings.setListening(f) } },
         )
         if (showChapters) ChaptersSheet(chapters, total, onDismiss = { showChapters = false })
@@ -410,10 +412,10 @@ fun ChaptersSheet(
     wrap {
         if (!inline) Row(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Chapters", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(600)))
+                Text(str(R.string.chapters), style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(600)))
                 Text("${chapters.size} chapters · ${hm(totalSec)}", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
             }
-            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close") }
+            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = str(R.string.close)) }
         }
         LazyColumn(
             state = list,
@@ -432,7 +434,7 @@ fun ChaptersSheet(
                     Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
                         when {
                             active -> EqualizerBars(c.primary, player.isPlaying && position == null)
-                            done -> Icon(Icons.Rounded.Check, contentDescription = "Listened", tint = c.outline, modifier = Modifier.size(20.dp))
+                            done -> Icon(Icons.Rounded.Check, contentDescription = str(R.string.listened), tint = c.outline, modifier = Modifier.size(20.dp))
                             else -> Text("${i + 1}", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, color = c.onSurfaceVariant)
                         }
                     }
@@ -444,7 +446,7 @@ fun ChaptersSheet(
                         modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
                     )
                     Text(
-                        if (active) "${spokenDuration((ch.endSec - pos).coerceAtLeast(0.0))} left" else formatDuration(((ch.endSec - ch.startSec) * 1000).toLong()),
+                        if (active) str(R.string.left, spokenDuration((ch.endSec - pos).coerceAtLeast(0.0))) else formatDuration(((ch.endSec - ch.startSec) * 1000).toLong()),
                         fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = if (active) c.primary else c.onSurfaceVariant,
                     )
                 }

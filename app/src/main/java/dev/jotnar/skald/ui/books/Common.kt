@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.l10n.L10n
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -47,15 +50,15 @@ fun spokenDuration(sec: Double): String {
     val m = (sec / 60).toInt()
     return when {
         m >= 60 -> "${m / 60} h ${m % 60} min"
-        m >= 1 -> "$m min"
+        m >= 1 -> str(R.string.min, m)
         else -> "<1 min"
     }
 }
 
 fun remaining(totalSec: Double, p: Progress?): String = when {
     p == null || p.currentSec <= 0 -> spokenDuration(totalSec)
-    p.finished -> "Finished"
-    else -> spokenDuration((totalSec - p.currentSec).coerceAtLeast(0.0)) + " left"
+    p.finished -> str(R.string.finished)
+    else -> spokenDuration((totalSec - p.currentSec).coerceAtLeast(0.0)) + str(R.string.left_2)
 }
 
 @Composable
@@ -115,9 +118,9 @@ fun OutlinedPlay(playing: Boolean, starting: Boolean, finished: Boolean, size: D
             ) { st ->
                 when (st) {
                     0 -> LoadingIndicator(Modifier.size(28.dp))
-                    1 -> Icon(Icons.Rounded.Pause, contentDescription = "Pause")
-                    2 -> Icon(Icons.Rounded.Check, contentDescription = "Play again", tint = LocalSkaldColors.current.success, modifier = Modifier.size(22.dp))
-                    else -> Icon(Icons.Rounded.PlayArrow, contentDescription = "Play")
+                    1 -> Icon(Icons.Rounded.Pause, contentDescription = str(R.string.pause))
+                    2 -> Icon(Icons.Rounded.Check, contentDescription = str(R.string.play_again), tint = LocalSkaldColors.current.success, modifier = Modifier.size(22.dp))
+                    else -> Icon(Icons.Rounded.PlayArrow, contentDescription = str(R.string.play))
                 }
             }
         }
@@ -130,16 +133,16 @@ fun relativeDate(ms: Long): String {
     val d = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
     val today = java.time.LocalDate.now(zone)
     return when (d) {
-        today -> "Today"
-        today.minusDays(1) -> "Yesterday"
-        else -> d.format(java.time.format.DateTimeFormatter.ofPattern(if (d.year == today.year) "MMM d" else "MMM d, yyyy", java.util.Locale.ENGLISH))
+        today -> str(R.string.today)
+        today.minusDays(1) -> str(R.string.yesterday)
+        else -> d.format(java.time.format.DateTimeFormatter.ofPattern(str(if (d.year == today.year) R.string.date_pattern_day else R.string.date_pattern_day_year), L10n.locale))
     }
 }
 
 /** "4 h 20 m" para las fichas (más corto que [spokenDuration]). */
 fun hm(sec: Double): String {
     val m = (sec / 60).toInt()
-    return if (m >= 60) "${m / 60} h ${m % 60} m" else "$m min"
+    return if (m >= 60) "${m / 60} h ${m % 60} m" else str(R.string.min, m)
 }
 
 /**
@@ -154,10 +157,10 @@ fun SignInAgainCard(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
         androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.Login, null)
             androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                androidx.compose.material3.Text("Audiobookshelf signed you out", style = MaterialTheme.typography.titleSmall)
-                androidx.compose.material3.Text("Your progress is kept on this phone until you sign in again.", style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.Text(str(R.string.audiobookshelf_signed_you_out), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.material3.Text(str(R.string.your_progress_is_kept_on_this), style = MaterialTheme.typography.bodySmall)
             }
-            androidx.compose.material3.Text("Sign in", style = MaterialTheme.typography.labelLarge)
+            androidx.compose.material3.Text(str(R.string.sign_in), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

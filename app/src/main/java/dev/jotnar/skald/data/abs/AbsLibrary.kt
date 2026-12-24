@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.abs
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.buildJsonObject
@@ -171,8 +173,8 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
 
     fun toBook(i: AItem, progress: Map<String, Progress>) = Book(
         id = i.id, libraryId = i.libraryId,
-        title = i.media.metadata.title ?: "Untitled",
-        author = i.media.metadata.authorName ?: i.media.metadata.author ?: "Unknown author",
+        title = i.media.metadata.title ?: str(R.string.untitled),
+        author = i.media.metadata.authorName ?: i.media.metadata.author ?: str(R.string.unknown_author),
         narrator = i.media.metadata.narratorName?.takeIf { it.isNotBlank() },
         series = i.media.metadata.seriesName?.takeIf { it.isNotBlank() },
         year = i.media.metadata.publishedYear,
@@ -185,7 +187,7 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
         BookDetail(toBook(i, progress), i.media.metadata.descriptionPlain ?: i.media.metadata.description?.stripHtml(), i.media.chapters.map { it.toChapter() })
 
     fun toPodcast(i: AItem) = Podcast(
-        i.id, i.libraryId, i.media.metadata.title ?: "Untitled", i.media.metadata.author ?: "", coverUrl(i.id),
+        i.id, i.libraryId, i.media.metadata.title ?: str(R.string.untitled), i.media.metadata.author ?: "", coverUrl(i.id),
         i.media.numEpisodes.takeIf { it > 0 } ?: i.media.episodes.size,
     )
 

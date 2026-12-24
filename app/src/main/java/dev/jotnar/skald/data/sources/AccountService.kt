@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.sources
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.net.ConnectError
 import dev.jotnar.skald.core.net.ServerRoutes
@@ -62,7 +64,7 @@ class AccountService(
     suspend fun connectAudiobookshelf(url: String, username: String, password: String, away: String? = null): AbsAccount {
         val (base, home, alt) = reachable(url, away)
         val info = abs.status(base)
-        if ("local" !in info.authMethods) throw ConnectError.Server("this server only allows single sign-on, which Skald doesn't support yet")
+        if ("local" !in info.authMethods) throw ConnectError.Server(str(R.string.this_server_only_allows_single_sign))
         // Si ya había una cuenta, se cierra su sesión para no dejar refresh tokens vivos.
         store.audiobookshelf.first()?.let { old ->
             abs.logout(old.url.toHttpUrl(), store.tokenStore(old.id).load()?.refresh)
@@ -75,20 +77,20 @@ class AccountService(
     }
 
     suspend fun checkMusicServer(account: MusicServerAccount): AccountHealth = suspendRunCatching {
-        val secret = store.musicSecret(account) ?: return AccountHealth.Problem("Sign in again")
+        val secret = store.musicSecret(account) ?: return AccountHealth.Problem(str(R.string.sign_in_again))
         val auth = if (account.useApiKey) SubsonicAuth.ApiKey(secret)
         else SubsonicAuth.Password(account.username, secret, account.legacyAuth)
         subsonic.ping(account.url.toHttpUrl(), auth, "formPost" in account.extensions)
         AccountHealth.Online
-    }.getOrElse { AccountHealth.Problem(it.message ?: "Unknown error") }
+    }.getOrElse { AccountHealth.Problem(it.message ?: str(R.string.unknown_error)) }
 
     suspend fun checkAudiobookshelf(account: AbsAccount): AccountHealth = suspendRunCatching {
         abs.status(account.url.toHttpUrl())
         // Sin renovar el token aquí: Audiobookshelf limita las renovaciones y la app ya lo hace sola
         // cuando caduca (un 401 que no se arregla llega como "Sign in again").
-        store.tokenStore(account.id).load() ?: return AccountHealth.Problem("Sign in again")
+        store.tokenStore(account.id).load() ?: return AccountHealth.Problem(str(R.string.sign_in_again))
         AccountHealth.Online
-    }.getOrElse { AccountHealth.Problem(it.message ?: "Unknown error") }
+    }.getOrElse { AccountHealth.Problem(it.message ?: str(R.string.unknown_error)) }
 
     /**
      * Cambia solo las direcciones de una cuenta ya conectada (sin volver a iniciar sesión). La de casa
@@ -97,7 +99,7 @@ class AccountService(
     suspend fun saveAddresses(music: Boolean, url: String, away: String?) {
         val home = ServerUrl.normalize(url) ?: throw ConnectError.InvalidUrl()
         val alt = away?.takeIf { it.isNotBlank() }?.let { ServerUrl.normalize(it) ?: throw ConnectError.InvalidUrl() }
-        if (!routes.probe(home).ok && (alt == null || !routes.probe(alt).ok)) throw ConnectError.Unreachable(java.io.IOException("no address answered"))
+        if (!routes.probe(home).ok && (alt == null || !routes.probe(alt).ok)) throw ConnectError.Unreachable(java.io.IOException(str(R.string.no_address_answered)))
         if (music) store.updateMusicServer { it.copy(url = home.toString(), awayUrl = alt?.toString()) }
         else store.updateAudiobookshelf { it.copy(url = home.toString(), awayUrl = alt?.toString()) }
     }

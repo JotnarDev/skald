@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.home
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +36,7 @@ sealed interface ContinueItem {
 }
 
 /** Filtros de "Continue listening" (píldoras). */
-enum class ContinueKind(val label: String) { Music("Music"), Audiobooks("Books"), Podcasts("Podcasts") }
+enum class ContinueKind(private val res: Int) { Music(R.string.kind_music), Audiobooks(R.string.kind_books), Podcasts(R.string.kind_podcasts); val label get() = str(res) }
 
 /** Qué fuentes están activas y conectadas (decide qué secciones se piden). */
 data class HomeSources(val server: Boolean, val local: Boolean, val abs: Boolean) {

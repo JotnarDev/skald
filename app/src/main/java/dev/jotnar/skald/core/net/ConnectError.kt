@@ -1,15 +1,18 @@
 package dev.jotnar.skald.core.net
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
+
 /** Errores de conexión con un mensaje listo para enseñar al usuario (la UI está en inglés). */
 sealed class ConnectError(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    class InvalidUrl : ConnectError("Enter a valid server address, like http://192.168.1.10:4533")
+    class InvalidUrl : ConnectError(str(R.string.enter_a_valid_server_address_like))
     class Unreachable(cause: Throwable) :
-        ConnectError("Can't reach the server. Check the address and that you're on the same network or VPN.", cause)
-    class NotThisServer(what: String) : ConnectError("That address doesn't look like $what.")
-    class WrongCredentials : ConnectError("Wrong username or password.")
-    class InvalidApiKey : ConnectError("That API key isn't valid.")
-    class ApiKeyUnsupported : ConnectError("This server doesn't support API keys. Use your username and password.")
-    class TokenAuthUnsupported : ConnectError("This server doesn't accept token sign-in.")
-    class TooManyAttempts : ConnectError("Too many attempts. Wait a minute and try again.")
-    class Server(detail: String) : ConnectError("The server said: $detail")
+        ConnectError(str(R.string.cant_reach_the_server_check_the), cause)
+    class NotThisServer(what: String) : ConnectError(str(R.string.that_address_doesnt_look_like, what))
+    class WrongCredentials : ConnectError(str(R.string.wrong_username_or_password))
+    class InvalidApiKey : ConnectError(str(R.string.that_api_key_isnt_valid))
+    class ApiKeyUnsupported : ConnectError(str(R.string.this_server_doesnt_support_api_keys))
+    class TokenAuthUnsupported : ConnectError(str(R.string.this_server_doesnt_accept_token_sign))
+    class TooManyAttempts : ConnectError(str(R.string.too_many_attempts_wait_a_minute))
+    class Server(detail: String) : ConnectError(str(R.string.the_server_said, detail))
 }

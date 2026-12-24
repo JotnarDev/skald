@@ -1,5 +1,8 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.l10n.L10n
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +38,7 @@ data class Translation(
 
     /** "Spanish" para "es" (el nombre del idioma en inglés, como el resto de la app). */
     val language: String
-        get() = lang.takeIf { it.isNotBlank() }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH) }?.takeIf { it.isNotBlank() } ?: "Translation"
+        get() = lang.takeIf { it.isNotBlank() }?.let { Locale.forLanguageTag(it).getDisplayLanguage(L10n.locale) }?.takeIf { it.isNotBlank() } ?: str(R.string.translation)
 
     /**
      * Cómo poner esta traducción junto a [l]: [Pairing.under] da, por cada línea original, el texto que

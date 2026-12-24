@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.downloads
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.content.Context
 import android.net.Uri
@@ -259,7 +261,7 @@ class Downloads(private val context: Context, upstream: DataSource.Factory, priv
         val g = playlistGroup(p.playlist.id)
         val tracks = p.tracks.filter { it.uri.startsWith("http") }
         val wanted = tracks.map { it.id }.toSet()
-        val subtitle = "Playlist · ${tracks.size} songs"
+        val subtitle = str(R.string.playlist_songs, tracks.size)
         tracks.forEachIndexed { i, t ->
             addMember(t.id, t.uri, g, GroupInfo("playlist", p.playlist.name, subtitle, p.playlist.cover, p.playlist.id, i), track = t)
         }

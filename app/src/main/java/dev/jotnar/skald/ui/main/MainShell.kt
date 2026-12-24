@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.main
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -48,11 +50,11 @@ import dev.jotnar.skald.ui.player.LocalPlayer
 
 private data class Tab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-private val tabs = listOf(
-    Tab("Home", Icons.Outlined.Home, Icons.Rounded.Home),
-    Tab("Music", Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic),
-    Tab("Books", Icons.Outlined.AutoStories, Icons.Rounded.AutoStories),
-    Tab("Podcasts", Icons.Outlined.Podcasts, Icons.Rounded.Podcasts),
+private val tabs get() = listOf(
+    Tab(str(R.string.home_2), Icons.Outlined.Home, Icons.Rounded.Home),
+    Tab(str(R.string.music), Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic),
+    Tab(str(R.string.books), Icons.Outlined.AutoStories, Icons.Rounded.AutoStories),
+    Tab(str(R.string.podcasts), Icons.Outlined.Podcasts, Icons.Rounded.Podcasts),
 )
 
 /** Estructura principal: cabecera (saludo, aviso sin conexión, ajustes), pestañas y barra inferior. */
@@ -112,7 +114,7 @@ fun MainShell(
                 // En Inicio, con algo sonando, la tarjeta de "Sonando ahora" ocupa el sitio del saludo.
                 if (i != 0 || LocalPlayer.current.current == null) Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = if (i == 0) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        when (i) { 0 -> greeting(); 2 -> "Audiobooks"; else -> tabs[i].label },
+                        when (i) { 0 -> greeting(); 2 -> str(R.string.audiobooks); else -> tabs[i].label },
                         style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
                         maxLines = 1,
                         // Con el aviso "Offline" y los botones, el saludo se encoge en vez de partirse en dos líneas.
@@ -123,7 +125,7 @@ fun MainShell(
                         Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape) {
                             Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.CloudOff, null, Modifier.size(16.dp))
-                                Text("Offline", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+                                Text(str(R.string.offline), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
                             }
                         }
                     }
@@ -149,8 +151,8 @@ fun MainShell(
 
 /** Saludo según la hora del teléfono. */
 private fun greeting(): String = when (java.time.LocalTime.now().hour) {
-    in 5..11 -> "Good morning"
-    in 12..17 -> "Good afternoon"
-    in 18..22 -> "Good evening"
-    else -> "Good night"
+    in 5..11 -> str(R.string.good_morning)
+    in 12..17 -> str(R.string.good_afternoon)
+    in 18..22 -> str(R.string.good_evening)
+    else -> str(R.string.good_night)
 }

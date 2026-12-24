@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.eq
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
 import dev.jotnar.skald.data.settings.Levelling
 import kotlinx.serialization.Serializable
 import kotlin.math.PI
@@ -10,7 +12,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-@Serializable enum class FilterType(val label: String) { LowShelf("Low shelf"), Peak("Peak"), HighShelf("High shelf") }
+@Serializable enum class FilterType(private val res: Int) { LowShelf(R.string.filter_low_shelf), Peak(R.string.filter_peak), HighShelf(R.string.filter_high_shelf); val label get() = str(res) }
 
 /** Un filtro del ecualizador paramétrico: frecuencia (Hz), ganancia (dB) y Q. */
 @Serializable data class EqFilter(val type: FilterType, val freq: Double, val gain: Double, val q: Double)
@@ -39,19 +41,19 @@ import kotlin.math.sqrt
 object Presets {
     /** Las diez bandas de la consola (Hz). */
     val BANDS = listOf(32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
-    val Flat = EqPreset("flat", "Flat", 0.0, emptyList())
-    val BassBoost = EqPreset("bass", "Bass boost", -5.0, listOf(EqFilter(FilterType.LowShelf, 105.0, 6.0, 0.7)))
-    val Treble = EqPreset("treble", "Treble", -4.0, listOf(EqFilter(FilterType.HighShelf, 8000.0, 5.0, 0.7)))
-    val Vocal = EqPreset(
-        "vocal", "Vocal", -3.0,
+    val Flat get() = EqPreset("flat", str(R.string.flat), 0.0, emptyList())
+    val BassBoost get() = EqPreset("bass", str(R.string.bass_boost), -5.0, listOf(EqFilter(FilterType.LowShelf, 105.0, 6.0, 0.7)))
+    val Treble get() = EqPreset("treble", str(R.string.treble), -4.0, listOf(EqFilter(FilterType.HighShelf, 8000.0, 5.0, 0.7)))
+    val Vocal get() = EqPreset(
+        "vocal", str(R.string.vocal), -3.0,
         listOf(EqFilter(FilterType.LowShelf, 120.0, -2.0, 0.7), EqFilter(FilterType.Peak, 2500.0, 3.0, 1.0), EqFilter(FilterType.Peak, 7000.0, -1.0, 2.0)),
     )
-    val Rock get() = graphic(listOf(4.0, 3.0, 1.0, -1.0, -2.0, -1.0, 1.0, 3.0, 4.0, 4.0), "rock", "Rock")
-    val builtIn by lazy { listOf(Flat, BassBoost, Treble, Vocal, Rock) }
+    val Rock get() = graphic(listOf(4.0, 3.0, 1.0, -1.0, -2.0, -1.0, 1.0, 3.0, 4.0, 4.0), "rock", str(R.string.rock))
+    val builtIn get() = listOf(Flat, BassBoost, Treble, Vocal, Rock)
     const val CUSTOM = "custom"
 
     /** Un ajuste de diez bandas (picos de Q 1.4) con el preamp justo para no saturar. */
-    fun graphic(gains: List<Double>, id: String = CUSTOM, name: String = "Custom"): EqPreset {
+    fun graphic(gains: List<Double>, id: String = CUSTOM, name: String = str(R.string.custom)): EqPreset {
         val p = EqPreset(id, name, 0.0, BANDS.zip(gains).map { (f, g) -> EqFilter(FilterType.Peak, f, g, 1.4) })
         return p.copy(preamp = p.safePreamp())
     }

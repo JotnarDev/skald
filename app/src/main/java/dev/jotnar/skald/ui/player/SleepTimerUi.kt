@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
@@ -80,14 +82,14 @@ fun SleepTimerSheet(
     val c = MaterialTheme.colorScheme
     val label = rememberSleepLabel()
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surfaceContainer) {
-        Text("Sleep timer", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(600)), modifier = Modifier.padding(horizontal = 24.dp))
+        Text(str(R.string.sleep_timer_2), style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(600)), modifier = Modifier.padding(horizontal = 24.dp))
         Text(
-            "Playback fades out and pauses. It keeps counting if you close Skald.",
+            str(R.string.playback_fades_out_and_pauses_it),
             style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
         if (state != null && state != SleepState.EndOfTrack && label != null) {
-            val left = label.removePrefix("Chapter · ")
+            val left = label.removePrefix(str(R.string.chapter))
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
                     .background(c.primary.copy(alpha = 0.12f).compositeOver(c.surfaceContainer), RoundedCornerShape(20.dp)).padding(16.dp),
@@ -95,9 +97,9 @@ fun SleepTimerSheet(
             ) {
                 Icon(Icons.Rounded.Bedtime, null, tint = c.primary)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("Pausing in $left", fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 20.sp, color = c.primary)
+                    Text(str(R.string.pausing_in, left), fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 20.sp, color = c.primary)
                     Text(
-                        (if (state is SleepState.EndOfChapter) "At the end of ${chapterName ?: "the chapter"} · " else "") + "fades out the last 10 s",
+                        (if (state is SleepState.EndOfChapter) str(R.string.at_the_end_of, chapterName ?: str(R.string.the_chapter)) else "") + str(R.string.fades_out_the_last_10_s),
                         fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant,
                     )
                 }
@@ -106,19 +108,19 @@ fun SleepTimerSheet(
         }
         FlowRow(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MINUTES.forEach { m ->
-                FilterChip(selected = false, onClick = { player.sleepIn(m); onDismiss() }, label = { Text(if (m < 60) "$m min" else if (m == 60) "1 h" else "${m / 60} h ${m % 60} min") })
+                FilterChip(selected = false, onClick = { player.sleepIn(m); onDismiss() }, label = { Text(if (m < 60) str(R.string.min, m) else if (m == 60) "1 h" else "${m / 60} h ${m % 60} min") })
             }
             if (spoken && chapterEnd != null) FilterChip(
-                selected = state is SleepState.EndOfChapter, onClick = { player.sleepAtChapterEnd(chapterEnd); onDismiss() }, label = { Text("End of chapter") },
+                selected = state is SleepState.EndOfChapter, onClick = { player.sleepAtChapterEnd(chapterEnd); onDismiss() }, label = { Text(str(R.string.end_of_chapter)) },
             )
-            if (!spoken) FilterChip(selected = state == SleepState.EndOfTrack, onClick = { player.sleepAtEndOfTrack(); onDismiss() }, label = { Text("End of song") })
+            if (!spoken) FilterChip(selected = state == SleepState.EndOfTrack, onClick = { player.sleepAtEndOfTrack(); onDismiss() }, label = { Text(str(R.string.end_of_song)) })
             if (state != null) AssistChip(
-                onClick = { player.cancelSleep(); onDismiss() }, label = { Text("Turn off") },
+                onClick = { player.cancelSleep(); onDismiss() }, label = { Text(str(R.string.turn_off)) },
                 leadingIcon = { Icon(Icons.Rounded.BedtimeOff, null, Modifier.size(18.dp)) },
             )
         }
         if (listening != null && onListening != null) {
-            ToggleRow(Icons.Outlined.Vibration, "Shake to add time", "While it fades out, shake the phone to keep listening", listening.shake, { on -> onListening { it.copy(shake = on) } })
+            ToggleRow(Icons.Outlined.Vibration, str(R.string.shake_to_add_time), str(R.string.while_it_fades_out_shake_the), listening.shake, { on -> onListening { it.copy(shake = on) } })
             if (listening.shake) Row(Modifier.padding(start = 64.dp, end = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 10, 15).forEach { m ->
                     FilterChip(selected = listening.shakeMinutes == m, onClick = { onListening { it.copy(shakeMinutes = m) } }, label = { Text("+$m min") })
@@ -131,9 +133,9 @@ fun SleepTimerSheet(
 
 private fun sleepLabel(s: SleepState, player: PlayerConnection): String = when (s) {
     is SleepState.Minutes -> formatDuration((s.endsAt - System.currentTimeMillis()).coerceAtLeast(0))
-    SleepState.EndOfTrack -> "End of song"
+    SleepState.EndOfTrack -> str(R.string.end_of_song)
     is SleepState.EndOfChapter -> {
         val left = ((s.endSec - player.globalSec()) * 1000 / player.speed).toLong().coerceAtLeast(0)
-        "Chapter · ${formatDuration(left)}"
+        str(R.string.chapter_2, formatDuration(left))
     }
 }

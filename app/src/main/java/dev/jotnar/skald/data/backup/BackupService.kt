@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.backup
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import dev.jotnar.skald.AppGraph
 import kotlinx.serialization.json.Json
@@ -41,7 +43,7 @@ class BackupService(private val graph: AppGraph) {
         val missing = mutableListOf<String>()
         // Los servidores no se conectan solos (falta la contraseña): se apuntan para rellenar "Connect".
         if (file.music != null && graph.accounts.musicServer.first() == null) {
-            graph.settings.setImportedServer("music", json.encodeToString(ServerRef.serializer(), file.music)); missing += "your music server"
+            graph.settings.setImportedServer("music", json.encodeToString(ServerRef.serializer(), file.music)); missing += str(R.string.your_music_server)
         }
         if (file.audiobookshelf != null && graph.accounts.audiobookshelf.first() == null) {
             graph.settings.setImportedServer("abs", json.encodeToString(ServerRef.serializer(), file.audiobookshelf)); missing += "Audiobookshelf"

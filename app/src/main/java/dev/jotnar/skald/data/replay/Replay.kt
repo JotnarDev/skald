@@ -1,5 +1,8 @@
 package dev.jotnar.skald.data.replay
 
+import dev.jotnar.skald.l10n.L10n
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
 import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +68,7 @@ class ReplayStore(private val file: File, private val json: Json, private val sc
     }
 }
 
-enum class ReplayPeriod(val label: String) { Week("Week"), Month("Month"), Year("Year"), All("All time") }
+enum class ReplayPeriod(private val res: Int) { Week(R.string.period_week), Month(R.string.period_month), Year(R.string.period_year), All(R.string.period_all); val label get() = str(res) }
 
 data class TopSong(val play: Play, val count: Int)
 data class TopArtist(val name: String, val id: String?, val cover: String?, val minutes: Int)
@@ -118,18 +121,18 @@ object Replay {
     fun name(period: ReplayPeriod, now: Long, zone: ZoneId = ZoneId.systemDefault()): String {
         val d = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         return when (period) {
-            ReplayPeriod.Week -> "this week"
-            ReplayPeriod.Month -> d.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+            ReplayPeriod.Week -> str(R.string.this_week)
+            ReplayPeriod.Month -> d.month.getDisplayName(java.time.format.TextStyle.FULL, L10n.locale)
             ReplayPeriod.Year -> d.year.toString()
-            ReplayPeriod.All -> "all time"
+            ReplayPeriod.All -> str(R.string.all_time)
         }
     }
 
     private fun prevName(period: ReplayPeriod, now: Long, zone: ZoneId): String? {
         val d = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         return when (period) {
-            ReplayPeriod.Week -> "last week"
-            ReplayPeriod.Month -> d.minusMonths(1).month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+            ReplayPeriod.Week -> str(R.string.last_week)
+            ReplayPeriod.Month -> d.minusMonths(1).month.getDisplayName(java.time.format.TextStyle.FULL, L10n.locale)
             ReplayPeriod.Year -> (d.year - 1).toString()
             ReplayPeriod.All -> null
         }
@@ -170,5 +173,5 @@ object Replay {
     }
 
     /** "1,240" con separador de miles en inglés. */
-    fun number(n: Int): String = "%,d".format(java.util.Locale.ENGLISH, n)
+    fun number(n: Int): String = "%,d".format(L10n.locale, n)
 }

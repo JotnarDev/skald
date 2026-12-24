@@ -1,5 +1,17 @@
 package dev.jotnar.skald.ui.rd
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import dev.jotnar.skald.ui.components.sharedPlayerCover
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import dev.jotnar.skald.ui.components.a11yReorder
+import dev.jotnar.skald.ui.components.a11ySlider
+import dev.jotnar.skald.ui.sound.deviceText
+import dev.jotnar.skald.ui.sound.label
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.media.AudioManager
 import android.widget.Toast
@@ -177,9 +189,15 @@ private fun rememberDragClose(): DragClose = remember { DragClose(Animatable(0f)
 private fun Modifier.dragToClose(d: DragClose, onClose: () -> Unit): Modifier {
     val scope = rememberCoroutineScope()
     val limit = with(LocalDensity.current) { 140.dp.toPx() }
+    val haptics = LocalHapticFeedback.current
     return draggable(
         orientation = Orientation.Vertical,
-        state = rememberDraggableState { delta -> scope.launch { d.offset.snapTo((d.offset.value + delta).coerceAtLeast(0f)) } },
+        state = rememberDraggableState { delta ->
+            val before = d.offset.value
+            val after = (before + delta).coerceAtLeast(0f)
+            if (before <= limit && after > limit) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            scope.launch { d.offset.snapTo(after) }
+        },
         onDragStopped = { v -> if (d.offset.value > limit || v > 2400f) onClose() else scope.launch { d.offset.animateTo(0f) } },
     )
 }
@@ -200,9 +218,10 @@ fun RdVolume(modifier: Modifier = Modifier, fill: Color = MaterialTheme.colorSch
         if (v != vol) { vol = v; suspendRunCatching { audio?.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } }
     }
     Row(modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.AutoMirrored.Rounded.VolumeMute, "Lower volume", Modifier.size(20.dp).clickable { set((vol - 1f) / max) }, tint = c.onv)
+        Icon(Icons.AutoMirrored.Rounded.VolumeMute, str(R.string.lower_volume), Modifier.size(20.dp).clickable { set((vol - 1f) / max) }, tint = c.onv)
         BoxWithConstraints(
             Modifier.weight(1f).height(24.dp)
+                .a11ySlider(str(R.string.volume), vol.toFloat() / max, ::set)
                 .pointerInput(max) { detectTapGestures { set(it.x / size.width) } }
                 .pointerInput(max) {
                     detectHorizontalDragGestures(onDragStart = { dragging = true; set(it.x / size.width) }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, _ ->
@@ -214,7 +233,7 @@ fun RdVolume(modifier: Modifier = Modifier, fill: Color = MaterialTheme.colorSch
             Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(c.dim))
             Box(Modifier.width(maxWidth * (vol.toFloat() / max)).height(height).clip(CircleShape).background(fill))
         }
-        Icon(Icons.AutoMirrored.Rounded.VolumeUp, "Raise volume", Modifier.size(20.dp).clickable { set((vol + 1f) / max) }, tint = c.onv)
+        Icon(Icons.AutoMirrored.Rounded.VolumeUp, str(R.string.raise_volume), Modifier.size(20.dp).clickable { set((vol + 1f) / max) }, tint = c.onv)
     }
 }
 
@@ -224,7 +243,7 @@ private fun BottomAction(icon: ImageVector, label: String, active: Boolean, onCl
     val c = MaterialTheme.colorScheme
     Surface(
         onClick = onClick, shape = RoundedCornerShape(24.dp), color = if (active) c.secondaryContainer else Color.Transparent,
-        contentColor = if (active) c.onSecondaryContainer else c.onv, modifier = Modifier.size(72.dp, 48.dp),
+        contentColor = if (active) c.onSecondaryContainer else c.onv, modifier = Modifier.size(72.dp, 48.dp).semantics { selected = active },
     ) { Box(contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(24.dp)) } }
 }
 
@@ -242,7 +261,7 @@ private fun BigPause(playing: Boolean, onClick: () -> Unit) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             AnimatedContent(playing, transitionSpec = { fadeIn(m.fastEffectsSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "pp") { p ->
-                Icon(if (p) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (p) "Pause" else "Play", Modifier.size(46.dp))
+                Icon(if (p) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (p) str(R.string.pause) else str(R.string.play), Modifier.size(46.dp))
             }
         }
     }
@@ -279,7 +298,7 @@ private fun PlayerBottom(
             BigPause(player.isPlaying, player::toggle)
             RdIconButton(sideR.first, sideR.second, sideR.third, size = 72.dp, bg = c.s3, fg = c.onSurface, iconSize = 34.dp, enabled = sideREnabled)
         }
-        player.error?.let { Text("Playback error: $it", style = rd(12), color = c.error, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) }
+        player.error?.let { Text(str(R.string.playback_error, it), style = rd(12), color = c.error, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)) }
         RdVolume(Modifier.fillMaxWidth().padding(top = 10.dp))
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, content = actions)
     }
@@ -290,13 +309,13 @@ private fun PlayerBottom(
 private fun CompactHeader(cover: String?, title: String, sub: String, onBack: () -> Unit, onConsole: () -> Unit, heart: (@Composable () -> Unit)?, modifier: Modifier, extra: (@Composable () -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     Row(modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp).height(64.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Cover(cover, Modifier.size(56.dp).clickable(onClick = onBack), RoundedCornerShape(16.dp))
+        Cover(cover, Modifier.size(56.dp).clickable(onClickLabel = str(R.string.back_to_player), onClick = onBack), RoundedCornerShape(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = rd(18, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(sub, style = rd(14), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         extra?.invoke()
-        RdIconButton(Icons.Rounded.Tune, "Sound console", onConsole, size = 44.dp, bg = c.s2, fg = c.onSurface, iconSize = 22.dp)
+        RdIconButton(Icons.Rounded.Tune, str(R.string.sound_console), onConsole, size = 44.dp, bg = c.s2, fg = c.onSurface, iconSize = 22.dp)
         heart?.invoke()
     }
 }
@@ -308,14 +327,14 @@ private fun PlayerHero(cover: String?, label: String, onClose: () -> Unit, onMor
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().clipToBounds().dragToClose(drag, onClose)) {
         // Tablet en vertical: la portada llena todo el hueco (con 520 dp quedaba una franja arriba).
         val height = if (maxWidth >= 600.dp) maxOf(520.dp, maxHeight) else 520.dp
-        AnimatedContent(cover, transitionSpec = { fadeIn(m.slowEffectsSpec()) togetherWith fadeOut(m.slowEffectsSpec()) }, label = "hero", modifier = Modifier.align(Alignment.BottomCenter)) { url ->
+        AnimatedContent(cover, transitionSpec = { fadeIn(m.slowEffectsSpec()) togetherWith fadeOut(m.slowEffectsSpec()) }, label = "hero", modifier = Modifier.align(Alignment.BottomCenter).sharedPlayerCover()) { url ->
             RdHeroImage(url, height, height - 190.dp, placeholder = Icons.Rounded.MusicNote)
         }
         Row(Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RdScrimButton(Icons.Rounded.KeyboardArrowDown, "Close", onClose)
+            RdScrimButton(Icons.Rounded.KeyboardArrowDown, str(R.string.close), onClose)
             Text(label, style = rd(13, 600), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-            RdScrimButton(Icons.Rounded.MoreVert, "More", onMore)
+            RdScrimButton(Icons.Rounded.MoreVert, str(R.string.more), onMore)
         }
     }
 }
@@ -371,12 +390,14 @@ fun RdMusicPlayer(graph: AppGraph, onClose: () -> Unit, onArtist: (String) -> Un
         RdSongSheet(t, onDismiss = { sheet = false }, onArtist = { onArtist(it) }, onAlbum = { onAlbum(it) }, onSleep = { sleep = true })
     } ?: run { sheet = false }
 
+    val haptics = LocalHapticFeedback.current
     val heart: (@Composable () -> Unit)? = if (fromServer) ({
         val on = starred == true
-        RdIconButton(if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on) "Remove from favourites" else "Add to favourites", {
+        RdIconButton(if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on) str(R.string.remove_from_favourites) else str(R.string.add_to_favourites), {
+            haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
             val next = !on
             starred = next
-            scope.launch { suspendRunCatching { repo.setStarred(now.id, next) }.onFailure { starred = !next; Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show() } }
+            scope.launch { suspendRunCatching { repo.setStarred(now.id, next) }.onFailure { starred = !next; Toast.makeText(context, str(R.string.couldnt_update_favourites), Toast.LENGTH_SHORT).show() } }
         }, size = 44.dp, bg = c.s2, fg = c.primary, iconSize = 22.dp, enabled = starred != null)
     }) else null
 
@@ -393,19 +414,19 @@ fun RdMusicPlayer(graph: AppGraph, onClose: () -> Unit, onArtist: (String) -> Un
                         Column(Modifier.fillMaxSize()) {
                             CompactHeader(now.cover, now.title, now.artist, { mode = 0 }, { console = true }, heart, Modifier.dragToClose(drag, onClose), extra = if (tr.available) ({
                                 // "Show translation": se enciende con el color primario y se recuerda entre canciones.
-                                RdIconButton(Icons.Rounded.Translate, if (tr.show) "Hide translation" else "Show translation", tr.toggle, size = 44.dp,
+                                RdIconButton(Icons.Rounded.Translate, if (tr.show) str(R.string.hide_translation) else str(R.string.show_translation), tr.toggle, size = 44.dp,
                                     bg = if (tr.show) c.primary else c.s2, fg = if (tr.show) c.onPrimary else c.onSurface, iconSize = 22.dp)
                             }) else null)
                             Box(Modifier.weight(1f).padding(top = 8.dp)) {
                                 val l = lyrics?.getOrNull()
                                 when {
                                     lyrics == null -> dev.jotnar.skald.ui.music.CenteredLoading()
-                                    l == null -> Text(if (lyrics?.isFailure == true) "Couldn't load the lyrics." else "No lyrics for this song.", style = rd(16), color = c.onv, modifier = Modifier.align(Alignment.Center))
+                                    l == null -> Text(if (lyrics?.isFailure == true) str(R.string.couldnt_load_the_lyrics) else str(R.string.no_lyrics_for_this_song), style = rd(16), color = c.onv, modifier = Modifier.align(Alignment.Center))
                                     else -> LyricLines(l, 1f, start = 24.dp, translation = tr.shown)
                                 }
                             }
                             lyrics?.getOrNull()?.let { l ->
-                                Text(listOfNotNull(if (l.synced) "Synced" else "Not synced", l.source, tr.shown?.let { "${it.language} translation by Music Tags" }).joinToString(" · "), style = rd(13), color = c.onv, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
+                                Text(listOfNotNull(if (l.synced) str(R.string.synced) else str(R.string.not_synced), l.source, tr.shown?.let { str(R.string.translation_by_music_tags, it.language) }).joinToString(" · "), style = rd(13), color = c.onv, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp))
                             }
                         }
                     }
@@ -417,14 +438,14 @@ fun RdMusicPlayer(graph: AppGraph, onClose: () -> Unit, onArtist: (String) -> Un
                         }
                     }
                     else -> Column(Modifier.fillMaxSize()) {
-                        PlayerHero(now.cover, "Playing from " + (now.mixSeed ?: now.album), onClose, { sheet = true }, drag, Modifier.weight(1f))
+                        PlayerHero(now.cover, str(R.string.playing_from) + (now.mixSeed ?: now.album), onClose, { sheet = true }, drag, Modifier.weight(1f))
                         Row(Modifier.padding(start = 24.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Column(Modifier.weight(1f)) {
                                 Text(now.title, style = rd(26, 750, 32.sp), maxLines = 1, modifier = Modifier.basicMarquee())
                                 Text(now.artist, style = rd(17, 600), color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.clickable(enabled = now.artistId != null) { now.artistId?.let(onArtist) })
                             }
-                            RdIconButton(Icons.Rounded.Tune, "Sound console", { console = true }, size = 44.dp, bg = c.s2, fg = c.onSurface, iconSize = 22.dp)
+                            RdIconButton(Icons.Rounded.Tune, str(R.string.sound_console), { console = true }, size = 44.dp, bg = c.s2, fg = c.onSurface, iconSize = 22.dp)
                             heart?.invoke()
                         }
                         val line = lyrics?.getOrNull()?.let { l -> liveLine(l, position) }
@@ -448,11 +469,11 @@ fun RdMusicPlayer(graph: AppGraph, onClose: () -> Unit, onArtist: (String) -> Un
                 right = "-" + formatDuration((duration - (seekDrag?.let { (it * duration).toLong() } ?: position)).coerceAtLeast(0)),
                 onSeek = { if (duration > 0) player.seekTo((it * duration).toLong()) }, onDrag = { seekDrag = it },
                 chipIcon = Icons.Rounded.GraphicEq, chip = qualityText(info, player.currentTrack()?.format), onChip = { output = true },
-                sideL = Triple(Icons.Rounded.SkipPrevious, "Previous", player::previous), sideR = Triple(Icons.Rounded.SkipNext, "Next", player::next), sideREnabled = player.hasNext,
+                sideL = Triple(Icons.Rounded.SkipPrevious, str(R.string.previous), player::previous), sideR = Triple(Icons.Rounded.SkipNext, str(R.string.next), player::next), sideREnabled = player.hasNext,
             ) {
-                BottomAction(Icons.Outlined.Lyrics, "Lyrics", mode == 1) { mode = if (mode == 1) 0 else 1 }
-                BottomAction(Icons.Outlined.Headphones, "Play on", false) { output = true }
-                BottomAction(Icons.AutoMirrored.Outlined.QueueMusic, "Queue", mode == 2) { mode = if (mode == 2) 0 else 2 }
+                BottomAction(Icons.Outlined.Lyrics, str(R.string.lyrics), mode == 1) { mode = if (mode == 1) 0 else 1 }
+                BottomAction(Icons.Outlined.Headphones, str(R.string.play_on), false) { output = true }
+                BottomAction(Icons.AutoMirrored.Outlined.QueueMusic, str(R.string.queue), mode == 2) { mode = if (mode == 2) 0 else 2 }
             }
         }
     }
@@ -466,6 +487,7 @@ private fun liveLine(l: Lyrics, position: Long): String? =
 /** Cola dentro del reproductor: lo que suena, lo siguiente (arrastrar para mover, × para quitar) y Shuffle · Repeat · Mix. */
 @Composable
 private fun QueuePanel(from: String, modifier: Modifier) {
+    val haptics = LocalHapticFeedback.current
     val c = MaterialTheme.colorScheme
     val player = LocalPlayer.current
     val startMix = rememberStartMix()
@@ -477,8 +499,8 @@ private fun QueuePanel(from: String, modifier: Modifier) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 8.dp)) {
             item(key = "head") {
                 Column(Modifier.padding(horizontal = 24.dp)) {
-                    Text("Queue", style = rd(24, 750), modifier = Modifier.padding(top = 12.dp))
-                    Text("Now playing", style = rd(14, 600), color = c.onv, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                    Text(str(R.string.queue), style = rd(24, 750), modifier = Modifier.padding(top = 12.dp))
+                    Text(str(R.string.now_playing), style = rd(14, 600), color = c.onv, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                 }
             }
             q.getOrNull(cur)?.let { n ->
@@ -489,18 +511,23 @@ private fun QueuePanel(from: String, modifier: Modifier) {
                 }
             }
             if (next.isNotEmpty()) item(key = "nexthead") {
-                Text("Next from: $from", style = rd(14, 600), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp))
+                Text(str(R.string.next_from, from), style = rd(14, 600), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp))
             }
             items(next, key = { "${it.index}:${it.id}" }) { item ->
                 var dy by remember(item.index) { mutableFloatStateOf(0f) }
                 Row(
                     Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(64.dp).graphicsLayer { translationY = dy }
-                        .clip(RoundedCornerShape(16.dp)).background(if (dy != 0f) c.s2 else Color.Transparent).clickable { player.jumpTo(item.index) },
+                        .clip(RoundedCornerShape(16.dp)).background(if (dy != 0f) c.s2 else Color.Transparent).clickable { player.jumpTo(item.index) }
+                        .a11yReorder(
+                            up = { player.move(item.index, item.index - 1) }.takeIf { !player.shuffle && item.index > cur + 1 },
+                            down = { player.move(item.index, item.index + 1) }.takeIf { !player.shuffle && item.index < (q.lastOrNull()?.index ?: item.index) },
+                        ),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(Icons.Rounded.DragIndicator, "Hold and drag to move", Modifier.size(40.dp).padding(9.dp).pointerInput(item.index, player.shuffle) {
+                    Icon(Icons.Rounded.DragIndicator, str(R.string.hold_and_drag_to_move), Modifier.size(40.dp).padding(9.dp).pointerInput(item.index, player.shuffle) {
                         if (player.shuffle) return@pointerInput
                         detectDragGesturesAfterLongPress(
+                            onDragStart = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                             onDragEnd = {
                                 val steps = (dy / rowPx).roundToInt()
                                 val to = (item.index + steps).coerceIn(cur + 1, (q.lastOrNull()?.index ?: item.index))
@@ -515,7 +542,7 @@ private fun QueuePanel(from: String, modifier: Modifier) {
                         Text(item.title, style = rd(16, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(item.artist, style = rd(13), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    RdIconButton(Icons.Rounded.Close, "Remove ${item.title}", { player.removeAt(item.index) }, size = 40.dp, fg = c.onv)
+                    RdIconButton(Icons.Rounded.Close, str(R.string.remove_3, item.title), { player.removeAt(item.index) }, size = 40.dp, fg = c.onv)
                 }
             }
         }
@@ -531,11 +558,11 @@ private fun QueuePanel(from: String, modifier: Modifier) {
                     Text(label, style = rd(14, 650), color = fg)
                 }
             }
-            Seg(Icons.Rounded.Shuffle, "Shuffle", player.shuffle) { player.toggleShuffle() }
+            Seg(Icons.Rounded.Shuffle, str(R.string.shuffle), player.shuffle) { player.toggleShuffle() }
             Seg(if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                if (player.repeatMode == Player.REPEAT_MODE_ONE) "One" else "Repeat", player.repeatMode != Player.REPEAT_MODE_OFF) { player.cycleRepeat() }
+                if (player.repeatMode == Player.REPEAT_MODE_ONE) str(R.string.one) else str(R.string.repeat), player.repeatMode != Player.REPEAT_MODE_OFF) { player.cycleRepeat() }
             val n = player.current
-            Seg(Icons.Rounded.AllInclusive, "Mix", n?.mixSeed != null, enabled = canMix(n?.id)) {
+            Seg(Icons.Rounded.AllInclusive, str(R.string.mix), n?.mixSeed != null, enabled = canMix(n?.id)) {
                 n?.let { startMix(MixSeed(it.id, it.title, it.artist, first = player.currentTrack())) }
             }
         }
@@ -548,7 +575,7 @@ private fun QueuePanel(from: String, modifier: Modifier) {
 
 private fun hm(sec: Double): String {
     val m = (sec / 60).toInt()
-    return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
+    return if (m >= 60) "${m / 60} h ${m % 60} min" else str(R.string.min, m)
 }
 
 /**
@@ -578,7 +605,7 @@ fun RdBookPlayer(graph: AppGraph, chapters: List<Chapter>, onClose: () -> Unit, 
         bookmarksLoading = true
         suspendRunCatching { graph.books.bookmarks(itemId) }
             .onSuccess { bookmarks = it; bookmarksError = null }
-            .onFailure { bookmarksError = "Couldn't load bookmarks from Audiobookshelf" }
+            .onFailure { bookmarksError = str(R.string.couldnt_load_bookmarks_from_audiobookshelf) }
         bookmarksLoading = false
     }
     val pos by player.rememberGlobalSec(250)
@@ -599,13 +626,13 @@ fun RdBookPlayer(graph: AppGraph, chapters: List<Chapter>, onClose: () -> Unit, 
     Box(Modifier.fillMaxSize()) {
         Surface(color = c.background, contentColor = c.onSurface, modifier = Modifier.fillMaxSize().offset { IntOffset(0, drag.offset.value.roundToInt()) }) {
             Column(Modifier.fillMaxSize()) {
-                val left = if (total > 0) "${hm((total - pos).coerceAtLeast(0.0))} left in the ${if (now.isPodcast) "episode" else "book"}" else ""
+                val left = if (total > 0) str(if (now.isPodcast) R.string.left_in_the_episode else R.string.left_in_the_book, hm((total - pos).coerceAtLeast(0.0))) else ""
                 Box(Modifier.weight(1f)) {
                     PlayerHero(now.cover, left, onClose, { menu = true }, drag, Modifier.fillMaxSize())
                     Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 56.dp, end = 12.dp)) {
                         androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
-                            if (onOpenItem != null) androidx.compose.material3.DropdownMenuItem({ Text(if (now.isPodcast) "Go to podcast" else "Go to book") }, { menu = false; onOpenItem() })
-                            androidx.compose.material3.DropdownMenuItem({ Text("Speed & sound") }, { menu = false; showSpeed = true })
+                            if (onOpenItem != null) androidx.compose.material3.DropdownMenuItem({ Text(if (now.isPodcast) str(R.string.go_to_podcast) else str(R.string.go_to_book)) }, { menu = false; onOpenItem() })
+                            androidx.compose.material3.DropdownMenuItem({ Text(str(R.string.speed_sound)) }, { menu = false; showSpeed = true })
                         }
                     }
                 }
@@ -614,14 +641,14 @@ fun RdBookPlayer(graph: AppGraph, chapters: List<Chapter>, onClose: () -> Unit, 
                         Text(now.title, style = rd(26, 750, 32.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(now.artist, style = rd(17, 600), color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    RdIconButton(Icons.Rounded.Tune, "Sound console", { console = true }, size = 44.dp, bg = c.s2, fg = c.onSurface, iconSize = 22.dp)
+                    RdIconButton(Icons.Rounded.Tune, str(R.string.sound_console), { console = true }, size = 44.dp, bg = c.s2, fg = c.onSurface, iconSize = 22.dp)
                 }
                 Row(
                     Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp).fillMaxWidth().height(24.dp).clickable(enabled = chapters.isNotEmpty()) { showChapters = true }.alpha(if (chapter != null) 1f else 0f),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Icons.Rounded.Bookmark, null, Modifier.size(18.dp), tint = c.onv)
-                    Text("Chapter ${chapterIndex + 1} · ${chapter?.title.orEmpty()}", style = rd(15, 600), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(str(R.string.chapter_3, chapterIndex + 1, chapter?.title.orEmpty()), style = rd(15, 600), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp), tint = c.onv)
                 }
                 Spacer(Modifier.height(12.dp))
@@ -632,12 +659,12 @@ fun RdBookPlayer(graph: AppGraph, chapters: List<Chapter>, onClose: () -> Unit, 
                     right = "-" + formatDuration(((segEnd - at) * 1000).toLong().coerceAtLeast(0)),
                     onSeek = { player.seekGlobal(segStart + it * (segEnd - segStart)) }, onDrag = { seekDrag = it },
                     chipIcon = Icons.Rounded.Speed, chip = speedText(player.speed).replace(".0×", "×"), onChip = { showSpeed = true },
-                    sideL = Triple(Icons.Rounded.Replay10, "Back ${listening.skipBack} seconds", { player.skip(-listening.skipBack) }),
-                    sideR = Triple(Icons.Rounded.Forward30, "Forward ${listening.skipForward} seconds", { player.skip(listening.skipForward) }), sideREnabled = true,
+                    sideL = Triple(Icons.Rounded.Replay10, str(R.string.back_seconds, listening.skipBack), { player.skip(-listening.skipBack) }),
+                    sideR = Triple(Icons.Rounded.Forward30, str(R.string.forward_seconds, listening.skipForward), { player.skip(listening.skipForward) }), sideREnabled = true,
                 ) {
-                    BottomAction(Icons.AutoMirrored.Rounded.FormatListBulleted, "Chapters", false) { showChapters = true }
-                    BottomAction(Icons.Outlined.Bedtime, sleepLabel ?: "Sleep", sleepLabel != null) { showSleep = true }
-                    BottomAction(Icons.Outlined.BookmarkBorder, if (canBookmark) "Bookmarks" else "History", false) { showMarks = true; scope.launch { reloadBookmarks() } }
+                    BottomAction(Icons.AutoMirrored.Rounded.FormatListBulleted, str(R.string.chapters), false) { showChapters = true }
+                    BottomAction(Icons.Outlined.Bedtime, sleepLabel ?: str(R.string.sleep), sleepLabel != null) { showSleep = true }
+                    BottomAction(Icons.Outlined.BookmarkBorder, if (canBookmark) str(R.string.bookmarks) else str(R.string.history), false) { showMarks = true; scope.launch { reloadBookmarks() } }
                 }
             }
         }
@@ -659,14 +686,14 @@ fun RdBookPlayer(graph: AppGraph, chapters: List<Chapter>, onClose: () -> Unit, 
         bookmarksError = bookmarksError, loading = canBookmark && bookmarksLoading,
         history = marks[historyKey].orEmpty(),
         onJump = { player.seekGlobal(it) },
-        onAdd = { note -> graph.books.addBookmark(itemId, pos.toInt(), note.ifEmpty { chapter?.title ?: "Bookmark" }); reloadBookmarks() },
+        onAdd = { note -> graph.books.addBookmark(itemId, pos.toInt(), note.ifEmpty { chapter?.title ?: str(R.string.bookmark) }); reloadBookmarks() },
         onRename = { b, t -> graph.books.renameBookmark(itemId, b.timeSec, t); reloadBookmarks() },
         onDelete = { b -> graph.books.deleteBookmark(itemId, b.timeSec); reloadBookmarks() },
         onDismiss = { showMarks = false },
     )
     if (showSleep) SleepTimerSheet(
         chapterEnd = chapter?.endSec, spoken = true, onDismiss = { showSleep = false },
-        chapterName = chapter?.let { "Ch. ${chapterIndex + 1}" }, listening = listening,
+        chapterName = chapter?.let { str(R.string.ch_6, chapterIndex + 1) }, listening = listening,
         onListening = { f -> scope.launch { graph.settings.setListening(f) } },
     )
     if (showChapters) ChaptersSheet(chapters, total, onDismiss = { showChapters = false })
@@ -698,8 +725,8 @@ private fun RdSheet(title: String, subtitle: String, onDismiss: () -> Unit, acti
     }
 }
 
-private fun widthLabel(w: Int) = when { w == 0 -> "Mono"; w < 90 -> "Narrow"; w <= 110 -> "Normal"; else -> "Wide" }
-private fun balanceLabel(b: Int) = when { b == 0 -> "Centre"; b < 0 -> "Left ${-b}"; else -> "Right $b" }
+private fun widthLabel(w: Int) = when { w == 0 -> str(R.string.mono); w < 90 -> str(R.string.narrow); w <= 110 -> str(R.string.normal); else -> str(R.string.wide) }
+private fun balanceLabel(b: Int) = when { b == 0 -> str(R.string.centre); b < 0 -> str(R.string.left_3, -b); else -> str(R.string.right, b) }
 
 /**
  * Consola de sonido (tablero RDSoundConsole): ecualizador de diez bandas con sus ajustes, realce de
@@ -715,16 +742,16 @@ fun RdSoundConsole(graph: AppGraph, onDismiss: () -> Unit, onAutoEq: () -> Unit,
     val scope = rememberCoroutineScope()
     val player = LocalPlayer.current
     val device = st.currentDevice
-    val sub = device?.let { d -> d.name + " · " + if (d.eq != null) "own profile" else "general settings" } ?: "General settings"
-    RdSheet("Sound", sub, onDismiss, actions = {
-        RdIconButton(Icons.Rounded.RestartAlt, "Reset", { store.resetConsole() }, size = 44.dp, bg = c.s3)
-        RdIconButton(Icons.Rounded.Close, "Close", onDismiss, size = 44.dp, bg = c.s3)
+    val sub = device?.let { d -> deviceText(d.name) + " · " + if (d.eq != null) str(R.string.own_profile) else str(R.string.general_settings) } ?: str(R.string.general_settings_2)
+    RdSheet(str(R.string.sound), sub, onDismiss, actions = {
+        RdIconButton(Icons.Rounded.RestartAlt, str(R.string.reset), { store.resetConsole() }, size = 44.dp, bg = c.s3)
+        RdIconButton(Icons.Rounded.Close, str(R.string.close), onDismiss, size = 44.dp, bg = c.s3)
     }) {
         // Ecualizador
         Surface(color = c.s2, shape = RoundedCornerShape(24.dp), modifier = Modifier.padding(top = 14.dp).fillMaxWidth()) {
             Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Equalizer", style = rd(16, 700), modifier = Modifier.weight(1f))
+                    Text(str(R.string.equalizer), style = rd(16, 700), modifier = Modifier.weight(1f))
                     Switch(st.enabled, { store.setEnabled(it) })
                 }
                 val preset = st.selectedPreset
@@ -744,7 +771,7 @@ fun RdSoundConsole(graph: AppGraph, onDismiss: () -> Unit, onAutoEq: () -> Unit,
                         Box(
                             Modifier.height(32.dp).clip(CircleShape).background(if (on) c.secondaryContainer else c.s3).clickable { store.select(p.id) }.padding(horizontal = 12.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Text(p.name.replace("Bass boost", "Bass"), style = rd(13, 600), color = if (on) c.onSecondaryContainer else c.onSurface) }
+                        ) { Text(p.name.replace(str(R.string.bass_boost), str(R.string.bass)), style = rd(13, 600), color = if (on) c.onSecondaryContainer else c.onSurface) }
                     }
                 }
             }
@@ -755,9 +782,9 @@ fun RdSoundConsole(graph: AppGraph, onDismiss: () -> Unit, onAutoEq: () -> Unit,
                 var bass by remember(st.bass) { mutableIntStateOf(st.bass) }
                 var width by remember(st.width) { mutableIntStateOf(st.width) }
                 var balance by remember(st.balance) { mutableIntStateOf(st.balance) }
-                ConsoleSlider(Icons.Rounded.Speaker, "Bass boost", "$bass%", bass / 100f, { bass = (it * 100).roundToInt() }) { store.setShape(bass = bass) }
-                ConsoleSlider(Icons.Rounded.SurroundSound, "Stereo width", widthLabel(width), width / 200f, { width = (it * 200).roundToInt().let { v -> if (abs(v - 100) < 6) 100 else v } }) { store.setShape(width = width) }
-                ConsoleSlider(Icons.Rounded.Balance, "Balance", balanceLabel(balance), (balance + 100) / 200f, { balance = (it * 200 - 100).roundToInt().let { v -> if (abs(v) < 6) 0 else v } }) { store.setShape(balance = balance) }
+                ConsoleSlider(Icons.Rounded.Speaker, str(R.string.bass_boost), "$bass%", bass / 100f, { bass = (it * 100).roundToInt() }) { store.setShape(bass = bass) }
+                ConsoleSlider(Icons.Rounded.SurroundSound, str(R.string.stereo_width), widthLabel(width), width / 200f, { width = (it * 200).roundToInt().let { v -> if (abs(v - 100) < 6) 100 else v } }) { store.setShape(width = width) }
+                ConsoleSlider(Icons.Rounded.Balance, str(R.string.balance), balanceLabel(balance), (balance + 100) / 200f, { balance = (it * 200 - 100).roundToInt().let { v -> if (abs(v) < 6) 0 else v } }) { store.setShape(balance = balance) }
             }
         }
         // Accesos
@@ -765,13 +792,13 @@ fun RdSoundConsole(graph: AppGraph, onDismiss: () -> Unit, onAutoEq: () -> Unit,
         var speedOpen by remember { mutableStateOf(false) }
         Surface(color = c.s2, shape = RoundedCornerShape(24.dp), modifier = Modifier.padding(top = 10.dp).fillMaxWidth()) {
             Column {
-                val auto = st.effective()?.source?.takeIf { it.startsWith("AutoEQ", ignoreCase = true) }?.let { st.effective()?.name } ?: "Off"
-                ConsoleLink(Icons.Rounded.Headphones, "AutoEQ for your headphones", auto, onAutoEq)
-                ConsoleLink(Icons.Rounded.Equalizer, "Volume levelling", prefs.levelling.name, { levelOpen = !levelOpen })
+                val auto = st.effective()?.source?.takeIf { it.startsWith("AutoEQ", ignoreCase = true) }?.let { st.effective()?.name } ?: str(R.string.off)
+                ConsoleLink(Icons.Rounded.Headphones, str(R.string.autoeq_for_your_headphones), auto, onAutoEq)
+                ConsoleLink(Icons.Rounded.Equalizer, str(R.string.volume_levelling), prefs.levelling.label, { levelOpen = !levelOpen })
                 if (levelOpen) Row(Modifier.padding(start = 52.dp, end = 16.dp, bottom = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Levelling.entries.forEach { l -> RdChip(l.name, prefs.levelling == l, { scope.launch { graph.settings.setMusic { it.copy(levelling = l) } } }, height = 32.dp) }
+                    Levelling.entries.forEach { l -> RdChip(l.label, prefs.levelling == l, { scope.launch { graph.settings.setMusic { it.copy(levelling = l) } } }, height = 32.dp) }
                 }
-                ConsoleLink(Icons.Rounded.Speed, "Speed & pitch", speedText(player.speed).replace(".0×", "×"), { if (onSpeed != null) onSpeed() else speedOpen = !speedOpen })
+                ConsoleLink(Icons.Rounded.Speed, str(R.string.speed_pitch), speedText(player.speed).replace(".0×", "×"), { if (onSpeed != null) onSpeed() else speedOpen = !speedOpen })
                 if (speedOpen) Row(Modifier.padding(start = 52.dp, end = 16.dp, bottom = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.5f).forEach { v -> RdChip(speedText(v).replace(".0×", "×"), abs(player.speed - v) < 0.01f, { player.changeSpeed(v) }, height = 32.dp) }
                 }
@@ -788,11 +815,19 @@ private fun EqBand(gain: Double, label: String, onChange: (Double) -> Unit, onDo
     val half = with(LocalDensity.current) { (trackH / 2 - 10.dp).toPx() }
     val center = with(LocalDensity.current) { (trackH / 2).toPx() }
     fun gainAt(y: Float) = (((center - y) / half) * 12.0).coerceIn(-12.0, 12.0).let { (it * 2).roundToInt() / 2.0 }
+    val haptics = LocalHapticFeedback.current
+    val current by rememberUpdatedState(gain)
     Column(Modifier.width(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.width(26.dp).height(trackH)
+                .a11ySlider(str(R.string.eq_band, label), gain.toFloat(), { onChange((it * 2).roundToInt() / 2.0); onDone() }, -12f..12f, state = "${if (gain > 0) "+" else ""}$gain dB")
                 .pointerInput(Unit) { detectTapGestures { onChange(gainAt(it.y)); onDone() } }
-                .pointerInput(Unit) { detectVerticalDragGestures(onDragEnd = onDone) { ch, _ -> ch.consume(); onChange(gainAt(ch.position.y)) } },
+                .pointerInput(Unit) { detectVerticalDragGestures(onDragEnd = onDone) { ch, _ ->
+                    ch.consume()
+                    val g = gainAt(ch.position.y)
+                    if (g != current) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                    onChange(g)
+                } },
             contentAlignment = Alignment.TopCenter,
         ) {
             val y = (trackH / 2) - (trackH / 2 - 10.dp) * (gain / 12.0).toFloat()
@@ -818,6 +853,7 @@ private fun ConsoleSlider(icon: ImageVector, label: String, value: String, fract
         }
         BoxWithConstraints(
             Modifier.padding(start = 34.dp, top = 2.dp).fillMaxWidth().height(24.dp)
+                .a11ySlider(label, fraction, { onChange(it); onDone() }, state = value)
                 .pointerInput(Unit) { detectTapGestures { onChange((it.x / size.width).coerceIn(0f, 1f)); onDone() } }
                 .pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = onDone) { ch, _ -> ch.consume(); onChange((ch.position.x / size.width).coerceIn(0f, 1f)) } },
             contentAlignment = Alignment.CenterStart,
@@ -860,7 +896,7 @@ fun RdOutputSheet(graph: AppGraph, onDismiss: () -> Unit) {
     val st by graph.eq.state.collectAsStateWithLifecycle()
     val data by graph.settings.data.collectAsStateWithLifecycle(dev.jotnar.skald.data.settings.DataPrefs())
     val metered = remember { context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered == true }
-    RdSheet("Play on", "Where Skald plays and at what quality", onDismiss, actions = { RdIconButton(Icons.Rounded.Close, "Close", onDismiss, size = 44.dp, bg = c.s3) }) {
+    RdSheet(str(R.string.play_on), str(R.string.where_skald_plays_and_at_what), onDismiss, actions = { RdIconButton(Icons.Rounded.Close, str(R.string.close), onDismiss, size = 44.dp, bg = c.s3) }) {
         @Composable
         fun Device(icon: ImageVector, name: String, sub: String, on: Boolean, onClick: () -> Unit) {
             Row(
@@ -878,22 +914,22 @@ fun RdOutputSheet(graph: AppGraph, onDismiss: () -> Unit) {
         }
         Column(Modifier.padding(top = 8.dp)) {
             val devices = st.devices.sortedWith(compareByDescending<dev.jotnar.skald.data.eq.DeviceProfile> { it.key == st.current }.thenByDescending { it.lastSeen }).take(4)
-            if (devices.isEmpty()) Device(Icons.Rounded.Smartphone, "This phone", "Speaker", true) { openOutputSwitcher(context) }
+            if (devices.isEmpty()) Device(Icons.Rounded.Smartphone, str(R.string.this_phone), str(R.string.speaker), true) { openOutputSwitcher(context) }
             devices.forEach { d ->
                 val on = d.key == st.current
                 Device(
                     if (d.kind == "Built-in") Icons.Rounded.Smartphone else dev.jotnar.skald.ui.sound.kindIcon(d.kind),
-                    if (d.kind == "Built-in") "This phone" else d.name,
-                    if (on) "Playing here" + (if (d.kind != "Built-in") " · ${d.kind}" else "") else d.kind, on,
+                    if (d.kind == "Built-in") str(R.string.this_phone) else deviceText(d.name),
+                    if (on) str(R.string.playing_here) + (if (d.kind != "Built-in") " · ${deviceText(d.kind)}" else "") else deviceText(d.kind), on,
                 ) { openOutputSwitcher(context) }
             }
-            Text("Other outputs", style = rd(14, 650), color = c.onv, modifier = Modifier.padding(start = 4.dp, top = 18.dp))
-            Device(Icons.Rounded.Cast, "Choose a speaker or TV", "Opens Android's output switcher", false) { openOutputSwitcher(context) }
+            Text(str(R.string.other_outputs), style = rd(14, 650), color = c.onv, modifier = Modifier.padding(start = 4.dp, top = 18.dp))
+            Device(Icons.Rounded.Cast, str(R.string.choose_a_speaker_or_tv), str(R.string.opens_androids_output_switcher), false) { openOutputSwitcher(context) }
             RdVolume(Modifier.padding(top = 18.dp).fillMaxWidth(), fill = c.primary, height = 10.dp)
-            Text("Streaming quality · on ${if (metered) "mobile data" else "Wi-Fi"}", style = rd(14, 650), color = c.onv, modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp))
+            Text(str(R.string.streaming_quality_on, if (metered) str(R.string.mobile_data) else "Wi-Fi"), style = rd(14, 650), color = c.onv, modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp))
             val kbps = if (metered) data.mobileKbps else data.wifiKbps
             RdGroup(radius = 20.dp) {
-                listOf(Triple(0, "Original", "As stored on the server"), Triple(320, "High", "MP3 320 kbps"), Triple(128, "Data saver", "MP3 128 kbps")).forEach { (v, t, s) ->
+                listOf(Triple(0, str(R.string.original), str(R.string.as_stored_on_the_server)), Triple(320, str(R.string.high), str(R.string.mp3_320_kbps)), Triple(128, str(R.string.data_saver), str(R.string.mp3_128_kbps))).forEach { (v, t, s) ->
                     Item {
                         val on = kbps == v || (v == 320 && kbps !in listOf(0, 128) && kbps >= 192) || (v == 128 && kbps in 1..191)
                         Row(

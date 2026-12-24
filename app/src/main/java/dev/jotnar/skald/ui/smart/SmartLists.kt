@@ -1,5 +1,10 @@
 package dev.jotnar.skald.ui.smart
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import dev.jotnar.skald.l10n.plural
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,13 +60,13 @@ import kotlinx.coroutines.launch
 fun LazyListScope.smartListsSection(lists: List<SmartList>, onOpen: (String) -> Unit, onNew: () -> Unit) {
     item(key = "smart-head") {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Smart lists", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            TextButton(onClick = onNew) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("New smart list") }
+            Text(str(R.string.smart_lists), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            TextButton(onClick = onNew) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(str(R.string.new_smart_list)) }
         }
     }
     if (lists.isEmpty()) item(key = "smart-empty") {
         Text(
-            "Lists that fill themselves: favourites you haven't heard in a while, songs you never played, your top rated…",
+            str(R.string.lists_that_fill_themselves_favourites_you),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
         )
@@ -75,7 +80,7 @@ fun LazyListScope.smartListsSection(lists: List<SmartList>, onOpen: (String) -> 
     }
 }
 
-fun summary(l: SmartList) = (l.rules.map(Smart::describe).ifEmpty { listOf("All songs") } + l.sort.label).joinToString(" · ")
+fun summary(l: SmartList) = (l.rules.map(Smart::describe).ifEmpty { listOf(str(R.string.all_songs)) } + l.sort.label).joinToString(" · ")
 
 @Composable
 fun SmartTile(modifier: Modifier, corner: androidx.compose.ui.unit.Dp, iconSize: androidx.compose.ui.unit.Dp = 26.dp) {
@@ -90,8 +95,8 @@ fun SmartTile(modifier: Modifier, corner: androidx.compose.ui.unit.Dp, iconSize:
 @Composable
 fun NewSmartSheet(onDismiss: () -> Unit, onPick: (SmartList) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text("New smart list", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, bottom = 4.dp))
-        Text("Start from one of these and change it as you like.", style = MaterialTheme.typography.bodyMedium,
+        Text(str(R.string.new_smart_list), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, bottom = 4.dp))
+        Text(str(R.string.start_from_one_of_these_and), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
         Smart.starters.forEach { s ->
             ListItem(
@@ -104,9 +109,9 @@ fun NewSmartSheet(onDismiss: () -> Unit, onPick: (SmartList) -> Unit) {
         ListItem(
             modifier = Modifier.clickable { onPick(SmartList(name = "", rules = emptyList())) },
             leadingContent = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, null) } },
-            supportingContent = { Text("Pick your own rules") },
+            supportingContent = { Text(str(R.string.pick_your_own_rules)) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        ) { Text("Blank") }
+        ) { Text(str(R.string.blank)) }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -134,7 +139,7 @@ class SmartListViewModel(private val repo: MusicRepository, private val store: S
         val l = list ?: return@launch
         if (state !is Loadable.Ready) state = Loadable.Loading
         state = suspendRunCatching { Loadable.Ready(Smart.evaluate(l, repo.songIndex(if (fresh) 0 else 10 * 60_000L))) }
-            .getOrElse { Loadable.Failed("Couldn't read your library") }
+            .getOrElse { Loadable.Failed(str(R.string.couldnt_read_your_library)) }
     }
 
     fun delete() = store.delete(id)
@@ -157,14 +162,14 @@ fun SmartListScreen(
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) } },
                 actions = {
-                    IconButton(onClick = { vm.load(fresh = true) }) { Icon(Icons.Rounded.Refresh, contentDescription = "Refresh") }
+                    IconButton(onClick = { vm.load(fresh = true) }) { Icon(Icons.Rounded.Refresh, contentDescription = str(R.string.refresh)) }
                     if (!vm.isPreset) Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Smart list options") }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.smart_list_options)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Edit rules") }, leadingIcon = { Icon(Icons.Rounded.Tune, null) }, onClick = { menu = false; onEdit(l) })
-                            DropdownMenuItem(text = { Text("Delete smart list") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; confirmDelete = true })
+                            DropdownMenuItem(text = { Text(str(R.string.edit_rules)) }, leadingIcon = { Icon(Icons.Rounded.Tune, null) }, onClick = { menu = false; onEdit(l) })
+                            DropdownMenuItem(text = { Text(str(R.string.delete_smart_list)) }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; confirmDelete = true })
                         }
                     }
                 },
@@ -193,10 +198,10 @@ fun SmartListScreen(
                     )
                     Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = { tracks?.let { player.play(it) } }, enabled = !tracks.isNullOrEmpty(), modifier = Modifier.height(52.dp).width(150.dp)) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Play")
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(str(R.string.play))
                         }
                         FilledTonalButton(onClick = { tracks?.let { player.play(it, shuffled = true) } }, enabled = !tracks.isNullOrEmpty(), modifier = Modifier.height(52.dp).width(150.dp)) {
-                            Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Shuffle")
+                            Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(str(R.string.shuffle))
                         }
                     }
                 }
@@ -205,13 +210,13 @@ fun SmartListScreen(
                 Loadable.Loading -> item {
                     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator()
-                        Text("Reading your library…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                        Text(str(R.string.reading_your_library), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     }
                 }
                 is Loadable.Failed -> item { ErrorMessage(s.message, { vm.load(fresh = true) }) }
                 is Loadable.Ready -> {
                     if (s.value.isEmpty()) item {
-                        Text("No songs match these rules yet.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                        Text(str(R.string.no_songs_match_these_rules_yet), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth().padding(24.dp))
                     }
                     itemsIndexed(s.value, key = { _, t -> t.id }) { i, t ->
@@ -224,27 +229,27 @@ fun SmartListScreen(
     }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete ${l.name}?") },
-        text = { Text("Only the rules are deleted. Your songs and server playlists stay as they are.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        title = { Text(str(R.string.delete_3, l.name)) },
+        text = { Text(str(R.string.only_the_rules_are_deleted_your)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text(str(R.string.delete)) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) } },
     )
 }
 
 // ---------- Editor ----------
 
-private val ruleKinds: List<Pair<String, SmartRule>> = listOf(
-    "Favourite" to SmartRule.Favourite(),
-    "Rating" to SmartRule.RatingAtLeast(4),
-    "Not rated" to SmartRule.Unrated,
-    "Year" to SmartRule.Years(1990, 1999),
-    "Genre" to SmartRule.Genre(),
-    "Artist" to SmartRule.Artist(),
-    "Played at least" to SmartRule.PlaysAtLeast(5),
-    "Played at most" to SmartRule.PlaysAtMost(0),
-    "Played recently" to SmartRule.PlayedWithin(30),
-    "Not played for" to SmartRule.NotPlayedFor(90),
-    "Added recently" to SmartRule.AddedWithin(30),
+private val ruleKinds: List<Pair<String, SmartRule>> get() = listOf(
+    str(R.string.favourite) to SmartRule.Favourite(),
+    str(R.string.rating) to SmartRule.RatingAtLeast(4),
+    str(R.string.not_rated) to SmartRule.Unrated,
+    str(R.string.year) to SmartRule.Years(1990, 1999),
+    str(R.string.genre_2) to SmartRule.Genre(),
+    str(R.string.artist_2) to SmartRule.Artist(),
+    str(R.string.played_at_least) to SmartRule.PlaysAtLeast(5),
+    str(R.string.played_at_most) to SmartRule.PlaysAtMost(0),
+    str(R.string.played_recently) to SmartRule.PlayedWithin(30),
+    str(R.string.not_played_for_2) to SmartRule.NotPlayedFor(90),
+    str(R.string.added_recently) to SmartRule.AddedWithin(30),
 )
 
 private val periods = listOf(7, 30, 90, 180, 365, 730)
@@ -269,22 +274,22 @@ fun SmartEditScreen(initial: SmartList, isNew: Boolean, onClose: () -> Unit, onS
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (isNew) "New smart list" else "Edit smart list") },
-                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "Cancel") } },
+                title = { Text(if (isNew) str(R.string.new_smart_list) else str(R.string.edit_smart_list)) },
+                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = str(R.string.cancel)) } },
                 actions = {
-                    TextButton(onClick = { graph.smart.save(draft); onSaved(draft.id) }, enabled = draft.name.isNotEmpty()) { Text("Save") }
+                    TextButton(onClick = { graph.smart.save(draft); onSaved(draft.id) }, enabled = draft.name.isNotEmpty()) { Text(str(R.string.save)) }
                 },
             )
         },
     ) { padding ->
         LazyColumn(contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 32.dp), modifier = Modifier.fillMaxSize()) {
             item {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true,
+                OutlinedTextField(name, { name = it }, label = { Text(str(R.string.name)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp))
-                Label("Songs that match all of these")
+                Label(str(R.string.songs_that_match_all_of_these))
             }
             if (rules.isEmpty()) item {
-                Text("No rules: every song on your server.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(str(R.string.no_rules_every_song_on_your), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             }
             itemsIndexed(rules) { i, r ->
@@ -295,13 +300,13 @@ fun SmartEditScreen(initial: SmartList, isNew: Boolean, onClose: () -> Unit, onS
                 ) {
                     Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(Smart.describe(r), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { rules = rules.filterIndexed { j, _ -> j != i } }) { Icon(Icons.Rounded.Close, contentDescription = "Remove rule") }
+                        IconButton(onClick = { rules = rules.filterIndexed { j, _ -> j != i } }) { Icon(Icons.Rounded.Close, contentDescription = str(R.string.remove_rule)) }
                     }
                 }
             }
             item {
                 Box(Modifier.padding(horizontal = 12.dp)) {
-                    TextButton(onClick = { adding = true }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add rule") }
+                    TextButton(onClick = { adding = true }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(str(R.string.add_rule)) }
                     DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
                         ruleKinds.forEach { (label, r) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = {
@@ -311,21 +316,21 @@ fun SmartEditScreen(initial: SmartList, isNew: Boolean, onClose: () -> Unit, onS
                         }
                     }
                 }
-                Label("Order")
+                Label(str(R.string.order))
                 FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SmartSort.entries.forEach { s -> FilterChip(selected = sort == s, onClick = { sort = s }, label = { Text(s.label) }) }
                 }
-                Label("How many")
+                Label(str(R.string.how_many))
                 FlowRow(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(25, 50, 100, 250, null).forEach { n ->
-                        FilterChip(selected = limit == n, onClick = { limit = n }, label = { Text(n?.let { "$it songs" } ?: "No limit") })
+                        FilterChip(selected = limit == n, onClick = { limit = n }, label = { Text(n?.let { plural(R.plurals.songs, it) } ?: str(R.string.no_limit)) })
                     }
                 }
                 Text(
                     when {
-                        failed -> "Couldn't read your library to count the songs."
-                        count == null -> "Counting songs…"
-                        else -> "${songs(count)} match" + if (limit != null && count > limit!!) ", the list keeps $limit" else ""
+                        failed -> str(R.string.couldnt_read_your_library_to_count)
+                        count == null -> str(R.string.counting_songs)
+                        else -> "${songs(count)} match" + if (limit != null && count > limit!!) str(R.string.the_list_keeps, limit) else ""
                     },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp),
@@ -357,46 +362,46 @@ private fun RuleDialog(rule: SmartRule, genres: List<String>, onDismiss: () -> U
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(ruleKinds.firstOrNull { it.second::class == rule::class }?.first ?: "Rule") },
+        title = { Text(ruleKinds.firstOrNull { it.second::class == rule::class }?.first ?: str(R.string.rule)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (val x = r) {
                     is SmartRule.Favourite -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(x.on, { r = SmartRule.Favourite(true) }, label = { Text("Favourite") })
-                        FilterChip(!x.on, { r = SmartRule.Favourite(false) }, label = { Text("Not a favourite") })
+                        FilterChip(x.on, { r = SmartRule.Favourite(true) }, label = { Text(str(R.string.favourite)) })
+                        FilterChip(!x.on, { r = SmartRule.Favourite(false) }, label = { Text(str(R.string.not_a_favourite)) })
                     }
                     is SmartRule.RatingAtLeast -> {
-                        Text("At least")
+                        Text(str(R.string.at_least))
                         Stars(x.stars) { r = SmartRule.RatingAtLeast(it.coerceAtLeast(1)) }
                     }
                     is SmartRule.Years -> {
                         var from by remember { mutableStateOf(x.from?.toString().orEmpty()) }
                         var to by remember { mutableStateOf(x.to?.toString().orEmpty()) }
-                        numberField(from, "From year") { from = it; r = SmartRule.Years(it.toIntOrNull(), to.toIntOrNull()) }()
-                        numberField(to, "To year") { to = it; r = SmartRule.Years(from.toIntOrNull(), it.toIntOrNull()) }()
+                        numberField(from, str(R.string.from_year)) { from = it; r = SmartRule.Years(it.toIntOrNull(), to.toIntOrNull()) }()
+                        numberField(to, str(R.string.to_year)) { to = it; r = SmartRule.Years(from.toIntOrNull(), it.toIntOrNull()) }()
                     }
-                    is SmartRule.Genre -> if (genres.isEmpty()) Text("Your songs have no genres yet.") else
+                    is SmartRule.Genre -> if (genres.isEmpty()) Text(str(R.string.your_songs_have_no_genres_yet)) else
                         FlowRow(Modifier.heightIn(max = 360.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             genres.forEach { g ->
                                 val on = g in x.names
                                 FilterChip(on, { r = SmartRule.Genre(if (on) x.names - g else x.names + g) }, label = { Text(g) })
                             }
                         }
-                    is SmartRule.Artist -> OutlinedTextField(x.name, { r = SmartRule.Artist(it) }, label = { Text("Artist name contains") }, singleLine = true)
-                    is SmartRule.PlaysAtLeast -> numberField(if (x.n == 0L) "" else x.n.toString(), "Times played") { r = SmartRule.PlaysAtLeast(it.toLongOrNull() ?: 0) }()
-                    is SmartRule.PlaysAtMost -> numberField(x.n.toString(), "Times played (0 = never)") { r = SmartRule.PlaysAtMost(it.toLongOrNull() ?: 0) }()
+                    is SmartRule.Artist -> OutlinedTextField(x.name, { r = SmartRule.Artist(it) }, label = { Text(str(R.string.artist_name_contains)) }, singleLine = true)
+                    is SmartRule.PlaysAtLeast -> numberField(if (x.n == 0L) "" else x.n.toString(), str(R.string.times_played)) { r = SmartRule.PlaysAtLeast(it.toLongOrNull() ?: 0) }()
+                    is SmartRule.PlaysAtMost -> numberField(x.n.toString(), str(R.string.times_played_0_never)) { r = SmartRule.PlaysAtMost(it.toLongOrNull() ?: 0) }()
                     is SmartRule.PlayedWithin -> Periods(x.days) { r = SmartRule.PlayedWithin(it) }
                     is SmartRule.NotPlayedFor -> Periods(x.days) { r = SmartRule.NotPlayedFor(it) }
                     is SmartRule.AddedWithin -> Periods(x.days) { r = SmartRule.AddedWithin(it) }
-                    SmartRule.Unrated -> Text("Songs without stars.")
+                    SmartRule.Unrated -> Text(str(R.string.songs_without_stars))
                 }
                 Text(Smart.describe(r), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onDone(r) }, enabled = (r as? SmartRule.Years)?.let { it.from != null || it.to != null } ?: true) { Text("Done") }
+            TextButton(onClick = { onDone(r) }, enabled = (r as? SmartRule.Years)?.let { it.from != null || it.to != null } ?: true) { Text(str(R.string.done)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -411,16 +416,16 @@ private fun Periods(days: Int, onPick: (Int) -> Unit) = FlowRow(horizontalArrang
 /** Fila de 5 estrellas: tocar una pone esa valoración. */
 @Composable
 fun Stars(value: Int, onChange: (Int) -> Unit) = Row {
-    for (n in 1..5) IconButton(onClick = { onChange(n) }) {
+    for (n in 1..5) IconButton(onClick = { onChange(n) }, modifier = Modifier.semantics { selected = n == value }) {
         Icon(
             if (n <= value) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-            contentDescription = "$n star" + if (n > 1) "s" else "",
+            contentDescription = plural(R.plurals.stars, n),
             tint = if (n <= value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-fun starsLabel(n: Int) = if (n <= 0) "Not rated" else "★".repeat(n) + "☆".repeat(5 - n)
+fun starsLabel(n: Int) = if (n <= 0) str(R.string.not_rated) else "★".repeat(n) + "☆".repeat(5 - n)
 
 /** "Rate": se guarda en el servidor al tocar Done (solo canciones del servidor). */
 @Composable
@@ -428,15 +433,15 @@ fun RateDialog(title: String, current: Int, onDismiss: () -> Unit, onRate: (Int)
     var v by remember { mutableIntStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rate $title", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        title = { Text(str(R.string.rate_4, title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column {
                 Stars(v) { v = if (it == v) 0 else it }
-                Text(if (v == 0) "Not rated" else "Tap the same star again to clear", style = MaterialTheme.typography.bodySmall,
+                Text(if (v == 0) str(R.string.not_rated) else str(R.string.tap_the_same_star_again_to), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
             }
         },
-        confirmButton = { TextButton(onClick = { onRate(v) }, enabled = v != current) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onRate(v) }, enabled = v != current) { Text(str(R.string.done)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
     )
 }

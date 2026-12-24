@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ColumnScope
@@ -129,7 +131,7 @@ private fun SheetTitle(title: String, subtitle: String?, onClose: () -> Unit) {
             Text(title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(600)))
             if (subtitle != null) Text(subtitle, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "Close") }
+        IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = str(R.string.close)) }
     }
 }
 
@@ -197,19 +199,19 @@ fun SpeedSoundSheet(
     val speed = drag ?: sound.speed
     val set = { v: Float -> onSpeed(snapSpeed(v), thisBook) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer) {
-        SheetTitle("Speed & sound", title, onDismiss)
+        SheetTitle(str(R.string.speed_sound), title, onDismiss)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(Icons.Rounded.Remove, "Slower", enabled = speed > MIN_SPEED) { set(speed - 0.05f) }
+            RoundButton(Icons.Rounded.Remove, str(R.string.slower), enabled = speed > MIN_SPEED) { set(speed - 0.05f) }
             Column(Modifier.width(180.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
                 AnimatedContent(speedText(speed), transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "speed") {
                     Text(it, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 48.sp, lineHeight = 56.sp, fontWeight = FontWeight(600)), color = c.primary)
                 }
                 if (remainingSec > 0) Text(
-                    "${hm(remainingSec / speed)} left at this speed", fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant,
+                    str(R.string.left_at_this_speed, hm(remainingSec / speed)), fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant,
                 )
             }
-            RoundButton(Icons.Rounded.Add, "Faster", enabled = speed < MAX_SPEED) { set(speed + 0.05f) }
+            RoundButton(Icons.Rounded.Add, str(R.string.faster), enabled = speed < MAX_SPEED) { set(speed + 0.05f) }
         }
         Column(Modifier.padding(horizontal = 24.dp)) {
             Slider(
@@ -229,17 +231,17 @@ fun SpeedSoundSheet(
             }
         }
         Segmented(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp)) {
-            Segment(thisBook, if (podcast) Icons.Outlined.Podcasts else Icons.Outlined.Book, if (podcast) "This podcast" else "This book") {
+            Segment(thisBook, if (podcast) Icons.Outlined.Podcasts else Icons.Outlined.Book, if (podcast) str(R.string.this_podcast) else str(R.string.this_book)) {
                 if (!thisBook) { thisBook = true; onSpeed(snapSpeed(speed), true) }
             }
-            Segment(!thisBook, Icons.AutoMirrored.Outlined.LibraryBooks, "All · ${speedText(if (thisBook) generalSpeed else speed)}") {
+            Segment(!thisBook, Icons.AutoMirrored.Outlined.LibraryBooks, str(R.string.all_2, speedText(if (thisBook) generalSpeed else speed))) {
                 if (thisBook) { thisBook = false; onSpeed(generalSpeed, false) }
             }
         }
-        Text("Sound", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight(600), color = c.primary,
+        Text(str(R.string.sound), fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight(600), color = c.primary,
             modifier = Modifier.padding(start = 24.dp, top = 18.dp, bottom = 4.dp))
-        ToggleRow(Icons.Outlined.ContentCut, "Skip silence", "Trims long pauses, keeps the rhythm of speech", sound.silence, onSilence)
-        ToggleRow(Icons.Outlined.RecordVoiceOver, "Voice boost", "Evens out loud and quiet voices for cars and streets", sound.boost, onBoost)
+        ToggleRow(Icons.Outlined.ContentCut, str(R.string.skip_silence), str(R.string.trims_long_pauses_keeps_the_rhythm), sound.silence, onSilence)
+        ToggleRow(Icons.Outlined.RecordVoiceOver, str(R.string.voice_boost), str(R.string.evens_out_loud_and_quiet_voices), sound.boost, onBoost)
         Spacer(Modifier.height(20.dp))
     }
 }
@@ -296,7 +298,7 @@ fun BookmarksSheet(
     val run = { block: suspend () -> Unit ->
         scope.launch {
             busy = true; failure = null
-            suspendRunCatching { block() }.onFailure { failure = "Couldn't reach Audiobookshelf" }
+            suspendRunCatching { block() }.onFailure { failure = str(R.string.couldnt_reach_audiobookshelf) }
             busy = false
         }
         Unit
@@ -305,10 +307,10 @@ fun BookmarksSheet(
         if (inline) { body -> Column(Modifier.fillMaxSize()) { body() } }
         else { body -> ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.surfaceContainer) { body() } }
     wrap {
-        if (!inline) SheetTitle(if (canBookmark) "Bookmarks" else "History", title, onDismiss)
+        if (!inline) SheetTitle(if (canBookmark) str(R.string.bookmarks) else str(R.string.history), title, onDismiss)
         if (canBookmark) Segmented(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-            Segment(tab == 0, Icons.Outlined.Bookmarks, "Bookmarks" + (bookmarks?.let { " · ${it.size}" } ?: "")) { tab = 0 }
-            Segment(tab == 1, Icons.Outlined.History, "History") { tab = 1 }
+            Segment(tab == 0, Icons.Outlined.Bookmarks, str(R.string.bookmarks) + (bookmarks?.let { " · ${it.size}" } ?: "")) { tab = 0 }
+            Segment(tab == 1, Icons.Outlined.History, str(R.string.history)) { tab = 1 }
         }
         val inSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         val outSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
@@ -319,7 +321,7 @@ fun BookmarksSheet(
                     (failure ?: bookmarksError)?.let { msg -> item { Text(msg, color = c.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) } }
                     if (loading && bookmarks == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                     if (bookmarks?.isEmpty() == true) item {
-                        Text("No bookmarks yet. They're saved in Audiobookshelf, so you see them on every device.",
+                        Text(str(R.string.no_bookmarks_yet_theyre_saved_in),
                             fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                     }
                     items(bookmarks.orEmpty(), key = { it.timeSec }) { b ->
@@ -328,11 +330,11 @@ fun BookmarksSheet(
                     }
                 } else {
                     item {
-                        Text("Where you were before each jump, pause or sleep timer. Kept on this phone, last 20.",
+                        Text(str(R.string.where_you_were_before_each_jump),
                             fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
                     if (history.isEmpty()) item {
-                        Text("Nothing yet.", fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                        Text(str(R.string.nothing_yet), fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                     }
                     itemsIndexed(history) { i, m -> HistoryRow(m, chapters, first = i == 0) { onJump(m.sec); onDismiss() } }
                 }
@@ -345,10 +347,10 @@ fun BookmarksSheet(
         AlertDialog(
             onDismissRequest = { editing = null },
             icon = { Icon(Icons.Outlined.Edit, null) },
-            title = { Text("Edit note") },
+            title = { Text(str(R.string.edit_note)) },
             text = { OutlinedTextField(text, { text = it }, singleLine = false, maxLines = 4, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton(onClick = { editing = null; run { onRename(b, text.trim().ifEmpty { b.title }) } }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { editing = null; run { onRename(b, text.trim().ifEmpty { b.title }) } }) { Text(str(R.string.save)) } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(str(R.string.cancel)) } },
         )
     }
 }
@@ -365,17 +367,17 @@ private fun AddBookmark(chapter: Pair<Int, Chapter>?, sec: Double, busy: Boolean
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.BookmarkAdd, null, tint = c.primary)
             Column(Modifier.padding(start = 10.dp)) {
-                Text("Add at ${at(sec)}", fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(600), color = c.primary)
-                chapter?.let { (i, ch) -> Text("Ch. ${i + 1} · ${ch.title}", fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Text(str(R.string.add_at, at(sec)), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(600), color = c.primary)
+                chapter?.let { (i, ch) -> Text(str(R.string.ch_2, i + 1, ch.title), fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
-                note, { note = it }, placeholder = { Text("Add a note (optional)") }, singleLine = true,
+                note, { note = it }, placeholder = { Text(str(R.string.add_a_note_optional)) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (!busy) save() }),
                 shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f),
             )
-            Button(onClick = save, enabled = !busy, modifier = Modifier.padding(start = 8.dp).height(48.dp)) { Text("Save") }
+            Button(onClick = save, enabled = !busy, modifier = Modifier.padding(start = 8.dp).height(48.dp)) { Text(str(R.string.save)) }
         }
     }
 }
@@ -385,22 +387,22 @@ private fun BookmarkRow(b: Bookmark, chapter: Pair<Int, Chapter>?, onClick: () -
     val c = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
     // La nota es el título del marcador, salvo que sea solo el nombre del capítulo (marcador sin nota).
-    val note = b.title.takeIf { t -> t.isNotBlank() && t != chapter?.second?.title && t != "Bookmark" }
+    val note = b.title.takeIf { t -> t.isNotBlank() && t != chapter?.second?.title && t != str(R.string.bookmark) }
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Top) {
         Icon(Icons.Outlined.Bookmark, null, tint = c.primary, modifier = Modifier.padding(top = 2.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(
-                at(b.timeSec) + (chapter?.let { " · Ch. ${it.first + 1}" } ?: ""),
+                at(b.timeSec) + (chapter?.let { str(R.string.ch_3, it.first + 1) } ?: ""),
                 fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(600),
             )
             if (note != null) Text(note, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
             if (b.createdAt > 0) Text(relativeDate(b.createdAt), fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.outline, modifier = Modifier.padding(top = 2.dp))
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Bookmark options") }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.bookmark_options)) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Edit note") }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = { menu = false; onEdit() })
-                DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Outlined.Delete, null) }, onClick = { menu = false; onDelete() })
+                DropdownMenuItem(text = { Text(str(R.string.edit_note)) }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = { menu = false; onEdit() })
+                DropdownMenuItem(text = { Text(str(R.string.delete)) }, leadingIcon = { Icon(Icons.Outlined.Delete, null) }, onClick = { menu = false; onDelete() })
             }
         }
     }
@@ -411,12 +413,12 @@ private fun HistoryRow(m: PositionMark, chapters: List<Chapter>, first: Boolean,
     val c = MaterialTheme.colorScheme
     val ch = chapterAt(chapters, m.sec)
     val (icon, event) = when (m.kind) {
-        PositionMark.Kind.Sleep -> Icons.Outlined.Bedtime to "Sleep timer paused"
-        PositionMark.Kind.Pause -> Icons.Rounded.Pause to "Paused"
+        PositionMark.Kind.Sleep -> Icons.Outlined.Bedtime to str(R.string.sleep_timer_paused)
+        PositionMark.Kind.Pause -> Icons.Rounded.Pause to str(R.string.paused)
         PositionMark.Kind.Jump -> {
             val to = m.toSec ?: m.sec
-            val target = chapterAt(chapters, to)?.let { "Ch. ${it.first + 1}" } ?: at(to)
-            (if (to >= m.sec) Icons.Rounded.FastForward else Icons.Rounded.FastRewind) to "Before jumping to $target"
+            val target = chapterAt(chapters, to)?.let { str(R.string.ch_4, it.first + 1) } ?: at(to)
+            (if (to >= m.sec) Icons.Rounded.FastForward else Icons.Rounded.FastRewind) to str(R.string.before_jumping_to, target)
         }
     }
     val tint = if (first) c.primary else c.onSurfaceVariant
@@ -428,14 +430,14 @@ private fun HistoryRow(m: PositionMark, chapters: List<Chapter>, first: Boolean,
         Icon(icon, null, tint = tint)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(
-                at(m.sec) + (ch?.let { " · Ch. ${it.first + 1}" } ?: ""), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp,
+                at(m.sec) + (ch?.let { str(R.string.ch_3, it.first + 1) } ?: ""), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp,
                 fontWeight = FontWeight(if (first) 600 else 450), color = if (first) c.primary else c.onSurface,
             )
             Text("$event · ${whenText(m.at)}", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.onSurfaceVariant)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.AutoMirrored.Rounded.Undo, null, tint = c.primary, modifier = Modifier.size(18.dp))
-            Text("Go back", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight(600), color = c.primary, modifier = Modifier.padding(start = 4.dp))
+            Text(str(R.string.go_back), fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight(600), color = c.primary, modifier = Modifier.padding(start = 4.dp))
         }
     }
 }

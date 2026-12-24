@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
@@ -176,6 +178,9 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight()) {
     // Con el panel abierto, la barra de abajo no repite el mini reproductor.
     androidx.compose.runtime.CompositionLocalProvider(dev.jotnar.skald.ui.rd.LocalSidePlayerOpen provides (wide && sidePlayer)) {
+    @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+    androidx.compose.animation.SharedTransitionLayout {
+    androidx.compose.runtime.CompositionLocalProvider(dev.jotnar.skald.ui.components.LocalSharedScope provides this.takeIf { phone && !wide }) {
     NavDisplay(
         backStack = backStack,
         onBack = back,
@@ -211,7 +216,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     tabActions = { tab ->
                         if (tab == 2 && absConnected) dev.jotnar.skald.ui.books.BookSortButton(booksVm)
                         if (tab == 3 && absConnected) androidx.compose.material3.IconButton(onClick = podcastsVm::refresh) {
-                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, contentDescription = "Refresh")
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Refresh, contentDescription = str(R.string.refresh))
                         }
                     },
                     onOpenSettings = { backStack.add(SettingsKey) },
@@ -391,7 +396,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         val vm = viewModel(key = "lib-" + key.section) { LibraryViewModel(graph.music) }
                         androidx.compose.runtime.LaunchedEffect(Unit) { if (key.section == "local") vm.changeFilter(dev.jotnar.skald.data.music.SourceFilter.Local) }
                         dev.jotnar.skald.ui.rd.RdSectionScreen(
-                            when (key.section) { "artists" -> "Artists"; "albums" -> "Albums"; "favorites" -> "Favourites"; else -> "On this phone" }, back2, detailBar,
+                            when (key.section) { "artists" -> str(R.string.artists); "albums" -> str(R.string.albums); "favorites" -> str(R.string.favourites); else -> str(R.string.on_this_phone) }, back2, detailBar,
                         ) { p ->
                             MusicScreen(
                                 vm = vm, serverConnected = serverOn && key.section != "local", localEnabled = sources.local, mixed = localOptions.mixed,
@@ -403,11 +408,11 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     }
                     else -> {
                         val preset = when (key.section) {
-                            "mostplayed" -> dev.jotnar.skald.data.smart.SmartList("preset-most", "Most played", listOf(dev.jotnar.skald.data.smart.SmartRule.PlaysAtLeast(1)), dev.jotnar.skald.data.smart.SmartSort.MostPlayed, 100)
-                            "recent" -> dev.jotnar.skald.data.smart.SmartList("preset-recent", "Recently played", listOf(dev.jotnar.skald.data.smart.SmartRule.PlayedWithin(90)), dev.jotnar.skald.data.smart.SmartSort.RecentlyPlayed, 100)
+                            "mostplayed" -> dev.jotnar.skald.data.smart.SmartList("preset-most", str(R.string.most_played), listOf(dev.jotnar.skald.data.smart.SmartRule.PlaysAtLeast(1)), dev.jotnar.skald.data.smart.SmartSort.MostPlayed, 100)
+                            "recent" -> dev.jotnar.skald.data.smart.SmartList("preset-recent", str(R.string.recently_played), listOf(dev.jotnar.skald.data.smart.SmartRule.PlayedWithin(90)), dev.jotnar.skald.data.smart.SmartSort.RecentlyPlayed, 100)
                             else -> if (key.section.startsWith("genre:")) key.section.removePrefix("genre:").let { g ->
                                 dev.jotnar.skald.data.smart.SmartList("preset-genre-$g", g, listOf(dev.jotnar.skald.data.smart.SmartRule.Genre(setOf(g))), dev.jotnar.skald.data.smart.SmartSort.Random, null)
-                            } else dev.jotnar.skald.data.smart.SmartList("preset-songs", "Songs", emptyList(), dev.jotnar.skald.data.smart.SmartSort.Title, null)
+                            } else dev.jotnar.skald.data.smart.SmartList("preset-songs", str(R.string.songs), emptyList(), dev.jotnar.skald.data.smart.SmartSort.Title, null)
                         }
                         val vm = viewModel(key = preset.id) { dev.jotnar.skald.ui.smart.SmartListViewModel(graph.music, graph.smart, preset.id, preset) }
                         val genre = key.section.takeIf { it.startsWith("genre:") }?.removePrefix("genre:")
@@ -496,12 +501,14 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     options = options,
                     onChange = { scope.launch { graph.settings.setLocalOptions(it) } },
                     onBack = back,
-                    finishLabel = if (key.setup) "Finish" else "Done",
+                    finishLabel = if (key.setup) str(R.string.finish) else str(R.string.done),
                     onFinish = { if (key.setup) nextSetupStep(current = key, sources) else back() },
                 )
             }
         },
     )
+    }
+    }
     }
     }
     val sideWidth = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 1200) 440.dp else 400.dp

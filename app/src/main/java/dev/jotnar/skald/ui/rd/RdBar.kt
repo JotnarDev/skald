@@ -1,5 +1,10 @@
 package dev.jotnar.skald.ui.rd
 
+import androidx.compose.ui.unit.sp
+import dev.jotnar.skald.ui.components.sharedPlayerCover
+import androidx.compose.foundation.selection.selectable
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -128,7 +133,7 @@ fun RdDetailBar(tab: RdTab, onNavigation: () -> Unit, onSearch: (() -> Unit)?, o
         Surface(
             onClick = onNavigation, shape = CircleShape, color = MaterialTheme.colorScheme.s3, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             shadowElevation = 6.dp, modifier = Modifier.padding(start = 12.dp).size(64.dp),
-        ) { Box(contentAlignment = Alignment.Center) { Icon(tab.selectedIcon, "Show navigation (${tab.label})", Modifier.size(26.dp)) } }
+        ) { Box(contentAlignment = Alignment.Center) { Icon(tab.selectedIcon, str(R.string.show_navigation, tab.label), Modifier.size(26.dp)) } }
         if (onSearch != null) SearchCircle(onSearch, Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
         AnimatedVisibility(
             player.current != null && !LocalSidePlayerOpen.current, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f),
@@ -155,7 +160,7 @@ private fun NavPill(tabs: List<RdTab>, selected: Int, width: Dp, full: Dp, onSel
                 Modifier.size(64.dp).clip(CircleShape).clickable(onClick = onExpand).graphicsLayer { alpha = (1f - open * 2.5f).coerceIn(0f, 1f) },
                 contentAlignment = Alignment.Center,
             ) {
-                tabs.getOrNull(selected)?.let { Icon(it.selectedIcon, "Show navigation (${it.label})", Modifier.size(26.dp), tint = c.onSecondaryContainer) }
+                tabs.getOrNull(selected)?.let { Icon(it.selectedIcon, str(R.string.show_navigation_2, it.label), Modifier.size(26.dp), tint = c.onSecondaryContainer) }
             }
         }
     }
@@ -169,19 +174,21 @@ private fun TabItem(t: RdTab, on: Boolean, onClick: () -> Unit) {
     val scale by pressScale(source)
     Column(
         Modifier.width(72.dp).height(56.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(28.dp)).background(bg)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
+            .selectable(selected = on, interactionSource = source, indication = null, role = androidx.compose.ui.semantics.Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
         val fg = if (on) c.onSecondaryContainer else c.onv
         Icon(if (on) t.selectedIcon else t.icon, null, Modifier.size(24.dp), tint = fg)
-        Text(t.label, style = rd(12, if (on) 700 else 500), color = fg, maxLines = 1)
+        // La pestaña mide 72 dp fijos: la etiqueta crece con la letra del sistema solo hasta donde cabe.
+        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        Text(t.label, style = rd(12, if (on) 700 else 500), fontSize = (12f * minOf(fontScale, 1.15f) / fontScale).sp, color = fg, maxLines = 1)
     }
 }
 
 @Composable
 private fun SearchCircle(onClick: () -> Unit, modifier: Modifier) {
     Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.s3, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 6.dp, modifier = modifier.size(64.dp)) {
-        Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, "Search", Modifier.size(26.dp)) }
+        Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Search, str(R.string.search), Modifier.size(26.dp)) }
     }
 }
 
@@ -204,19 +211,19 @@ fun RdMiniPill(onOpen: () -> Unit, showNext: Boolean, modifier: Modifier = Modif
     ) {
         Box {
             Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Cover(now.cover, Modifier.size(48.dp), CircleShape)
+                Cover(now.cover, Modifier.sharedPlayerCover().size(48.dp), CircleShape)
                 Column(Modifier.weight(1f)) {
                     Text(now.title, style = rd(15, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(now.artist, style = rd(13), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (showPrevious && !now.isSpoken) RdIconButton(Icons.Rounded.SkipPrevious, "Previous", player::previous, size = 44.dp)
+                if (showPrevious && !now.isSpoken) RdIconButton(Icons.Rounded.SkipPrevious, str(R.string.previous), player::previous, size = 44.dp)
                 RdIconButton(
-                    if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) "Pause" else "Play",
+                    if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (player.isPlaying) str(R.string.pause) else str(R.string.play),
                     player::toggle, size = 44.dp, bg = c.primary, fg = c.onPrimary,
                 )
                 AnimatedVisibility(showNext, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
-                    if (now.isSpoken) RdIconButton(Icons.Rounded.Forward30, "Forward 30 seconds", { player.skip(30) }, size = 44.dp)
-                    else RdIconButton(Icons.Rounded.SkipNext, "Next", player::next, size = 44.dp, enabled = player.hasNext)
+                    if (now.isSpoken) RdIconButton(Icons.Rounded.Forward30, str(R.string.forward_30_seconds), { player.skip(30) }, size = 44.dp)
+                    else RdIconButton(Icons.Rounded.SkipNext, str(R.string.next), player::next, size = 44.dp, enabled = player.hasNext)
                 }
             }
             val progress = if (now.isSpoken && now.totalSec > 0) (global / now.totalSec).toFloat()
@@ -228,8 +235,8 @@ fun RdMiniPill(onOpen: () -> Unit, showNext: Boolean, modifier: Modifier = Modif
 
 /** Las cuatro pestañas del inicio, por número (0 Home, 1 Music, 2 Books, 3 Podcasts). */
 fun rdTab(i: Int): RdTab = when (i) {
-    1 -> RdTab("Music", Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic)
-    2 -> RdTab("Books", Icons.Outlined.AutoStories, Icons.Rounded.AutoStories)
-    3 -> RdTab("Podcasts", Icons.Outlined.Podcasts, Icons.Rounded.Podcasts)
-    else -> RdTab("Home", Icons.Outlined.Home, Icons.Rounded.Home)
+    1 -> RdTab(str(R.string.music), Icons.Outlined.LibraryMusic, Icons.Rounded.LibraryMusic)
+    2 -> RdTab(str(R.string.books), Icons.Outlined.AutoStories, Icons.Rounded.AutoStories)
+    3 -> RdTab(str(R.string.podcasts), Icons.Outlined.Podcasts, Icons.Rounded.Podcasts)
+    else -> RdTab(str(R.string.home_2), Icons.Outlined.Home, Icons.Rounded.Home)
 }

@@ -1,5 +1,10 @@
 package dev.jotnar.skald.ui.player
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import dev.jotnar.skald.ui.components.a11ySlider
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.input.key.Key
@@ -90,7 +95,7 @@ fun PlayerHeader(
 ) {
     val c = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close player") }
+        IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = str(R.string.close_player)) }
         if (center != null) androidx.compose.foundation.layout.Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { center() }
         else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(caption, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1)
@@ -116,6 +121,7 @@ fun WaveSeek(
     onDrag: (Float?) -> Unit = {},
 ) {
     val m = MaterialTheme.motionScheme
+    val haptics = LocalHapticFeedback.current
     var drag by remember { mutableStateOf<Float?>(null) }
     val shown = (drag ?: progress).coerceIn(0f, 1f)
     val waving = playing && drag == null
@@ -142,12 +148,13 @@ fun WaveSeek(
                     else -> false
                 }
             }
+            .a11ySlider(str(R.string.playback_position), shown, onSeek)
             .focusable(interactionSource = source)
             .pointerInput(Unit) { detectTapGestures { o -> onSeek((o.x / size.width).coerceIn(0f, 1f)) } }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f); onDrag(drag) },
-                    onDragEnd = { drag?.let(onSeek); drag = null; onDrag(null) },
+                    onDragEnd = { haptics.performHapticFeedback(HapticFeedbackType.GestureEnd); drag?.let(onSeek); drag = null; onDrag(null) },
                     onDragCancel = { drag = null; onDrag(null) },
                 ) { change, _ -> drag = (change.position.x / size.width).coerceIn(0f, 1f); onDrag(drag) }
             },

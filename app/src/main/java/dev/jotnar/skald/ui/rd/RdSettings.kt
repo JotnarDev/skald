@@ -2,6 +2,10 @@
 
 package dev.jotnar.skald.ui.rd
 
+import androidx.compose.foundation.layout.heightIn
+import dev.jotnar.skald.ui.sound.label
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,24 +100,24 @@ fun RdSettings(graph: AppGraph, onBack: () -> Unit, onSection: (sections: String
     var console by remember { mutableStateOf(false) }
     if (console) RdSoundConsole(graph, onDismiss = { console = false }, onAutoEq = { console = false; onAutoEq() })
 
-    fun where(id: String) = when (routes[id]?.using) { Which.Away -> "connected away"; null -> "connected"; else -> "connected at home" }
-    val levelling = when (prefs.levelling) { Levelling.Off -> "no levelling"; Levelling.Auto -> "levelling auto"; else -> "levelling by ${prefs.levelling.name.lowercase()}" }
-    val quality = if (data.wifiKbps == 0) "original quality" else "${data.wifiKbps} kbps"
+    fun where(id: String) = when (routes[id]?.using) { Which.Away -> str(R.string.connected_away); null -> str(R.string.connected_2); else -> str(R.string.connected_at_home) }
+    val levelling = when (prefs.levelling) { Levelling.Off -> str(R.string.no_levelling); Levelling.Auto -> str(R.string.levelling_auto); else -> str(R.string.levelling_by, prefs.levelling.label.lowercase()) }
+    val quality = if (data.wifiKbps == 0) str(R.string.original_quality) else "${data.wifiKbps} kbps"
     val groupsList = listOf(
         listOf(
-            SettingLink(Icons.Outlined.PlayCircle, "Playback", "Skip ${listening.skipBack} / ${listening.skipForward} s · resume where you left") { onSection("Listening,Sync,Music playback", "Playback") },
-            SettingLink(Icons.Outlined.Tune, "Sound", (if (eq.enabled) "Equalizer on" else "Equalizer off") + " · $levelling") { console = true },
-            SettingLink(Icons.Outlined.BlurOn, "Crossfade & mix", if (prefs.crossfadeSec == 0) "Off" else "${prefs.crossfadeSec} s") { onSection("Sound", "Crossfade & mix") },
+            SettingLink(Icons.Outlined.PlayCircle, str(R.string.playback), str(R.string.skip_s_resume_where_you_left, listening.skipBack, listening.skipForward)) { onSection("Listening,Sync,Music playback", str(R.string.playback)) },
+            SettingLink(Icons.Outlined.Tune, str(R.string.sound), (if (eq.enabled) str(R.string.equalizer_on) else str(R.string.equalizer_off)) + " · $levelling") { console = true },
+            SettingLink(Icons.Outlined.BlurOn, str(R.string.crossfade_mix), if (prefs.crossfadeSec == 0) str(R.string.off) else "${prefs.crossfadeSec} s") { onSection("Sound", str(R.string.crossfade_mix)) },
         ),
         listOf(
-            SettingLink(Icons.Outlined.Palette, "Appearance", listOfNotNull("Colour from the cover".takeIf { cover }, "pure black".takeIf { prefs.pureBlack }).joinToString(" · ").ifEmpty { "Standard colours" }) { onSection("Appearance", "Appearance") },
-            SettingLink(Icons.Outlined.Lyrics, "Lyrics", if (prefs.lyricsOnline) "From your server · LRCLIB on" else "From your server") { onSection("Music playback", "Lyrics") },
-            SettingLink(Icons.Outlined.Download, "Downloads & storage", listOfNotNull(storage?.downloads?.takeIf { it > 0 }?.let(::sizeText), quality).joinToString(" · ")) { onSection("Data & storage", "Downloads & storage") },
+            SettingLink(Icons.Outlined.Palette, str(R.string.appearance), listOfNotNull(str(R.string.colour_from_the_cover).takeIf { cover }, str(R.string.pure_black_2).takeIf { prefs.pureBlack }).joinToString(" · ").ifEmpty { str(R.string.standard_colours) }) { onSection("Appearance", str(R.string.appearance)) },
+            SettingLink(Icons.Outlined.Lyrics, str(R.string.lyrics), if (prefs.lyricsOnline) str(R.string.from_your_server_lrclib_on) else str(R.string.from_your_server)) { onSection("Music playback", str(R.string.lyrics)) },
+            SettingLink(Icons.Outlined.Download, str(R.string.downloads_storage), listOfNotNull(storage?.downloads?.takeIf { it > 0 }?.let(::sizeText), quality).joinToString(" · ")) { onSection("Data & storage", str(R.string.downloads_storage)) },
         ),
         listOf(
-            SettingLink(Icons.Outlined.Insights, "Replay", "Counted on this phone", onReplay),
-            SettingLink(Icons.Outlined.Backup, "Backup", "Export or import your settings") { onSection("Backup", "Backup") },
-            SettingLink(Icons.Outlined.Info, "About", "Version and welcome") { onSection("About", "About") },
+            SettingLink(Icons.Outlined.Insights, str(R.string.replay), str(R.string.counted_on_this_phone), onReplay),
+            SettingLink(Icons.Outlined.Backup, str(R.string.backup), str(R.string.export_or_import_your_settings)) { onSection("Backup", str(R.string.backup)) },
+            SettingLink(Icons.Outlined.Info, str(R.string.about), str(R.string.version_and_welcome)) { onSection("About", str(R.string.about)) },
         ),
     )
     val query = rememberTextFieldState()
@@ -124,38 +128,38 @@ fun RdSettings(graph: AppGraph, onBack: () -> Unit, onSection: (sections: String
             val settingsScroll = rememberScrollState()
             RdStatusScrim(settingsScroll)
             Column(Modifier.fillMaxSize().verticalScroll(settingsScroll).navigationBarsPadding().padding(start = side, end = side, bottom = 24.dp)) {
-                RdTopRow(start = 12.dp, leading = { RdIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack) })
-                RdH1("Settings")
+                RdTopRow(start = 12.dp, leading = { RdIconButton(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back), onBack) })
+                RdH1(str(R.string.settings))
                 Row(
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).fillMaxWidth().height(52.dp).clip(CircleShape).background(c.s3).padding(start = 18.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(Icons.Rounded.Search, null, Modifier.size(22.dp), tint = c.onv)
                     Box(Modifier.weight(1f)) {
-                        if (query.text.isEmpty()) Text("Search settings", style = rd(16), color = c.onv)
+                        if (query.text.isEmpty()) Text(str(R.string.search_settings), style = rd(16), color = c.onv)
                         BasicTextField(query, textStyle = rd(16).copy(color = c.onSurface), cursorBrush = SolidColor(c.primary), lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
                     }
-                    if (query.text.isNotEmpty()) RdIconButton(Icons.Rounded.Close, "Clear", { query.clearText() }, size = 40.dp, fg = c.onv)
+                    if (query.text.isNotEmpty()) RdIconButton(Icons.Rounded.Close, str(R.string.clear), { query.clearText() }, size = 40.dp, fg = c.onv)
                 }
                 val q = query.text.toString().trim()
                 if (q.isNotEmpty()) {
                     val hits = groupsList.flatten().filter { it.title.contains(q, true) || it.subtitle.contains(q, true) }
-                    if (hits.isEmpty()) Text("Nothing matches “$q”.", style = rd(15), color = c.onv, modifier = Modifier.padding(24.dp))
+                    if (hits.isEmpty()) Text(str(R.string.nothing_matches, q), style = rd(15), color = c.onv, modifier = Modifier.padding(24.dp))
                     else RdGroup(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) { hits.forEach { l -> Item { LinkRow(l) } } }
                     return@Column
                 }
                 RdGroup(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
                     Item {
-                        ServerRow(Icons.Rounded.Dns, "Music server",
-                            music?.let { "${it.serverType.replaceFirstChar { ch -> ch.uppercase() }} · ${where(AccountStore.MUSIC_ID)}" } ?: "Not connected",
-                            music != null && sources.server) { onSection("Sources", "Servers") }
+                        ServerRow(Icons.Rounded.Dns, str(R.string.music_server),
+                            music?.let { "${it.serverType.replaceFirstChar { ch -> ch.uppercase() }} · ${where(AccountStore.MUSIC_ID)}" } ?: str(R.string.not_connected),
+                            music != null && sources.server) { onSection("Sources", str(R.string.servers)) }
                     }
                     Item {
                         ServerRow(Icons.Rounded.Headphones, "Audiobookshelf",
-                            abs?.let { "Books and podcasts · ${where(AccountStore.ABS_ID)}" } ?: "Not connected",
-                            abs != null && sources.audiobookshelf) { onSection("Sources", "Servers") }
+                            abs?.let { str(R.string.books_and_podcasts, where(AccountStore.ABS_ID)) } ?: str(R.string.not_connected),
+                            abs != null && sources.audiobookshelf) { onSection("Sources", str(R.string.servers)) }
                     }
-                    if (sources.local) Item { ServerRow(Icons.Rounded.Smartphone, "This phone", "Music on this phone", true) { onSection("Sources", "Servers") } }
+                    if (sources.local) Item { ServerRow(Icons.Rounded.Smartphone, str(R.string.this_phone), str(R.string.music_on_this_phone), true) { onSection("Sources", str(R.string.servers)) } }
                 }
                 groupsList.forEachIndexed { gi, g ->
                     RdGroup(Modifier.padding(start = 16.dp, end = 16.dp, top = if (gi == 0) 22.dp else 14.dp).rdEnter(gi)) { g.forEach { l -> Item { LinkRow(l) } } }
@@ -168,21 +172,21 @@ fun RdSettings(graph: AppGraph, onBack: () -> Unit, onSection: (sections: String
 @Composable
 private fun ServerRow(icon: ImageVector, title: String, subtitle: String, ok: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().height(64.dp).clickable(onClick = onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Icon(icon, null, Modifier.size(24.dp), tint = c.primary)
         Column(Modifier.weight(1f)) {
             Text(title, style = rd(16, 650))
             Text(subtitle, style = rd(13), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (ok) Icon(Icons.Rounded.CheckCircle, "Connected", Modifier.size(20.dp), tint = Color(0xFF8CD5A0))
-        else Icon(Icons.Rounded.ErrorOutline, "Not connected", Modifier.size(20.dp), tint = c.outline)
+        if (ok) Icon(Icons.Rounded.CheckCircle, str(R.string.connected), Modifier.size(20.dp), tint = Color(0xFF8CD5A0))
+        else Icon(Icons.Rounded.ErrorOutline, str(R.string.not_connected), Modifier.size(20.dp), tint = c.outline)
     }
 }
 
 @Composable
 private fun LinkRow(l: SettingLink) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().height(58.dp).clickable(onClick = l.onClick).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(onClick = l.onClick).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Icon(l.icon, null, Modifier.size(22.dp), tint = c.onv)
         Column(Modifier.weight(1f)) {
             Text(l.title, style = rd(16, 600))

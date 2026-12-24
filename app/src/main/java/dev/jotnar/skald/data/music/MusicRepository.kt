@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.drop
@@ -130,7 +132,7 @@ class MusicRepository(
     }
 
     private suspend fun edit(id: String?, block: suspend (SubsonicMusicSource) -> Unit) {
-        val s = server() ?: throw IllegalStateException("No music server connected")
+        val s = server() ?: throw IllegalStateException(str(R.string.no_music_server_connected))
         block(s) // la copia en disco se renueva en la siguiente lectura (siempre se pregunta antes al servidor)
         playlistsChanged.tryEmit(id ?: "")
     }

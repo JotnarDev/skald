@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.playlists
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.ui.theme.SkaldShapes
 import android.widget.Toast
@@ -73,13 +76,13 @@ fun AddToPlaylistSheet(trackIds: List<String>, onDismiss: () -> Unit) {
     fun done(message: String) { Toast.makeText(context, message, Toast.LENGTH_SHORT).show(); onDismiss() }
     fun add(p: Playlist) = scope.launch {
         suspendRunCatching { repo.addToPlaylist(p.id, trackIds) }
-            .onSuccess { done(if (trackIds.size == 1) "Added to ${p.name}" else "${trackIds.size} songs added to ${p.name}") }
-            .onFailure { done("Couldn't add to ${p.name}") }
+            .onSuccess { done(plural(R.plurals.added_to, trackIds.size, trackIds.size, p.name)) }
+            .onFailure { done(str(R.string.couldnt_add_to, p.name)) }
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(bottom = 24.dp)) {
-            Text("Add to playlist", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            Text(str(R.string.add_to_playlist_2), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             ListItem(
                 modifier = Modifier.clickable { naming = true },
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
@@ -88,9 +91,9 @@ fun AddToPlaylistSheet(trackIds: List<String>, onDismiss: () -> Unit) {
                         Icon(Icons.Rounded.Add, null, Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 },
-            ) { Text("New playlist") }
+            ) { Text(str(R.string.new_playlist)) }
             when {
-                failed -> Text("Couldn't load your playlists.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error)
+                failed -> Text(str(R.string.couldnt_load_your_playlists), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.error)
                 lists == null -> LoadingIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
                 else -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(lists!!, key = { it.id }) { p ->
@@ -105,17 +108,17 @@ fun AddToPlaylistSheet(trackIds: List<String>, onDismiss: () -> Unit) {
             }
         }
     }
-    if (naming) NameDialog(title = "New playlist", initial = "", confirm = "Create", onDismiss = { naming = false }) { name ->
+    if (naming) NameDialog(title = str(R.string.new_playlist), initial = "", confirm = str(R.string.create), onDismiss = { naming = false }) { name ->
         naming = false
         scope.launch {
             suspendRunCatching { repo.createPlaylist(name, trackIds) }
-                .onSuccess { done("Created $name") }
-                .onFailure { done("Couldn't create the playlist") }
+                .onSuccess { done(str(R.string.created, name)) }
+                .onFailure { done(str(R.string.couldnt_create_the_playlist)) }
         }
     }
 }
 
-fun songs(n: Int) = if (n == 1) "1 song" else "$n songs"
+fun songs(n: Int) = plural(R.plurals.songs, n)
 
 /** Diálogo con un campo de texto para el nombre de una lista. */
 @Composable
@@ -127,9 +130,9 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(text, { text = it }, label = { Text("Name") }, singleLine = true, shape = SkaldShapes.field, modifier = Modifier.fillMaxWidth().focusRequester(focus))
+            OutlinedTextField(text, { text = it }, label = { Text(str(R.string.name)) }, singleLine = true, shape = SkaldShapes.field, modifier = Modifier.fillMaxWidth().focusRequester(focus))
         },
         confirmButton = { TextButton(onClick = { onConfirm(text.trim()) }, enabled = text.isNotBlank()) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
     )
 }

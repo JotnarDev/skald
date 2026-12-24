@@ -49,6 +49,9 @@ android {
 
     buildFeatures { compose = true; buildConfig = true }
 
+    // Lista de idiomas para que Android 13+ deje elegir el de Skald en los ajustes del sistema.
+    androidResources { generateLocaleConfig = true }
+
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false

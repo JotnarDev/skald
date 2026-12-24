@@ -2,6 +2,9 @@
 
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import dev.jotnar.skald.core.suspendRunCatching
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -105,7 +108,7 @@ import dev.jotnar.skald.ui.playlists.LocalMusic
 import dev.jotnar.skald.ui.setup.pressScale
 import kotlinx.coroutines.launch
 
-private fun songs(n: Int) = if (n == 1) "1 song" else "$n songs"
+private fun songs(n: Int) = plural(R.plurals.songs, n)
 
 /**
  * Artista (tablero RDArtist): foto a sangre que se funde, el logo de la banda (o el nombre), lo que
@@ -150,7 +153,7 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                                     else Text(d.artist.name, style = if (wide) rd(52, 800, 58.sp, (-1).sp) else rd(36, 800, 42.sp, (-0.5).sp), textAlign = if (wide) TextAlign.Start else TextAlign.Center,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = if (wide) 0.dp else 24.dp))
                                     Text(
-                                        listOfNotNull(if (d.albums.size == 1) "1 album" else "${d.albums.size} albums", songs(tracks).takeIf { tracks > 0 }, formatLong(secs).takeIf { secs > 0 }).joinToString(" · "),
+                                        listOfNotNull(plural(R.plurals.albums, d.albums.size), songs(tracks).takeIf { tracks > 0 }, formatLong(secs).takeIf { secs > 0 }).joinToString(" · "),
                                         style = rd(14), color = c.onv, modifier = Modifier.padding(top = 8.dp, bottom = 0.dp),
                                     )
                                     vm.discography?.takeIf { discographyLabel(it) != null }?.let { disco ->
@@ -168,30 +171,30 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                         }
                         item(key = "actions") {
                             Row(Modifier.fillMaxWidth().padding(top = 18.dp, start = if (wide) side else 0.dp), horizontalArrangement = Arrangement.spacedBy(20.dp, if (wide) Alignment.Start else Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                                RdIconButton(Icons.Rounded.AllInclusive, "Start mix", {
+                                RdIconButton(Icons.Rounded.AllInclusive, str(R.string.start_mix), {
                                     if (canMix(d.artist.id)) startMix(MixSeed(d.artist.id, d.artist.name, d.artist.name)) else withAll { player.play(it, shuffled = true) }
                                 }, size = 56.dp, bg = c.s2)
-                                RdIconButton(Icons.Rounded.Shuffle, "Shuffle", { withAll { player.play(it, shuffled = true) } }, size = 84.dp, bg = c.primary, fg = c.onPrimary, iconSize = 36.dp, shape = RoundedCornerShape(30.dp))
-                                if (vm.canStar) RdIconButton(if (vm.starred) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (vm.starred) "Remove from favourites" else "Add to favourites",
+                                RdIconButton(Icons.Rounded.Shuffle, str(R.string.shuffle), { withAll { player.play(it, shuffled = true) } }, size = 84.dp, bg = c.primary, fg = c.onPrimary, iconSize = 36.dp, shape = RoundedCornerShape(30.dp))
+                                if (vm.canStar) RdIconButton(if (vm.starred) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (vm.starred) str(R.string.remove_from_favourites) else str(R.string.add_to_favourites),
                                     vm::toggleStar, size = 56.dp, bg = c.s2, fg = if (vm.starred) c.primary else c.onSurface)
-                                else RdIconButton(Icons.Rounded.PlayArrow, "Play", { withAll { player.play(it) } }, size = 56.dp, bg = c.s2)
+                                else RdIconButton(Icons.Rounded.PlayArrow, str(R.string.play), { withAll { player.play(it) } }, size = 56.dp, bg = c.s2)
                             }
                         }
                         if (d.albums.isNotEmpty()) item(key = "albums") {
                             Column(Modifier.padding(top = 26.dp)) {
-                                RdH2("Albums", action = "${d.albums.size}")
+                                RdH2(str(R.string.albums), action = "${d.albums.size}")
                                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
                                     items(d.albums.sortedByDescending { it.year ?: 0 }, key = { it.id }) { a -> RdTile(a.cover, a.title, a.year?.toString() ?: "", { onAlbum(a.id) }, 156.dp, placeholder = Icons.Rounded.Album) }
                                 }
                             }
                         }
                         vm.discography?.let { disco ->
-                            if (disco.missing.isNotEmpty()) item(key = "missing") { MissingSection("Not in your library", disco.missing, d.artist.name) { release = it } }
-                            if (disco.upcoming.isNotEmpty()) item(key = "upcoming") { MissingSection("Upcoming", disco.upcoming, d.artist.name) { release = it } }
+                            if (disco.missing.isNotEmpty()) item(key = "missing") { MissingSection(str(R.string.not_in_your_library), disco.missing, d.artist.name) { release = it } }
+                            if (disco.upcoming.isNotEmpty()) item(key = "upcoming") { MissingSection(str(R.string.upcoming_2), disco.upcoming, d.artist.name) { release = it } }
                         }
                         if (d.similar.isNotEmpty()) item(key = "similar") {
                             Column(Modifier.padding(top = 26.dp)) {
-                                RdH2("Fans also like")
+                                RdH2(str(R.string.fans_also_like))
                                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 4.dp)) {
                                     items(d.similar, key = { it.id }) { a -> RdTile(a.cover, a.name, null, { onArtist(a.id) }, 112.dp, 104.dp, circle = true, placeholder = Icons.Rounded.Person) }
                                 }
@@ -201,23 +204,23 @@ fun RdArtist(vm: ArtistViewModel, onBack: () -> Unit, onAlbum: (String) -> Unit,
                     RdStatusScrim(artistList, heroH - 140.dp)
                     if (infoOpen) ArtistInfoSheet(d.artist.name, vm.logo, d.albums.size, vm.info ?: dev.jotnar.skald.data.music.ArtistInfo(), vm.discography) { infoOpen = false }
                     release?.let { ReleaseSheet(it) { release = null } }
-                    if (vm.starError) LaunchedEffect(Unit) { Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show(); vm.starError = false }
+                    if (vm.starError) LaunchedEffect(Unit) { Toast.makeText(context, str(R.string.couldnt_update_favourites), Toast.LENGTH_SHORT).show(); vm.starError = false }
                 }
             }
             Row(Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp).fillMaxWidth()) {
-                RdScrimButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
+                RdScrimButton(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back), onBack)
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 val d = (vm.state as? Loadable.Ready)?.value
                 Box {
                     var menu by remember { mutableStateOf(false) }
-                    RdScrimButton(Icons.Rounded.MoreVert, "More", { menu = true })
+                    RdScrimButton(Icons.Rounded.MoreVert, str(R.string.more), { menu = true })
                     DropdownMenu(menu, { menu = false }) {
                         if (d != null) {
                             fun all(block: (List<Track>) -> Unit) = scope.launch { vm.allTracks(d).takeIf { it.isNotEmpty() }?.let(block) }
-                            DropdownMenuItem({ Text("Play all") }, { menu = false; all { player.play(it) } }, leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) })
-                            DropdownMenuItem({ Text("Play next") }, { menu = false; all { player.playNext(it) } }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) })
-                            DropdownMenuItem({ Text("Add to queue") }, { menu = false; all { player.addToQueue(it) } }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) })
-                            if (canMix(d.artist.id)) DropdownMenuItem({ Text("Start mix") }, { menu = false; startMix(MixSeed(d.artist.id, d.artist.name, d.artist.name)) }, leadingIcon = { Icon(Icons.Rounded.AllInclusive, null) })
+                            DropdownMenuItem({ Text(str(R.string.play_all)) }, { menu = false; all { player.play(it) } }, leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) })
+                            DropdownMenuItem({ Text(str(R.string.play_next)) }, { menu = false; all { player.playNext(it) } }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) })
+                            DropdownMenuItem({ Text(str(R.string.add_to_queue)) }, { menu = false; all { player.addToQueue(it) } }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) })
+                            if (canMix(d.artist.id)) DropdownMenuItem({ Text(str(R.string.start_mix)) }, { menu = false; startMix(MixSeed(d.artist.id, d.artist.name, d.artist.name)) }, leadingIcon = { Icon(Icons.Rounded.AllInclusive, null) })
                         }
                     }
                 }
@@ -267,7 +270,7 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                         ) {
                             Row(Modifier.padding(horizontal = 30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Rounded.PlayArrow, null, Modifier.size(28.dp))
-                                Text("Play", style = rd(17, 700))
+                                Text(str(R.string.play), style = rd(17, 700))
                             }
                         }
                     }
@@ -288,8 +291,8 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                                     )
                                     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         playPill()
-                                        RdIconButton(Icons.Rounded.Shuffle, "Shuffle", { player.play(tracks, shuffled = true) }, size = 56.dp, bg = c.s2, enabled = tracks.isNotEmpty())
-                                        if (fromServer) RdIconButton(Icons.Rounded.AllInclusive, "Start mix", { startMix(MixSeed(a.id, a.title, a.artist)) }, size = 56.dp, bg = c.s2)
+                                        RdIconButton(Icons.Rounded.Shuffle, str(R.string.shuffle), { player.play(tracks, shuffled = true) }, size = 56.dp, bg = c.s2, enabled = tracks.isNotEmpty())
+                                        if (fromServer) RdIconButton(Icons.Rounded.AllInclusive, str(R.string.start_mix), { startMix(MixSeed(a.id, a.title, a.artist)) }, size = 56.dp, bg = c.s2)
                                         if (fromServer) AlbumDownload(s.value)
                                     }
                                 }
@@ -303,15 +306,15 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                                     Text(a.artist, style = rd(16, 600), color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = a.artistId != null) { a.artistId?.let(onArtist) })
                                     val format = tracks.firstNotNullOfOrNull { it.format }?.uppercase()
-                                    Text(listOfNotNull(a.year?.toString(), "Album", format).joinToString(" · "), style = rd(14), color = c.onv, modifier = Modifier.padding(top = 2.dp))
+                                    Text(listOfNotNull(a.year?.toString(), str(R.string.album), format).joinToString(" · "), style = rd(14), color = c.onv, modifier = Modifier.padding(top = 2.dp))
                                 }
                             }
                         }
                         if (!wide) item(key = "actions") {
                             Row(Modifier.fillMaxWidth().padding(top = 66.dp), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                                RdIconButton(Icons.Rounded.Shuffle, "Shuffle", { player.play(tracks, shuffled = true) }, size = 56.dp, bg = c.s2, enabled = tracks.isNotEmpty())
+                                RdIconButton(Icons.Rounded.Shuffle, str(R.string.shuffle), { player.play(tracks, shuffled = true) }, size = 56.dp, bg = c.s2, enabled = tracks.isNotEmpty())
                                 playPill()
-                                if (fromServer) RdIconButton(Icons.Rounded.AllInclusive, "Start mix", { startMix(MixSeed(a.id, a.title, a.artist)) }, size = 56.dp, bg = c.s2)
+                                if (fromServer) RdIconButton(Icons.Rounded.AllInclusive, str(R.string.start_mix), { startMix(MixSeed(a.id, a.title, a.artist)) }, size = 56.dp, bg = c.s2)
                                 if (fromServer) AlbumDownload(s.value)
                             }
                         }
@@ -324,7 +327,7 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                         }
                         val discs = tracks.mapNotNull { it.disc }.distinct().size > 1
                         itemsIndexed(tracks, key = { _, t -> t.id }) { i, t ->
-                            if (discs && (i == 0 || tracks[i - 1].disc != t.disc)) Text("Disc ${t.disc}", style = rd(13, 650), color = c.primary, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
+                            if (discs && (i == 0 || tracks[i - 1].disc != t.disc)) Text(str(R.string.disc, t.disc), style = rd(13, 650), color = c.primary, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
                             AlbumTrackRow(t, i, player.current?.id == t.id, player.isPlaying, Modifier.rdEnter(i), onClick = { player.play(tracks, i) }, onMore = { sheet = t })
                         }
                     }
@@ -333,22 +336,22 @@ fun RdAlbum(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Unit, 
                 }
             }
             Row(Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RdScrimButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
+                RdScrimButton(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back), onBack)
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 val on = starred
-                if (d != null && d.album.id.startsWith(SRV)) RdScrimButton(if (on == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on == true) "Remove from favourites" else "Add to favourites", {
+                if (d != null && d.album.id.startsWith(SRV)) RdScrimButton(if (on == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (on == true) str(R.string.remove_from_favourites) else str(R.string.add_to_favourites), {
                     val next = on != true
                     starred = next
-                    scope.launch { suspendRunCatching { repo?.setAlbumStarred(d.album.id, next) }.onFailure { starred = !next; Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show() } }
+                    scope.launch { suspendRunCatching { repo?.setAlbumStarred(d.album.id, next) }.onFailure { starred = !next; Toast.makeText(context, str(R.string.couldnt_update_favourites), Toast.LENGTH_SHORT).show() } }
                 })
                 Box {
                     var menu by remember { mutableStateOf(false) }
-                    RdScrimButton(Icons.Rounded.MoreVert, "More", { menu = true })
+                    RdScrimButton(Icons.Rounded.MoreVert, str(R.string.more), { menu = true })
                     DropdownMenu(menu, { menu = false }) {
                         if (d != null) {
-                            DropdownMenuItem({ Text("Play next") }, { menu = false; player.playNext(d.tracks); Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show() }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) })
-                            DropdownMenuItem({ Text("Add to queue") }, { menu = false; player.addToQueue(d.tracks); Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show() }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) })
-                            d.album.artistId?.let { id -> DropdownMenuItem({ Text("Go to artist") }, { menu = false; onArtist(id) }, leadingIcon = { Icon(Icons.Rounded.Person, null) }) }
+                            DropdownMenuItem({ Text(str(R.string.play_next)) }, { menu = false; player.playNext(d.tracks); Toast.makeText(context, str(R.string.playing_next), Toast.LENGTH_SHORT).show() }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) })
+                            DropdownMenuItem({ Text(str(R.string.add_to_queue)) }, { menu = false; player.addToQueue(d.tracks); Toast.makeText(context, str(R.string.added_to_queue), Toast.LENGTH_SHORT).show() }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) })
+                            d.album.artistId?.let { id -> DropdownMenuItem({ Text(str(R.string.go_to_artist)) }, { menu = false; onArtist(id) }, leadingIcon = { Icon(Icons.Rounded.Person, null) }) }
                         }
                     }
                 }
@@ -365,10 +368,10 @@ private fun AlbumDownload(d: AlbumDetail) {
     val group = Downloads.albumGroup(d.album.id)
     val state = rememberDownload(group)
     when {
-        state == null -> RdIconButton(Icons.Rounded.Download, "Download this album", { downloads.downloadAlbum(d) }, size = 56.dp, bg = c.s2)
-        state.complete -> RdIconButton(Icons.Rounded.DownloadDone, "Downloaded. Remove download", { downloads.remove(group) }, size = 56.dp, bg = c.secondaryContainer, fg = c.onSecondaryContainer)
+        state == null -> RdIconButton(Icons.Rounded.Download, str(R.string.download_this_album), { downloads.downloadAlbum(d) }, size = 56.dp, bg = c.s2)
+        state.complete -> RdIconButton(Icons.Rounded.DownloadDone, str(R.string.downloaded_remove_download), { downloads.remove(group) }, size = 56.dp, bg = c.secondaryContainer, fg = c.onSecondaryContainer)
         else -> Box(contentAlignment = Alignment.Center) {
-            RdIconButton(Icons.Rounded.Download, "Cancel download", { downloads.remove(group) }, size = 56.dp, bg = c.s2, fg = c.primary)
+            RdIconButton(Icons.Rounded.Download, str(R.string.cancel_download), { downloads.remove(group) }, size = 56.dp, bg = c.s2, fg = c.primary)
             androidx.compose.material3.CircularWavyProgressIndicator(progress = { state.progress }, modifier = Modifier.size(52.dp))
         }
     }
@@ -390,7 +393,7 @@ private fun AlbumTrackRow(t: Track, i: Int, now: Boolean, playing: Boolean, modi
             Text(t.title, style = rd(16, 600), color = if (now) c.primary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${t.artist} · ${formatDuration(t.durationMs)}", style = rd(13), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        RdIconButton(Icons.Rounded.MoreVert, "More options for ${t.title}", onMore, size = 40.dp, fg = c.onv)
+        RdIconButton(Icons.Rounded.MoreVert, str(R.string.more_options_for_2, t.title), onMore, size = 40.dp, fg = c.onv)
     }
 }
 
@@ -420,7 +423,7 @@ fun RdSongSheet(
     info?.let { i ->
         if (rate) dev.jotnar.skald.ui.smart.RateDialog(track.title, i.rating, { rate = false }) { v ->
             rate = false
-            scope.launch { suspendRunCatching { repo?.setRating(track.id, v) }.onFailure { Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show() } }
+            scope.launch { suspendRunCatching { repo?.setRating(track.id, v) }.onFailure { Toast.makeText(context, str(R.string.couldnt_save_the_rating), Toast.LENGTH_SHORT).show() } }
         }
     }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -436,41 +439,41 @@ fun RdSongSheet(
                     Text(track.title, style = rd(17, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.artist, style = rd(14), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (fromServer) RdIconButton(if (starred == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (starred == true) "Remove from favourites" else "Add to favourites", {
+                if (fromServer) RdIconButton(if (starred == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (starred == true) str(R.string.remove_from_favourites) else str(R.string.add_to_favourites), {
                     val next = starred != true
                     starred = next
-                    scope.launch { suspendRunCatching { repo?.setStarred(track.id, next) }.onFailure { starred = !next; Toast.makeText(context, "Couldn't update favourites", Toast.LENGTH_SHORT).show() } }
+                    scope.launch { suspendRunCatching { repo?.setStarred(track.id, next) }.onFailure { starred = !next; Toast.makeText(context, str(R.string.couldnt_update_favourites), Toast.LENGTH_SHORT).show() } }
                 }, size = 48.dp, bg = c.s3, fg = c.primary, enabled = starred != null)
             }
             // Las cuatro acciones grandes entran primero (nota de movimiento 5).
             Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigAction(Icons.AutoMirrored.Rounded.PlaylistPlay, "Play next", Modifier.weight(1f).rdEnter(0)) {
-                    player.playNext(listOf(track)); Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show(); onDismiss()
+                BigAction(Icons.AutoMirrored.Rounded.PlaylistPlay, str(R.string.play_next), Modifier.weight(1f).rdEnter(0)) {
+                    player.playNext(listOf(track)); Toast.makeText(context, str(R.string.playing_next), Toast.LENGTH_SHORT).show(); onDismiss()
                 }
-                BigAction(Icons.AutoMirrored.Rounded.QueueMusic, "Add to queue", Modifier.weight(1f).rdEnter(1)) {
-                    player.addToQueue(listOf(track)); Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show(); onDismiss()
+                BigAction(Icons.AutoMirrored.Rounded.QueueMusic, str(R.string.add_to_queue), Modifier.weight(1f).rdEnter(1)) {
+                    player.addToQueue(listOf(track)); Toast.makeText(context, str(R.string.added_to_queue), Toast.LENGTH_SHORT).show(); onDismiss()
                 }
-                BigAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist", Modifier.weight(1f).rdEnter(2), enabled = fromServer && repo != null) { addTo = true }
+                BigAction(Icons.AutoMirrored.Rounded.PlaylistAdd, str(R.string.add_to_playlist_2), Modifier.weight(1f).rdEnter(2), enabled = fromServer && repo != null) { addTo = true }
                 val downloads = LocalDownloads.current
-                BigAction(Icons.Rounded.Download, "Download album", Modifier.weight(1f).rdEnter(3), enabled = fromServer && track.albumId != null && downloads != null) {
+                BigAction(Icons.Rounded.Download, str(R.string.download_album), Modifier.weight(1f).rdEnter(3), enabled = fromServer && track.albumId != null && downloads != null) {
                     scope.launch {
                         val albumId = track.albumId ?: return@launch
                         val d = suspendRunCatching { repo?.album(albumId) }.getOrNull()
-                        if (d != null && downloads != null) { downloads.downloadAlbum(d); Toast.makeText(context, "Downloading the album", Toast.LENGTH_SHORT).show() }
-                        else Toast.makeText(context, "Couldn't reach your music server", Toast.LENGTH_SHORT).show()
+                        if (d != null && downloads != null) { downloads.downloadAlbum(d); Toast.makeText(context, str(R.string.downloading_the_album), Toast.LENGTH_SHORT).show() }
+                        else Toast.makeText(context, str(R.string.couldnt_reach_your_music_server), Toast.LENGTH_SHORT).show()
                         onDismiss()
                     }
                 }
             }
             RdGroup(Modifier.padding(top = 12.dp), radius = 20.dp) {
-                track.artistId?.let { id -> Item { SheetRow(Icons.Rounded.Person, "Go to artist") { onDismiss(); onArtist(id) } } }
-                track.albumId?.let { id -> Item { SheetRow(Icons.Rounded.Album, "Go to album") { onDismiss(); onAlbum(id) } } }
-                if (canMix(track.id)) Item { SheetRow(Icons.Rounded.AllInclusive, "Start mix from this song") { onDismiss(); startMix(MixSeed(track.id, track.title, track.artist, first = track)) } }
+                track.artistId?.let { id -> Item { SheetRow(Icons.Rounded.Person, str(R.string.go_to_artist)) { onDismiss(); onArtist(id) } } }
+                track.albumId?.let { id -> Item { SheetRow(Icons.Rounded.Album, str(R.string.go_to_album)) { onDismiss(); onAlbum(id) } } }
+                if (canMix(track.id)) Item { SheetRow(Icons.Rounded.AllInclusive, str(R.string.start_mix_from_this_song)) { onDismiss(); startMix(MixSeed(track.id, track.title, track.artist, first = track)) } }
             }
             RdGroup(Modifier.padding(top = 12.dp), radius = 20.dp) {
-                if (onSleep != null) Item { SheetRow(Icons.Rounded.Bedtime, "Sleep timer") { onDismiss(); onSleep() } }
-                if (onSpeed != null) Item { SheetRow(Icons.Rounded.Speed, "Speed & pitch") { onDismiss(); onSpeed() } }
-                if (fromServer && repo != null) Item { SheetRow(Icons.Rounded.StarBorder, "Rate" + (info?.rating?.takeIf { it > 0 }?.let { " · " + dev.jotnar.skald.ui.smart.starsLabel(it) } ?: "")) { rate = true } }
+                if (onSleep != null) Item { SheetRow(Icons.Rounded.Bedtime, str(R.string.sleep_timer_2)) { onDismiss(); onSleep() } }
+                if (onSpeed != null) Item { SheetRow(Icons.Rounded.Speed, str(R.string.speed_pitch)) { onDismiss(); onSpeed() } }
+                if (fromServer && repo != null) Item { SheetRow(Icons.Rounded.StarBorder, str(R.string.rate_3) + (info?.rating?.takeIf { it > 0 }?.let { " · " + dev.jotnar.skald.ui.smart.starsLabel(it) } ?: "")) { rate = true } }
                 val details = listOfNotNull(
                     (info?.format ?: track.format)?.uppercase()?.let { f ->
                         val depth = info?.bitDepth; val rate2 = info?.sampleRate
@@ -478,7 +481,7 @@ fun RdSongSheet(
                     },
                     info?.bitRate?.let { "$it kbps" },
                 )
-                Item { SheetRow(Icons.Rounded.Info, (listOf("Details") + details).joinToString(" · ")) {} }
+                Item { SheetRow(Icons.Rounded.Info, (listOf(str(R.string.details)) + details).joinToString(" · ")) {} }
             }
         }
     }
@@ -526,7 +529,7 @@ private fun RdAlbumAbout(f: dev.jotnar.skald.data.music.AlbumFacts, wide: Boolea
         Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp).animateContentSize()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.Lightbulb, null, Modifier.size(18.dp), tint = c.primary)
-                Text(if (f.fact.isNotBlank()) "Did you know?" else "About this album", style = rd(13, 650), color = c.primary)
+                Text(if (f.fact.isNotBlank()) str(R.string.did_you_know) else str(R.string.about_this_album), style = rd(13, 650), color = c.primary)
             }
             if (f.fact.isNotBlank()) Text(f.fact, style = rd(16, 600, 22.sp), modifier = Modifier.padding(top = 8.dp))
             if (canOpen) Text(
@@ -535,7 +538,7 @@ private fun RdAlbumAbout(f: dev.jotnar.skald.data.music.AlbumFacts, wide: Boolea
                 modifier = Modifier.padding(top = if (f.fact.isNotBlank()) 10.dp else 8.dp),
             )
             if (open && f.url.isNotBlank()) Text(
-                "Read more on Wikipedia", style = rd(14, 650), color = c.primary,
+                str(R.string.read_more_on_wikipedia), style = rd(14, 650), color = c.primary,
                 modifier = Modifier.padding(top = 12.dp).clip(RoundedCornerShape(8.dp)).clickable { suspendRunCatching { uri.openUri(f.url) } }.padding(vertical = 4.dp),
             )
         }

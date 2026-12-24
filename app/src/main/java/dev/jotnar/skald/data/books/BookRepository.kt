@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.books
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.os.Build
 import dev.jotnar.skald.BuildConfig
@@ -181,7 +183,7 @@ class BookRepository(
      */
     /** "Mark as finished" / deshacerlo: escribe en Audiobookshelf solo al pulsarlo. */
     suspend fun setFinished(itemId: String, episodeId: String?, finished: Boolean) {
-        val l = lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")
+        val l = lib() ?: throw java.io.IOException(str(R.string.audiobookshelf_isnt_connected))
         l.setFinished(itemId, episodeId, finished)
     }
 
@@ -191,14 +193,14 @@ class BookRepository(
     suspend fun coverOf(itemId: String): String? = lib()?.coverUrl(itemId, 300)
 
     suspend fun addBookmark(itemId: String, timeSec: Int, title: String) {
-        (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).addBookmark(itemId, timeSec, title)
+        (lib() ?: throw java.io.IOException(str(R.string.audiobookshelf_isnt_connected))).addBookmark(itemId, timeSec, title)
     }
 
-    suspend fun bookmarks(itemId: String): List<Bookmark> = (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).bookmarks(itemId)
+    suspend fun bookmarks(itemId: String): List<Bookmark> = (lib() ?: throw java.io.IOException(str(R.string.audiobookshelf_isnt_connected))).bookmarks(itemId)
     suspend fun renameBookmark(itemId: String, timeSec: Double, title: String) =
-        (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).renameBookmark(itemId, timeSec, title)
+        (lib() ?: throw java.io.IOException(str(R.string.audiobookshelf_isnt_connected))).renameBookmark(itemId, timeSec, title)
     suspend fun deleteBookmark(itemId: String, timeSec: Double) =
-        (lib() ?: throw java.io.IOException("Audiobookshelf isn't connected")).deleteBookmark(itemId, timeSec)
+        (lib() ?: throw java.io.IOException(str(R.string.audiobookshelf_isnt_connected))).deleteBookmark(itemId, timeSec)
 
     suspend fun startSession(itemId: String, episodeId: String?): PlaybackSession? {
         val l = lib() ?: return null

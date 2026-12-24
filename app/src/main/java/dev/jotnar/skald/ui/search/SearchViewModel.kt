@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.search
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
@@ -99,7 +101,7 @@ class SearchViewModel(
                 results = SearchResults(
                     mr.getOrDefault(MusicResults()),
                     br.getOrNull()?.first.orEmpty(), br.getOrNull()?.second.orEmpty(),
-                    listOfNotNull("music server".takeIf { mr.isFailure }, "Audiobookshelf".takeIf { br.isFailure }),
+                    listOfNotNull(str(R.string.music_server_2).takeIf { mr.isFailure }, "Audiobookshelf".takeIf { br.isFailure }),
                 )
                 searching = false
             }

@@ -1,5 +1,10 @@
 package dev.jotnar.skald.ui.rd
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -190,7 +195,7 @@ private fun OfflinePill() {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(Icons.Rounded.CloudOff, null, Modifier.size(16.dp), tint = c.onv)
-        Text("Offline", style = rd(13, 600), color = c.onv)
+        Text(str(R.string.offline), style = rd(13, 600), color = c.onv)
     }
 }
 
@@ -198,14 +203,14 @@ private fun OfflinePill() {
 @Composable
 fun RdH1(text: String, modifier: Modifier = Modifier) = Text(
     text, style = rd(40, 750, 48.sp, (-0.5).sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-    modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
+    modifier = modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp).semantics { heading() },
 )
 
 /** Cabecera de sección: 22 sp / 650, con acción en el color primario a la derecha. */
 @Composable
 fun RdH2(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = rd(22, 650, 28.sp), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = rd(22, 650, 28.sp), modifier = Modifier.weight(1f).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (action != null) Text(
             action, style = rd(14, 600), color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = onAction != null, role = Role.Button) { onAction?.invoke() }.padding(horizontal = 4.dp, vertical = 6.dp),
@@ -222,7 +227,7 @@ fun RdChip(label: String, selected: Boolean, onClick: () -> Unit, icon: ImageVec
     val fg = when { !selected -> c.onv; selectedSecondary -> c.onSecondaryContainer; else -> c.onPrimary }
     val source = remember { MutableInteractionSource() }
     val scale by pressScale(source)
-    Surface(onClick = onClick, shape = CircleShape, color = bg, contentColor = fg, interactionSource = source, modifier = modifier.height(height).graphicsLayer { scaleX = scale; scaleY = scale }) {
+    Surface(onClick = onClick, shape = CircleShape, color = bg, contentColor = fg, interactionSource = source, modifier = modifier.height(height).graphicsLayer { scaleX = scale; scaleY = scale }.semantics { this.selected = selected }) {
         Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (icon != null) Icon(icon, null, Modifier.size(18.dp))
             Text(label, style = rd(14, 600), maxLines = 1)

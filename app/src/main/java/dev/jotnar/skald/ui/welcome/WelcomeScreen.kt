@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.welcome
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -125,7 +127,7 @@ private fun Intro(onStart: () -> Unit) {
             modifier = Modifier.padding(top = 28.dp).rise(name.value, px),
         )
         Text(
-            "Your music, audiobooks and podcasts, streamed from your own server.",
+            str(R.string.your_music_audiobooks_and_podcasts_streamed),
             style = TextStyle(fontFamily = GoogleSans, fontSize = 17.sp, lineHeight = 25.sp),
             color = c.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -135,7 +137,7 @@ private fun Intro(onStart: () -> Unit) {
             onClick = onStart, accent = c.primary, onAccent = c.onPrimary,
             modifier = Modifier.padding(top = 56.dp).rise(button.value, px),
         ) {
-            Text("Get started", style = pillLabel(17), modifier = Modifier.padding(start = 16.dp, end = 8.dp))
+            Text(str(R.string.get_started), style = pillLabel(17), modifier = Modifier.padding(start = 16.dp, end = 8.dp))
             Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
         }
     }
@@ -162,12 +164,12 @@ private fun SourcePicker(onReplay: () -> Unit, onDone: (Sources) -> Unit) {
             alpha = logo.value.coerceIn(0f, 1f)
         })
         Text(
-            "What do you listen to?",
+            str(R.string.what_do_you_listen_to),
             style = MaterialTheme.typography.headlineLarge,
             modifier = Modifier.padding(top = 20.dp).rise(head.value, px),
         )
         Text(
-            "Pick one or more sources. You can change this later in Settings.",
+            str(R.string.pick_one_or_more_sources_you),
             style = SetupBody,
             color = c.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp).rise(text.value, px),
@@ -175,17 +177,17 @@ private fun SourcePicker(onReplay: () -> Unit, onDone: (Sources) -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SourceOption(
                 Icons.Outlined.Dns, c.primaryContainer, c.onPrimaryContainer,
-                "Music server", "Navidrome, Gonic, Airsonic or any Subsonic server",
+                str(R.string.music_server), str(R.string.navidrome_gonic_airsonic_or_any_subsonic_2),
                 sources.server, top = 24.dp, bottom = 6.dp, Modifier.rise(items[0].value, px),
             ) { sources = sources.copy(server = it) }
             SourceOption(
                 Icons.Outlined.Smartphone, extra.phoneContainer, extra.onPhoneContainer,
-                "Music on this phone", "Songs stored on your phone",
+                str(R.string.music_on_this_phone), str(R.string.songs_stored_on_your_phone),
                 sources.local, top = 6.dp, bottom = 6.dp, Modifier.rise(items[1].value, px),
             ) { sources = sources.copy(local = it) }
             SourceOption(
                 Icons.Outlined.AutoStories, c.tertiaryContainer, c.onTertiaryContainer,
-                "Audiobookshelf", "Audiobooks and podcasts",
+                "Audiobookshelf", str(R.string.audiobooks_and_podcasts),
                 sources.audiobookshelf, top = 6.dp, bottom = 24.dp, Modifier.rise(items[2].value, px),
             ) { sources = sources.copy(audiobookshelf = it) }
         }
@@ -193,11 +195,11 @@ private fun SourcePicker(onReplay: () -> Unit, onDone: (Sources) -> Unit) {
         PillButton(
             onClick = { onDone(sources) }, accent = c.primary, onAccent = c.onPrimary, enabled = sources.any,
             modifier = Modifier.fillMaxWidth().rise(cta.value, px),
-        ) { Text("Continue", style = pillLabel(17)) }
+        ) { Text(str(R.string.continue_label), style = pillLabel(17)) }
         PillButton(
             onClick = onReplay, accent = Color.Transparent, onAccent = c.primary, height = 48.dp,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).rise(replay.value, px),
-        ) { Text("Replay intro", style = pillLabel(15, 550)) }
+        ) { Text(str(R.string.replay_intro), style = pillLabel(15, 550)) }
     }
 }
 

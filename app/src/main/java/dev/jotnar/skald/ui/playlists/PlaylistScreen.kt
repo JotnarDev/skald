@@ -2,6 +2,11 @@
 
 package dev.jotnar.skald.ui.playlists
 
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import dev.jotnar.skald.ui.components.a11yReorder
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
@@ -110,21 +115,21 @@ class PlaylistViewModel(private val repo: MusicRepository, private val id: Strin
 
     fun load(first: Boolean = true) = viewModelScope.launch {
         if (first) state = Loadable.Loading
-        state = suspendRunCatching { repo.playlist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Playlist not found") }
-            .getOrElse { if (first) Loadable.Failed(it.message ?: "Couldn't load the playlist") else state }
+        state = suspendRunCatching { repo.playlist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed(str(R.string.playlist_not_found)) }
+            .getOrElse { if (first) Loadable.Failed(it.message ?: str(R.string.couldnt_load_the_playlist)) else state }
     }
 
     fun save(tracks: List<Track>) = viewModelScope.launch {
         suspendRunCatching { repo.savePlaylistSongs(id, tracks.map { it.id }) }
-            .onSuccess { message = "Playlist saved" }.onFailure { message = "Couldn't save the playlist" }
+            .onSuccess { message = str(R.string.playlist_saved) }.onFailure { message = str(R.string.couldnt_save_the_playlist) }
     }
 
     fun rename(name: String) = viewModelScope.launch {
-        suspendRunCatching { repo.renamePlaylist(id, name) }.onFailure { message = "Couldn't rename the playlist" }
+        suspendRunCatching { repo.renamePlaylist(id, name) }.onFailure { message = str(R.string.couldnt_rename_the_playlist) }
     }
 
     fun delete() = viewModelScope.launch {
-        suspendRunCatching { repo.deletePlaylist(id) }.onSuccess { deleted = true }.onFailure { message = "Couldn't delete the playlist" }
+        suspendRunCatching { repo.deletePlaylist(id) }.onSuccess { deleted = true }.onFailure { message = str(R.string.couldnt_delete_the_playlist) }
     }
 }
 
@@ -150,24 +155,24 @@ fun PlaylistScreen(vm: PlaylistViewModel, onBack: () -> Unit, onAlbum: (String) 
             snackbarHost = { SnackbarHost(snack) },
             topBar = {
                 TopAppBar(
-                    title = { if (editing != null) Text("Edit playlist") },
+                    title = { if (editing != null) Text(str(R.string.edit_playlist)) },
                     navigationIcon = {
-                        if (editing != null) IconButton(onClick = { editing = null }) { Icon(Icons.Rounded.Close, contentDescription = "Cancel editing") }
-                        else IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+                        if (editing != null) IconButton(onClick = { editing = null }) { Icon(Icons.Rounded.Close, contentDescription = str(R.string.cancel_editing)) }
+                        else IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) }
                     },
                     actions = {
                         val e = editing
                         if (e != null) TextButton(onClick = {
                             if (e.map { it.id } != detail?.tracks?.map { it.id }) vm.save(e)
                             editing = null
-                        }) { Text("Save") }
+                        }) { Text(str(R.string.save)) }
                         else if (detail?.playlist?.editable == true) Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Playlist options") }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.playlist_options)) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Edit songs") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
+                                DropdownMenuItem(text = { Text(str(R.string.edit_songs)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
                                     enabled = detail.tracks.isNotEmpty(), onClick = { menu = false; editing = detail.tracks })
-                                DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; renaming = true })
-                                DropdownMenuItem(text = { Text("Delete playlist") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; confirmDelete = true })
+                                DropdownMenuItem(text = { Text(str(R.string.rename)) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { menu = false; renaming = true })
+                                DropdownMenuItem(text = { Text(str(R.string.delete_playlist)) }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { menu = false; confirmDelete = true })
                             }
                         }
                     },
@@ -187,13 +192,13 @@ fun PlaylistScreen(vm: PlaylistViewModel, onBack: () -> Unit, onAlbum: (String) 
             }
         }
     }
-    if (renaming && detail != null) NameDialog("Rename playlist", detail.playlist.name, "Rename", { renaming = false }) { renaming = false; vm.rename(it) }
+    if (renaming && detail != null) NameDialog(str(R.string.rename_playlist), detail.playlist.name, str(R.string.rename), { renaming = false }) { renaming = false; vm.rename(it) }
     if (confirmDelete && detail != null) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete ${detail.playlist.name}?") },
-        text = { Text("The playlist is deleted from your music server. The songs stay in your library.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        title = { Text(str(R.string.delete_2, detail.playlist.name)) },
+        text = { Text(str(R.string.the_playlist_is_deleted_from_your)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text(str(R.string.delete)) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -223,16 +228,16 @@ private fun PlaylistContent(d: PlaylistDetail, padding: PaddingValues, onAlbum: 
                 }
                 Text(
                     listOfNotNull(songs(d.tracks.size), formatLong((d.tracks.sumOf { it.durationMs } / 1000).toInt()).takeIf { d.tracks.isNotEmpty() },
-                        p.owner?.takeIf { !p.editable }?.let { "by $it" }).joinToString(" · "),
+                        p.owner?.takeIf { !p.editable }?.let { str(R.string.by_owner, it) }).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp).rise(rest.value, px),
                 )
                 Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { player.play(d.tracks) }, enabled = d.tracks.isNotEmpty(), modifier = Modifier.height(52.dp).width(150.dp)) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Play")
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(str(R.string.play))
                     }
                     FilledTonalButton(onClick = { player.play(d.tracks, shuffled = true) }, enabled = d.tracks.isNotEmpty(), modifier = Modifier.height(52.dp).width(150.dp)) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Shuffle")
+                        Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(str(R.string.shuffle))
                     }
                 }
                 if (offline != null && d.tracks.isNotEmpty()) dev.jotnar.skald.ui.offline.KeepOfflineCard(
@@ -245,7 +250,7 @@ private fun PlaylistContent(d: PlaylistDetail, padding: PaddingValues, onAlbum: 
                     modifier = Modifier.padding(bottom = 8.dp).rise(rest.value, px),
                 )
                 if (d.tracks.isEmpty()) Text(
-                    "No songs yet. Add songs from an album or the queue with ⋮ › Add to playlist.",
+                    str(R.string.no_songs_yet_add_songs_from),
                     style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -264,6 +269,7 @@ private fun PlaylistContent(d: PlaylistDetail, padding: PaddingValues, onAlbum: 
 /** Edición local: arrastrar ☰ para ordenar y ⊖ para quitar. Nada llega al servidor hasta "Save". */
 @Composable
 private fun EditList(tracks: List<Track>, padding: PaddingValues, onChange: (List<Track>) -> Unit) {
+    val haptics = LocalHapticFeedback.current
     val list = rememberLazyListState()
     // Cada fila lleva una clave estable (posición original) para que el gesto no se corte al moverla.
     var rows by remember { mutableStateOf(tracks.mapIndexed { i, t -> i to t }) }
@@ -273,7 +279,7 @@ private fun EditList(tracks: List<Track>, padding: PaddingValues, onChange: (Lis
 
     LazyColumn(state = list, contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
         item {
-            Text("Drag ☰ to reorder, tap ⊖ to remove. Changes are saved to your server when you tap Save.",
+            Text(str(R.string.drag_to_reorder_tap_to_remove),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         }
         itemsIndexed(rows, key = { _, r -> r.first }) { pos, (key, t) ->
@@ -281,7 +287,7 @@ private fun EditList(tracks: List<Track>, padding: PaddingValues, onChange: (Lis
             val elevation by animateDpAsState(if (isDragged) 8.dp else 0.dp, label = "lift")
             val handle = Modifier.pointerInput(key) {
                 detectVerticalDragGestures(
-                    onDragStart = { dragging = rows.indexOfFirst { it.first == key }; offset = 0f },
+                    onDragStart = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); dragging = rows.indexOfFirst { it.first == key }; offset = 0f },
                     onVerticalDrag = { change, dy ->
                         change.consume()
                         offset += dy
@@ -293,24 +299,28 @@ private fun EditList(tracks: List<Track>, padding: PaddingValues, onChange: (Lis
                         val target = info.firstOrNull { it.index != cur + 1 && it.index > 0 && center.toInt() in it.offset..(it.offset + it.size) } ?: return@detectVerticalDragGestures
                         rows = rows.toMutableList().apply { add(target.index - 1, removeAt(cur)) }
                         offset += (me.offset - target.offset)
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         dragging = target.index - 1
                     },
                     onDragEnd = { dragging = null; offset = 0f; publish() },
                     onDragCancel = { dragging = null; offset = 0f },
                 )
             }
-            Box(Modifier.zIndex(if (isDragged) 1f else 0f).graphicsLayer { translationY = if (isDragged) offset else 0f }
+            Box(Modifier.a11yReorder(
+                up = { rows = rows.toMutableList().apply { add(pos - 1, removeAt(pos)) }; publish() }.takeIf { pos > 0 },
+                down = { rows = rows.toMutableList().apply { add(pos + 1, removeAt(pos)) }; publish() }.takeIf { pos < rows.lastIndex },
+            ).zIndex(if (isDragged) 1f else 0f).graphicsLayer { translationY = if (isDragged) offset else 0f }
                 .then(if (isDragged) Modifier else Modifier.animateItem())) {
                 Surface(shadowElevation = elevation, color = MaterialTheme.colorScheme.surface) {
                     ListItem(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         leadingContent = {
                             IconButton(onClick = { rows = rows.filterNot { it.first == key }; publish() }) {
-                                Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = "Remove ${t.title}", tint = MaterialTheme.colorScheme.error)
+                                Icon(Icons.Rounded.RemoveCircleOutline, contentDescription = str(R.string.remove_2, t.title), tint = MaterialTheme.colorScheme.error)
                             }
                         },
                         supportingContent = { Text("${t.artist} · ${formatDuration(t.durationMs)}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        trailingContent = { Icon(Icons.Rounded.DragHandle, contentDescription = "Reorder ${t.title}", modifier = handle.size(28.dp)) },
+                        trailingContent = { Icon(Icons.Rounded.DragHandle, contentDescription = str(R.string.reorder_2, t.title), modifier = handle.size(28.dp)) },
                     ) { Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }

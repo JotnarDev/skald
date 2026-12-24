@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,10 +59,10 @@ import dev.jotnar.skald.data.music.ArtistInfo
 @Composable
 fun ArtistInfoPill(info: ArtistInfo, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    val text = info.line.ifBlank { "About" }
+    val text = info.line.ifBlank { str(R.string.about) }
     Row(
         modifier.heightIn(min = 36.dp).widthIn(max = 360.dp).clip(CircleShape).background(c.s2)
-            .clickable(onClickLabel = "More info", role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = str(R.string.more_info), role = Role.Button, onClick = onClick)
             .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -91,11 +94,11 @@ fun ArtistInfoSheet(name: String, logo: String?, albums: Int, info: ArtistInfo, 
                         onError = { failed = true }, modifier = Modifier.widthIn(max = 230.dp).height(52.dp),
                     ) else Text(name, style = rd(32, 800, 38.sp, (-0.5).sp))
                 }
-                RdIconButton(Icons.Rounded.Close, "Close", onDismiss, size = 44.dp, bg = c.s3)
+                RdIconButton(Icons.Rounded.Close, str(R.string.close), onDismiss, size = 44.dp, bg = c.s3)
             }
             val kind = info.type.ifBlank { null }
             Text(
-                listOfNotNull(kind, if (albums == 1) "1 album in your library" else "$albums albums in your library").joinToString(" · "),
+                listOfNotNull(kind, plural(R.plurals.albums_in_library, albums)).joinToString(" · "),
                 style = rd(14), color = c.onv, modifier = Modifier.padding(top = 6.dp),
             )
             // Géneros (Music Tags): fichas tonales bajo el subtítulo.
@@ -114,14 +117,14 @@ fun ArtistInfoSheet(name: String, logo: String?, albums: Int, info: ArtistInfo, 
             }
             val facts = buildList {
                 when {
-                    info.started.isNotBlank() && info.ended.isNotBlank() -> add(Fact(Icons.Rounded.Flag, "Active", "${info.started} – ${info.ended}"))
+                    info.started.isNotBlank() && info.ended.isNotBlank() -> add(Fact(Icons.Rounded.Flag, str(R.string.active), "${info.started} – ${info.ended}"))
                     else -> {
-                        if (info.started.isNotBlank()) add(Fact(Icons.Rounded.Flag, "Started", info.started))
-                        if (info.active) add(Fact(Icons.Rounded.RadioButtonChecked, "Status", "Still active", accent = true))
-                        else if (info.ended.isNotBlank()) add(Fact(Icons.Rounded.Flag, "Ended", info.ended))
+                        if (info.started.isNotBlank()) add(Fact(Icons.Rounded.Flag, str(R.string.started), info.started))
+                        if (info.active) add(Fact(Icons.Rounded.RadioButtonChecked, str(R.string.status), str(R.string.still_active), accent = true))
+                        else if (info.ended.isNotBlank()) add(Fact(Icons.Rounded.Flag, str(R.string.ended), info.ended))
                     }
                 }
-                if (info.country.isNotBlank()) add(Fact(Icons.Rounded.Public, "From", info.country))
+                if (info.country.isNotBlank()) add(Fact(Icons.Rounded.Public, str(R.string.from_4), info.country))
             }
             // Dos por fila; si queda uno solo, ocupa toda la fila (como en el tablero).
             facts.chunked(2).forEachIndexed { i, row ->
@@ -130,17 +133,17 @@ fun ArtistInfoSheet(name: String, logo: String?, albums: Int, info: ArtistInfo, 
                 }
             }
             discography?.let { DiscographyCard(it, Modifier.padding(top = if (facts.isEmpty()) 16.dp else 8.dp)) }
-            Text("About", style = rd(16, 700), modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
+            Text(str(R.string.about), style = rd(16, 700), modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
             if (info.summary.isNotBlank()) {
                 info.summary.split(Regex("\\n\\s*\\n")).forEachIndexed { i, p ->
                     Text(p.trim(), style = rd(15, line = 23.sp), modifier = Modifier.padding(horizontal = 4.dp).padding(top = if (i == 0) 0.dp else 10.dp))
                 }
             } else {
-                Text("No summary yet. Add one in Music Tags on your server and it shows up here.", style = rd(15, line = 23.sp), color = c.onv, modifier = Modifier.padding(horizontal = 4.dp))
+                Text(str(R.string.no_summary_yet_add_one_in), style = rd(15, line = 23.sp), color = c.onv, modifier = Modifier.padding(horizontal = 4.dp))
             }
             Row(Modifier.padding(start = 4.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.Storage, null, tint = c.onv, modifier = Modifier.size(16.dp))
-                Text("From your server · Music Tags", style = rd(12), color = c.onv)
+                Text(str(R.string.from_your_server_music_tags), style = rd(12), color = c.onv)
             }
         }
     }

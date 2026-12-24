@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.search
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -91,10 +93,10 @@ fun SearchScreen(
             Column {
                 TextField(
                     state = vm.query,
-                    placeholder = { Text("Songs, albums, artists, books, podcasts") },
-                    leadingIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
+                    placeholder = { Text(str(R.string.songs_albums_artists_books_podcasts)) },
+                    leadingIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) } },
                     trailingIcon = {
-                        if (vm.query.text.isNotEmpty()) IconButton(onClick = { vm.query.clearText() }) { Icon(Icons.Rounded.Close, contentDescription = "Clear") }
+                        if (vm.query.text.isNotEmpty()) IconButton(onClick = { vm.query.clearText() }) { Icon(Icons.Rounded.Close, contentDescription = str(R.string.clear)) }
                         else Icon(Icons.Rounded.Search, null)
                     },
                     lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
@@ -120,12 +122,12 @@ private fun SearchResults(vm: SearchViewModel, onAlbum: (String) -> Unit, onArti
     val player = LocalPlayer.current
     val r = vm.results
     when {
-        r == null -> Hint("Search everything at once: your music server, this phone and Audiobookshelf.")
-        r.isEmpty && r.failed.isEmpty() -> Hint("Nothing found for “${vm.query.text}”.")
+        r == null -> Hint(str(R.string.search_everything_at_once_your_music))
+        r.isEmpty && r.failed.isEmpty() -> Hint(str(R.string.nothing_found_for, vm.query.text))
         else -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-            if (r.failed.isNotEmpty()) item { Text("Couldn't search ${r.failed.joinToString(" or ")}.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(20.dp)) }
+            if (r.failed.isNotEmpty()) item { Text(str(R.string.couldnt_search, r.failed.joinToString(str(R.string.or))), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(20.dp)) }
             if (r.music.artists.isNotEmpty()) {
-                item { Header("Artists") }
+                item { Header(str(R.string.artists)) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(r.music.artists, key = { it.id }) { a -> ArtistChip(a) { onArtist(a.id) } }
@@ -133,7 +135,7 @@ private fun SearchResults(vm: SearchViewModel, onAlbum: (String) -> Unit, onArti
                 }
             }
             if (r.music.albums.isNotEmpty()) {
-                item { Header("Albums") }
+                item { Header(str(R.string.albums)) }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(r.music.albums, key = { it.id }) { a -> AlbumTile(a, width = 132.dp) { onAlbum(a.id) } }
@@ -141,14 +143,14 @@ private fun SearchResults(vm: SearchViewModel, onAlbum: (String) -> Unit, onArti
                 }
             }
             if (r.music.tracks.isNotEmpty()) {
-                item { Header("Songs") }
+                item { Header(str(R.string.songs)) }
                 itemsIndexed(r.music.tracks, key = { _, t -> "t" + t.id }) { i, t ->
                     TrackRow(t, player.current?.id == t.id, player.isPlaying, showCover = true,
                         onClick = { player.play(r.music.tracks, i) }, onAlbum = onAlbum, onArtist = onArtist)
                 }
             }
             if (r.books.isNotEmpty()) {
-                item { Header("Audiobooks") }
+                item { Header(str(R.string.audiobooks)) }
                 items(r.books, key = { "b" + it.id }) { b ->
                     SpokenTheme(podcast = false) {
                         ListItem(
@@ -166,13 +168,13 @@ private fun SearchResults(vm: SearchViewModel, onAlbum: (String) -> Unit, onArti
                 }
             }
             if (r.podcasts.isNotEmpty()) {
-                item { Header("Podcasts") }
+                item { Header(str(R.string.podcasts)) }
                 items(r.podcasts, key = { "p" + it.id }) { p ->
                     ListItem(
                         modifier = Modifier.clickable { onPodcast(p.id) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         leadingContent = { Cover(p.cover, Modifier.size(56.dp), RoundedCornerShape(12.dp), Icons.Rounded.Podcasts) },
-                        supportingContent = { Text("${p.author} · ${p.episodeCount} episodes", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = { Text(str(R.string.episodes, p.author, p.episodeCount), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     ) { Text(p.title, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
             }
@@ -203,7 +205,7 @@ private fun TvSearch(vm: SearchViewModel, onAlbum: (String) -> Unit, onArtist: (
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Search, null, tint = c.onSurfaceVariant)
-                Text(vm.query.text.toString().ifEmpty { "Search" }, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(vm.query.text.toString().ifEmpty { str(R.string.search) }, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (vm.query.text.isEmpty()) c.onSurfaceVariant else c.onSurface, modifier = Modifier.padding(start = 10.dp))
             }
             if (vm.searching) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
@@ -218,12 +220,12 @@ private fun TvSearch(vm: SearchViewModel, onAlbum: (String) -> Unit, onArtist: (
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                TvKey(Modifier.weight(1f).height(36.dp), { type(" ") }) { Text("Space", fontSize = 13.sp, fontWeight = FontWeight(600)) }
-                TvKey(Modifier.width(60.dp).height(36.dp), { vm.query.edit { if (length > 0) replace(length - 1, length, "") } }) { Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = "Delete") }
-                TvKey(Modifier.width(60.dp).height(36.dp), { vm.query.clearText() }) { Icon(Icons.Rounded.Close, contentDescription = "Clear") }
+                TvKey(Modifier.weight(1f).height(36.dp), { type(" ") }) { Text(str(R.string.space), fontSize = 13.sp, fontWeight = FontWeight(600)) }
+                TvKey(Modifier.width(60.dp).height(36.dp), { vm.query.edit { if (length > 0) replace(length - 1, length, "") } }) { Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = str(R.string.delete)) }
+                TvKey(Modifier.width(60.dp).height(36.dp), { vm.query.clearText() }) { Icon(Icons.Rounded.Close, contentDescription = str(R.string.clear)) }
                 TvKey(Modifier.width(60.dp).height(36.dp), {
                     suspendRunCatching { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
-                }) { Icon(Icons.Rounded.Mic, contentDescription = "Voice search") }
+                }) { Icon(Icons.Rounded.Mic, contentDescription = str(R.string.voice_search)) }
             }
         }
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 16.dp)) { SearchResults(vm, onAlbum, onArtist, onBook, onPodcast) }

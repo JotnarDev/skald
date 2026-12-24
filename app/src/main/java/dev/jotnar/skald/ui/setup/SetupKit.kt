@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.setup
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -119,10 +121,10 @@ fun SetupHeader(onBack: (() -> Unit)?, step: Int, total: Int, accent: Color, mod
     val c = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp).size(48.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back))
         }
         Spacer(Modifier.weight(1f))
-        if (total > 0) Text("Step $step of $total", fontSize = 13.sp, fontFamily = GoogleSans, color = c.onSurfaceVariant)
+        if (total > 0) Text(str(R.string.step_of, step, total), fontSize = 13.sp, fontFamily = GoogleSans, color = c.onSurfaceVariant)
     }
     if (total > 0) {
         val m = MaterialTheme.motionScheme
@@ -157,7 +159,7 @@ fun KeystoreNote(modifier: Modifier = Modifier) {
     Row(modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Encrypted on this phone with Android Keystore", fontFamily = GoogleSans, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(str(R.string.encrypted_on_this_phone_with_android), fontFamily = GoogleSans, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

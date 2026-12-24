@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.data.music.ArtistLogos
 import dev.jotnar.skald.data.music.SRV
@@ -97,7 +99,7 @@ class AlbumViewModel(
     init { load() }
     fun load() = viewModelScope.launch {
         state = Loadable.Loading
-        state = suspendRunCatching { repo.album(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Album not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        state = suspendRunCatching { repo.album(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed(str(R.string.album_not_found)) }.getOrElse { Loadable.Failed(it.friendly()) }
         val a = (state as? Loadable.Ready)?.value?.album ?: return@launch
         val src = factsSource ?: return@launch
         if (factsAsked || !a.id.startsWith(dev.jotnar.skald.data.music.SRV)) return@launch
@@ -133,7 +135,7 @@ class ArtistViewModel(
     init { load() }
     fun load() = viewModelScope.launch {
         state = Loadable.Loading
-        state = suspendRunCatching { repo.artist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed("Artist not found") }.getOrElse { Loadable.Failed(it.friendly()) }
+        state = suspendRunCatching { repo.artist(id)?.let { Loadable.Ready(it) } ?: Loadable.Failed(str(R.string.artist_not_found)) }.getOrElse { Loadable.Failed(it.friendly()) }
         (state as? Loadable.Ready)?.value?.let { d ->
             starred = d.starred
             // Logo: primero el de Music Tags (servidor del usuario), luego TheAudioDB, si no el nombre.

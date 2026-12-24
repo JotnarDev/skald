@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.rounded.StarBorder
 import kotlinx.coroutines.launch
@@ -84,9 +86,9 @@ fun TrackRow(
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (offline) {
-                    true -> Icon(Icons.Rounded.DownloadDone, contentDescription = "Downloaded", tint = accent, modifier = Modifier.padding(end = 8.dp).size(20.dp))
+                    true -> Icon(Icons.Rounded.DownloadDone, contentDescription = str(R.string.downloaded), tint = accent, modifier = Modifier.padding(end = 8.dp).size(20.dp))
                     false -> androidx.compose.material3.CircularProgressIndicator(
-                        Modifier.padding(end = 8.dp).size(18.dp).semantics { contentDescription = "Waiting to download" }, strokeWidth = 2.dp,
+                        Modifier.padding(end = 8.dp).size(18.dp).semantics { contentDescription = str(R.string.waiting_to_download) }, strokeWidth = 2.dp,
                     )
                     null -> {}
                 }
@@ -115,38 +117,38 @@ fun TrackMenu(track: Track, onAlbum: ((String) -> Unit)?, onArtist: ((String) ->
             rateFrom = null
             scope.launch {
                 suspendRunCatching { repo?.setRating(track.id, v) }
-                    .onSuccess { Toast.makeText(context, if (v == 0) "Rating cleared" else "Rated " + dev.jotnar.skald.ui.smart.starsLabel(v), Toast.LENGTH_SHORT).show() }
-                    .onFailure { Toast.makeText(context, "Couldn't save the rating", Toast.LENGTH_SHORT).show() }
+                    .onSuccess { Toast.makeText(context, if (v == 0) str(R.string.rating_cleared) else str(R.string.rated) + dev.jotnar.skald.ui.smart.starsLabel(v), Toast.LENGTH_SHORT).show() }
+                    .onFailure { Toast.makeText(context, str(R.string.couldnt_save_the_rating), Toast.LENGTH_SHORT).show() }
             }
         }
     }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More options for ${track.title}") }
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.more_options_for, track.title)) }
         val startMix = rememberStartMix()
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (canMix(track.id)) DropdownMenuItem(
-                text = { Text("Start mix", color = MaterialTheme.colorScheme.primary, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+                text = { Text(str(R.string.start_mix), color = MaterialTheme.colorScheme.primary, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
                 leadingIcon = { Icon(Icons.Rounded.Radio, null, tint = MaterialTheme.colorScheme.primary) },
                 onClick = { open = false; startMix(MixSeed(track.id, track.title, track.artist, first = track)) },
             )
-            DropdownMenuItem(text = { Text("Play next") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) }, onClick = {
-                open = false; player.playNext(listOf(track)); Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
+            DropdownMenuItem(text = { Text(str(R.string.play_next)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null) }, onClick = {
+                open = false; player.playNext(listOf(track)); Toast.makeText(context, str(R.string.playing_next), Toast.LENGTH_SHORT).show()
             })
-            DropdownMenuItem(text = { Text("Add to queue") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) }, onClick = {
-                open = false; player.addToQueue(listOf(track)); Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+            DropdownMenuItem(text = { Text(str(R.string.add_to_queue)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) }, onClick = {
+                open = false; player.addToQueue(listOf(track)); Toast.makeText(context, str(R.string.added_to_queue), Toast.LENGTH_SHORT).show()
             })
             if (dev.jotnar.skald.ui.playlists.canAddToPlaylist(listOf(track.id)) && dev.jotnar.skald.ui.playlists.LocalMusic.current != null)
-                DropdownMenuItem(text = { Text("Add to playlist…") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) }, onClick = {
+                DropdownMenuItem(text = { Text(str(R.string.add_to_playlist)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) }, onClick = {
                     open = false; addTo = true
                 })
-            if (repo != null && !track.id.startsWith(dev.jotnar.skald.data.music.LOCAL)) DropdownMenuItem(text = { Text("Rate…") }, leadingIcon = { Icon(Icons.Rounded.StarBorder, null) }, onClick = {
+            if (repo != null && !track.id.startsWith(dev.jotnar.skald.data.music.LOCAL)) DropdownMenuItem(text = { Text(str(R.string.rate)) }, leadingIcon = { Icon(Icons.Rounded.StarBorder, null) }, onClick = {
                 open = false
-                scope.launch { rateFrom = repo.songInfo(track.id)?.rating ?: run { Toast.makeText(context, "Couldn't reach your music server", Toast.LENGTH_SHORT).show(); null } }
+                scope.launch { rateFrom = repo.songInfo(track.id)?.rating ?: run { Toast.makeText(context, str(R.string.couldnt_reach_your_music_server), Toast.LENGTH_SHORT).show(); null } }
             })
-            if (onAlbum != null && track.albumId != null) DropdownMenuItem(text = { Text("Go to album") }, leadingIcon = { Icon(Icons.Rounded.Album, null) }, onClick = {
+            if (onAlbum != null && track.albumId != null) DropdownMenuItem(text = { Text(str(R.string.go_to_album)) }, leadingIcon = { Icon(Icons.Rounded.Album, null) }, onClick = {
                 open = false; onAlbum(track.albumId)
             })
-            if (onArtist != null && track.artistId != null) DropdownMenuItem(text = { Text("Go to artist") }, leadingIcon = { Icon(Icons.Rounded.Person, null) }, onClick = {
+            if (onArtist != null && track.artistId != null) DropdownMenuItem(text = { Text(str(R.string.go_to_artist)) }, leadingIcon = { Icon(Icons.Rounded.Person, null) }, onClick = {
                 open = false; onArtist(track.artistId)
             })
         }

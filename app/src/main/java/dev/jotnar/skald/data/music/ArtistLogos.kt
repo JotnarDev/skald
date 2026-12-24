@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +32,7 @@ class ArtistLogos(private val http: OkHttpClient, private val json: Json, privat
     private val serializer = MapSerializer(String.serializer(), String.serializer())
 
     suspend fun logo(name: String, mbid: String?): String? = withContext(Dispatchers.IO) {
-        if (name.isBlank() || name.equals("Unknown artist", ignoreCase = true)) return@withContext null
+        if (name.isBlank() || name.equals(str(R.string.unknown_artist), ignoreCase = true)) return@withContext null
         val key = mbid ?: "n:" + norm(name)
         lock.withLock { load()[key] }?.let { v ->
             if (!v.startsWith(NONE)) return@withContext v

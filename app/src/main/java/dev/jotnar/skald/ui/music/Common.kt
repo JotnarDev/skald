@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,7 +26,7 @@ fun ErrorMessage(message: String, onRetry: (() -> Unit)?, modifier: Modifier = M
     modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
 ) {
     Text(message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    if (onRetry != null) Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) { Text("Try again") }
+    if (onRetry != null) Button(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) { Text(str(R.string.try_again)) }
 }
 
 fun formatDuration(ms: Long): String {
@@ -32,4 +34,4 @@ fun formatDuration(ms: Long): String {
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
-fun formatLong(sec: Int): String = if (sec >= 3600) "${sec / 3600} h ${sec / 60 % 60} min" else "${(sec + 59) / 60} min"
+fun formatLong(sec: Int): String = if (sec >= 3600) "${sec / 3600} h ${sec / 60 % 60} min" else str(R.string.min_2, (sec + 59) / 60)

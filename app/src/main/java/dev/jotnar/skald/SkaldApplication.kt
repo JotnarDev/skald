@@ -14,6 +14,7 @@ class SkaldApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        dev.jotnar.skald.l10n.L10n.init(this)
         graph = AppGraph(this)
         // Las descargas se preparan justo después del arranque (hilo principal, sin retrasar la primera pantalla).
         android.os.Handler(android.os.Looper.getMainLooper()).post { graph.downloads }

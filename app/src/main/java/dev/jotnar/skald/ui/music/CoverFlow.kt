@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import androidx.compose.ui.focus.focusRequester
 
 import androidx.compose.ui.unit.Dp
@@ -178,7 +181,7 @@ fun CoverFlow(
                 Text(al.title, fontFamily = GoogleSans, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight(600),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 Text(
-                    listOfNotNull(al.year?.toString(), al.songCount.takeIf { it > 0 }?.let { if (it == 1) "1 song" else "$it songs" }, "${current + 1} of ${albums.size}").joinToString(" · "),
+                    listOfNotNull(al.year?.toString(), al.songCount.takeIf { it > 0 }?.let { plural(R.plurals.songs, it) }, str(R.string.of, current + 1, albums.size)).joinToString(" · "),
                     fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, textAlign = TextAlign.Center,
                 )
             }

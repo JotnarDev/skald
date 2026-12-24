@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.verticalScroll
@@ -105,12 +108,14 @@ import kotlinx.coroutines.launch
 private val audioPermission = Manifest.permission.READ_MEDIA_AUDIO
 
 /** Pestañas de la biblioteca (en el orden del lienzo). */
-private enum class LibTab(val label: String, val serverOnly: Boolean) {
-    Artists("Artists", false), Albums("Albums", false), Playlists("Playlists", true), Favorites("Favorites", true)
+private enum class LibTab(private val res: Int, val serverOnly: Boolean) {
+    Artists(R.string.tab_artists, false), Albums(R.string.tab_albums, false), Playlists(R.string.tab_playlists, true), Favorites(R.string.tab_favorites, true);
+
+    val label get() = str(res)
 }
 
 /** Orden de los álbumes. */
-private enum class AlbumSort(val label: String) { Added("Recently added"), Name("Name"), Artist("Artist"), Year("Year") }
+private enum class AlbumSort(private val res: Int) { Added(R.string.albumsort_added), Name(R.string.albumsort_name), Artist(R.string.albumsort_artist), Year(R.string.albumsort_year); val label get() = str(res) }
 
 private fun List<Album>.sorted(by: AlbumSort): List<Album> = when (by) {
     AlbumSort.Added -> sortedWith(compareByDescending<Album, String?>(nullsFirst()) { it.added }) // sin fecha (teléfono) al final
@@ -162,7 +167,7 @@ fun MusicScreen(
         if (only == null) Segmented(tabs, tab) { tab = it }
         if (serverConnected && localEnabled && tab != LibTab.Playlists && tab != LibTab.Favorites) {
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(SourceFilter.All to "All sources", SourceFilter.Server to "Server", SourceFilter.Local to "This phone")
+                listOf(SourceFilter.All to str(R.string.all_sources), SourceFilter.Server to str(R.string.server), SourceFilter.Local to str(R.string.this_phone))
                     .filter { mixed || it.first != SourceFilter.All }.forEach { (f, label) ->
                         SourceChip(label, vm.filter == f) { vm.changeFilter(f) }
                     }
@@ -172,13 +177,13 @@ fun MusicScreen(
             Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(20.dp), modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Smartphone, contentDescription = null)
-                    Text("Allow Skald to read the music on this phone.", Modifier.weight(1f).padding(horizontal = 12.dp))
-                    Button(onClick = { ask.launch(audioPermission) }) { Text("Allow") }
+                    Text(str(R.string.allow_skald_to_read_the_music), Modifier.weight(1f).padding(horizontal = 12.dp))
+                    Button(onClick = { ask.launch(audioPermission) }) { Text(str(R.string.allow)) }
                 }
             }
         }
         if (!serverConnected && !includeLocal) {
-            ErrorMessage("Connect a music server in Settings, or allow access to the music on this phone.", onRetry = null)
+            ErrorMessage(str(R.string.connect_a_music_server_in_settings), onRetry = null)
             return@Column
         }
         dev.jotnar.skald.ui.components.RefreshBox(isRefreshing = vm.refreshing, onRefresh = vm::refresh, modifier = Modifier.weight(1f)) {
@@ -319,13 +324,13 @@ private fun AlbumToolbar(sort: AlbumSort, grid: Boolean, count: Int, onSort: (Al
             }
         }
         Text(
-            if (count == 1) "1 album" else "$count albums", fontFamily = GoogleSans, fontSize = 12.sp, color = c.outline,
+            plural(R.plurals.albums, count), fontFamily = GoogleSans, fontSize = 12.sp, color = c.outline,
             modifier = Modifier.padding(start = 4.dp).weight(1f),
         )
-        IconButton(onClick = onShuffle, modifier = Modifier.offset(x = 16.dp)) { Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle all") }
+        IconButton(onClick = onShuffle, modifier = Modifier.offset(x = 16.dp)) { Icon(Icons.Rounded.Shuffle, contentDescription = str(R.string.shuffle_all)) }
         IconButton(onClick = onGrid, modifier = Modifier.offset(x = 16.dp)) {
             AnimatedContent(grid, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "grid") { g ->
-                Icon(if (g) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, contentDescription = if (g) "List view" else "Grid view")
+                Icon(if (g) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, contentDescription = if (g) str(R.string.list_view) else str(R.string.grid_view))
             }
         }
     }
@@ -354,7 +359,7 @@ private fun AlbumRow(a: Album, modifier: Modifier = Modifier, onClick: () -> Uni
         Cover(a.cover, Modifier.size(56.dp), RoundedCornerShape(14.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(a.title, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(a.artist, a.year?.toString(), if (a.songCount > 0) "${a.songCount} songs" else null).joinToString(" · "),
+            Text(listOfNotNull(a.artist, a.year?.toString(), if (a.songCount > 0) str(R.string.songs_3, a.songCount) else null).joinToString(" · "),
                 fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -377,7 +382,7 @@ private fun ArtistRow(a: Artist, modifier: Modifier = Modifier, onClick: () -> U
         Cover(a.cover, Modifier.size(56.dp), CircleShape, Icons.Rounded.Person)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(a.name, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (a.albumCount == 1) "1 album" else "${a.albumCount} albums", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp,
+            Text(plural(R.plurals.albums, a.albumCount), fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -393,12 +398,12 @@ private fun FavoritesView(state: Loadable<Starred>, padding: PaddingValues, onAl
         is Loadable.Ready -> {
             val f = state.value
             if (f.artists.isEmpty() && f.albums.isEmpty() && f.tracks.isEmpty()) {
-                ErrorMessage("No favourites yet. Tap the heart in the player or on an artist to add one.", onRetry = null)
+                ErrorMessage(str(R.string.no_favourites_yet_tap_the_heart), onRetry = null)
                 return
             }
             LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp), modifier = Modifier.fillMaxSize()) {
                 if (f.artists.isNotEmpty()) item(key = "artists") {
-                    FavTitle("Artists")
+                    FavTitle(str(R.string.artists))
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(f.artists, key = { it.id }) { a ->
                             Column(Modifier.width(88.dp).clickable { onArtist(a.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -410,7 +415,7 @@ private fun FavoritesView(state: Loadable<Starred>, padding: PaddingValues, onAl
                     }
                 }
                 if (f.albums.isNotEmpty()) item(key = "albums") {
-                    FavTitle("Albums")
+                    FavTitle(str(R.string.albums))
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(f.albums, key = { it.id }) { a -> AlbumTile(a, width = 140.dp) { onAlbum(a.id) } }
                     }
@@ -418,9 +423,9 @@ private fun FavoritesView(state: Loadable<Starred>, padding: PaddingValues, onAl
                 if (f.tracks.isNotEmpty()) {
                     item(key = "songsTitle") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { FavTitle("Songs") }
+                            Box(Modifier.weight(1f)) { FavTitle(str(R.string.songs)) }
                             IconButton(onClick = { player.play(f.tracks, shuffled = true) }, modifier = Modifier.padding(end = 12.dp, top = 10.dp)) {
-                                Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle favourite songs")
+                                Icon(Icons.Rounded.Shuffle, contentDescription = str(R.string.shuffle_favourite_songs))
                             }
                         }
                     }
@@ -457,18 +462,18 @@ private fun PlaylistsList(
             smartListsSection(smart.lists, onSmart) { newSmart = true }
             item {
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (state.value.size == 1) "1 playlist" else "${state.value.size} playlists",
+                    Text(plural(R.plurals.playlists, state.value.size),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     SmallExtendedFloatingActionButton(
                         onClick = { naming = true },
                         icon = { Icon(androidx.compose.material.icons.Icons.Rounded.Add, contentDescription = null) },
-                        text = { Text("New playlist") },
+                        text = { Text(str(R.string.new_playlist)) },
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                     )
                 }
             }
             if (state.value.isEmpty()) item {
-                Text("No playlists yet. Create one here, or add songs with ⋮ › Add to playlist.", style = MaterialTheme.typography.bodyMedium,
+                Text(str(R.string.no_playlists_yet_create_one_here), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
             }
             items(state.value, key = { it.id }) { p ->
@@ -477,13 +482,13 @@ private fun PlaylistsList(
                     leadingContent = { Cover(p.cover, Modifier.size(56.dp), RoundedCornerShape(14.dp), androidx.compose.material.icons.Icons.AutoMirrored.Rounded.QueueMusic) },
                     supportingContent = {
                         Text(listOfNotNull(dev.jotnar.skald.ui.playlists.songs(p.songCount), formatLong(p.durationSec).takeIf { p.songCount > 0 },
-                            p.owner?.takeIf { !p.editable }?.let { "by $it" }).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            p.owner?.takeIf { !p.editable }?.let { str(R.string.by_owner, it) }).joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
                 ) { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
     }
-    if (naming) dev.jotnar.skald.ui.playlists.NameDialog("New playlist", "", "Create", { naming = false }) { naming = false; onCreate(it) }
+    if (naming) dev.jotnar.skald.ui.playlists.NameDialog(str(R.string.new_playlist), "", str(R.string.create), { naming = false }) { naming = false; onCreate(it) }
 }
 
 private const val AZ = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"

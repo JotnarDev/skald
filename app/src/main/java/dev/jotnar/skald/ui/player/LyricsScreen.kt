@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Public
@@ -98,12 +100,12 @@ fun LyricsPanel(
         when (val r = lyrics) {
             null -> CenteredLoading()
             else -> if (l == null) Text(
-                if (r.isFailure) "Couldn't load the lyrics." else "No lyrics for this song.",
+                if (r.isFailure) str(R.string.couldnt_load_the_lyrics) else str(R.string.no_lyrics_for_this_song),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Center),
             ) else LyricLines(l, LYRIC_SIZES[0], translation = tr.shown, interactive = interactive)
         }
         // La letra vino de fuera: se dice de dónde.
-        l?.source?.let { Text("From $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.TopEnd)) }
+        l?.source?.let { Text(str(R.string.from_3, it), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.TopEnd)) }
     }
 }
 

@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.setup
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.Manifest
 import android.content.Intent
@@ -60,7 +62,7 @@ import dev.jotnar.skald.ui.theme.LocalSkaldColors
  * audio si falta y termina la configuración.
  */
 @Composable
-fun LocalSetupScreen(options: LocalOptions, onChange: (LocalOptions) -> Unit, onBack: (() -> Unit)?, onFinish: () -> Unit, finishLabel: String = "Finish") {
+fun LocalSetupScreen(options: LocalOptions, onChange: (LocalOptions) -> Unit, onBack: (() -> Unit)?, onFinish: () -> Unit, finishLabel: String = str(R.string.finish)) {
     val c = MaterialTheme.colorScheme
     val m = MaterialTheme.motionScheme
     val context = LocalContext.current
@@ -91,12 +93,12 @@ fun LocalSetupScreen(options: LocalOptions, onChange: (LocalOptions) -> Unit, on
                 SetupHeader(onBack, step = 0, total = 0, accent = c.primary)
                 StepIcon(Icons.Outlined.Smartphone, extra.phoneContainer, extra.onPhoneContainer, Modifier.padding(top = 20.dp))
                 Text(
-                    "Music on this phone",
+                    str(R.string.music_on_this_phone),
                     style = MaterialTheme.typography.headlineLarge,
                     modifier = Modifier.padding(top = 20.dp).rise(parts[0].value, px),
                 )
                 Text(
-                    "Choose the folder where you keep your music. Skald only reads that folder.",
+                    str(R.string.choose_the_folder_where_you_keep),
                     style = SetupBody, color = c.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp).rise(parts[1].value, px),
                 )
@@ -105,13 +107,13 @@ fun LocalSetupScreen(options: LocalOptions, onChange: (LocalOptions) -> Unit, on
                     pick.launch(music)
                 }, Modifier.padding(top = 24.dp).rise(parts[2].value, px))
                 Column(Modifier.padding(top = 12.dp)) {
-                    Toggle("Read lyrics files", ".lrc and .txt files next to each song, like on your server", options.lyrics, Modifier.rise(parts[3].value, px)) {
+                    Toggle(str(R.string.read_lyrics_files), str(R.string.lrc_and_txt_files_next_to), options.lyrics, Modifier.rise(parts[3].value, px)) {
                         onChange(options.copy(lyrics = it))
                     }
-                    Toggle("Show in one library", "Mix phone and server music in the Music tab", options.mixed, Modifier.rise(parts[4].value, px)) {
+                    Toggle(str(R.string.show_in_one_library), str(R.string.mix_phone_and_server_music_in), options.mixed, Modifier.rise(parts[4].value, px)) {
                         onChange(options.copy(mixed = it))
                     }
-                    Toggle("Skip short audio", "Hide voice notes and ringtones under 30 s", options.skipShort, Modifier.rise(parts[5].value, px)) {
+                    Toggle(str(R.string.skip_short_audio), str(R.string.hide_voice_notes_and_ringtones_under), options.skipShort, Modifier.rise(parts[5].value, px)) {
                         onChange(options.copy(skipShort = it))
                     }
                 }
@@ -134,9 +136,9 @@ private fun FolderCard(options: LocalOptions, onChange: () -> Unit, modifier: Mo
     val trimmed = options.folder.trimEnd('/')
     val sd = options.tree?.let { suspendRunCatching { DocumentsContract.getTreeDocumentId(Uri.parse(it)) }.getOrNull() }
         ?.let { !it.startsWith("primary:") } ?: false
-    val volume = if (sd) "SD card" else "Internal storage"
+    val volume = if (sd) str(R.string.sd_card) else str(R.string.internal_storage_2)
     val name = trimmed.substringAfterLast('/').ifEmpty { volume }
-    val path = if (trimmed.isEmpty()) "All folders" else "$volume/$trimmed"
+    val path = if (trimmed.isEmpty()) str(R.string.all_folders) else "$volume/$trimmed"
     Surface(color = c.surfaceContainer, shape = RoundedCornerShape(20.dp), modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Folder, contentDescription = null, tint = extra.onPhoneContainer, modifier = Modifier.size(28.dp))
@@ -152,7 +154,7 @@ private fun FolderCard(options: LocalOptions, onChange: () -> Unit, modifier: Mo
                 }
             }
             PillButton(onClick = onChange, accent = c.primary, onAccent = c.onPrimary, outlined = true, height = 40.dp, hPadding = 16.dp) {
-                Text("Change", style = pillLabel(14, 550))
+                Text(str(R.string.change), style = pillLabel(14, 550))
             }
         }
     }

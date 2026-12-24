@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str as text
 import dev.jotnar.skald.core.suspendRunCatching
 import android.content.ContentUris
 import android.content.Context
@@ -42,8 +44,8 @@ class LocalMusicSource(private val context: Context, private val options: suspen
                         val albumId = c.getLong(5)
                         val trackRaw = c.getInt(7) // codificado: disco*1000 + pista
                         add(Track(
-                            id = LOCAL + id, title = c.str(1) ?: "Unknown", artist = c.artist(2),
-                            artistId = LOCAL + c.getLong(3), album = c.str(4) ?: "Unknown album", albumId = LOCAL + albumId,
+                            id = LOCAL + id, title = c.str(1) ?: text(R.string.unknown), artist = c.artist(2),
+                            artistId = LOCAL + c.getLong(3), album = c.str(4) ?: text(R.string.unknown_album), albumId = LOCAL + albumId,
                             durationMs = c.getLong(6), trackNo = (trackRaw % 1000).takeIf { it > 0 }, disc = (trackRaw / 1000).takeIf { it > 0 },
                             cover = albumArt(albumId),
                             uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString(),
@@ -128,5 +130,5 @@ class LocalMusicSource(private val context: Context, private val options: suspen
     }
 
     private fun Cursor.str(i: Int) = getString(i)?.takeIf { it.isNotBlank() }
-    private fun Cursor.artist(i: Int) = str(i)?.takeIf { it != "<unknown>" } ?: "Unknown artist"
+    private fun Cursor.artist(i: Int) = str(i)?.takeIf { it != "<unknown>" } ?: text(R.string.unknown_artist)
 }

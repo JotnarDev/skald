@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.connect
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.getValue
@@ -172,9 +174,9 @@ class ConnectViewModel(
                     onDone()
                 }
             } catch (e: ConnectError) {
-                fail(e.message ?: "Couldn't connect")
+                fail(e.message ?: str(R.string.couldnt_connect))
             } catch (e: Exception) {
-                fail("Couldn't connect: ${e.message ?: e.javaClass.simpleName}")
+                fail(str(R.string.couldnt_connect_2, e.message ?: e.javaClass.simpleName))
             }
         }
     }
@@ -182,8 +184,8 @@ class ConnectViewModel(
     /** Con dos direcciones, cuál respondió para conectar. */
     private fun usingLabel(): String? = when {
         away.isBlank() -> null
-        homeProbe?.ok == false && awayProbe?.ok == true -> "using away address"
-        else -> "using home address"
+        homeProbe?.ok == false && awayProbe?.ok == true -> str(R.string.using_away_address)
+        else -> str(R.string.using_home_address)
     }
 
     private fun saveAddresses(onDone: () -> Unit, cleartextConfirmed: Boolean = false) {
@@ -197,12 +199,12 @@ class ConnectViewModel(
             try {
                 service.saveAddresses(kind == ServerKind.Music, url, away)
                 dirty = false
-                state = ConnectState.Connected(listOfNotNull("Addresses saved", usingLabel()).joinToString(" · "))
+                state = ConnectState.Connected(listOfNotNull(str(R.string.addresses_saved), usingLabel()).joinToString(" · "))
                 delay(700)
                 proceeding = false
                 onDone()
             } catch (e: ConnectError) {
-                fail(e.message ?: "Couldn't connect")
+                fail(e.message ?: str(R.string.couldnt_connect))
             }
         }
     }

@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.downloads
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import dev.jotnar.skald.ui.theme.GoogleSans
 import dev.jotnar.skald.ui.offline.syncedText
@@ -94,8 +96,8 @@ fun DownloadsScreen(
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
-                actions = { if (groups.isNotEmpty()) IconButton(onClick = { confirmAll = true }) { Icon(Icons.Rounded.DeleteSweep, contentDescription = "Remove all downloads") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) } },
+                actions = { if (groups.isNotEmpty()) IconButton(onClick = { confirmAll = true }) { Icon(Icons.Rounded.DeleteSweep, contentDescription = str(R.string.remove_all_downloads)) } },
             )
         },
         bottomBar = bottomBar,
@@ -103,15 +105,15 @@ fun DownloadsScreen(
         Box(Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                 item(key = "title") {
-                    Text("Downloads", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
+                    Text(str(R.string.downloads), style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight(600)),
                         modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
                 }
                 item(key = "storage") { StorageCard(storage, header = false) }
                 if (groups.isEmpty()) item(key = "empty") {
                     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Rounded.DownloadForOffline, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text("Nothing downloaded yet", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
-                        Text("Use the download button on an album, audiobook or episode, or keep a playlist offline, to listen without a connection.",
+                        Text(str(R.string.nothing_downloaded_yet), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
+                        Text(str(R.string.use_the_download_button_on_an),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                     }
                 }
@@ -122,23 +124,23 @@ fun DownloadsScreen(
                     eps.firstOrNull()?.let { Triple(id, rule, eps) }
                 }
                 if (keptLists.isNotEmpty() || keptPods.isNotEmpty()) {
-                    item(key = "hkept") { Header("Kept offline") }
+                    item(key = "hkept") { Header(str(R.string.kept_offline)) }
                     items(keptLists, key = { it.group }) { g ->
                         val synced = state.playlists[g.openId] ?: 0L
-                        val sub = if (g.complete) "Playlist · ${g.total} songs · ${syncedText(synced)}" else "Playlist · syncing ${g.done} of ${g.total}…"
-                        KeptRow(g.cover, Icons.AutoMirrored.Rounded.QueueMusic, g.title, sub, if (g.complete) "Synced" else null, MaterialTheme.colorScheme.primary,
+                        val sub = if (g.complete) str(R.string.playlist_songs_2, g.total, syncedText(synced)) else str(R.string.playlist_syncing_of, g.done, g.total)
+                        KeptRow(g.cover, Icons.AutoMirrored.Rounded.QueueMusic, g.title, sub, if (g.complete) str(R.string.synced) else null, MaterialTheme.colorScheme.primary,
                             Modifier.animateItem(), onOpen = { onOpen(g) }) { player.play(g.tracks) }
                     }
                     items(keptPods, key = { "pod:" + it.first }) { (id, rule, eps) ->
                         SpokenTheme(podcast = true) {
                             val first = eps.first()
                             KeptRow(first.cover, Icons.Rounded.Podcasts, first.subtitle,
-                                "Podcast · latest ${rule.keep} · ${Formatter.formatShortFileSize(context, eps.sumOf { it.bytes })}", "Auto", MaterialTheme.colorScheme.primary,
+                                str(R.string.podcast_latest, rule.keep, Formatter.formatShortFileSize(context, eps.sumOf { it.bytes })), str(R.string.auto), MaterialTheme.colorScheme.primary,
                                 Modifier.animateItem(), onOpen = { onOpen(first.copy(kind = "podcast", openId = id)) }) { onOpen(first.copy(kind = "podcast", openId = id)) }
                         }
                     }
                 }
-                listOf("album" to "Music", "book" to "Audiobooks", "episode" to "Podcast episodes").forEach { (kind, label) ->
+                listOf("album" to str(R.string.music), "book" to str(R.string.audiobooks), "episode" to str(R.string.podcast_episodes)).forEach { (kind, label) ->
                     val list = groups.filter { it.kind == kind }
                     if (list.isNotEmpty()) {
                         item(key = "h$kind") { Header(label) }
@@ -161,10 +163,10 @@ fun DownloadsScreen(
     }
     if (confirmAll) AlertDialog(
         onDismissRequest = { confirmAll = false },
-        title = { Text("Remove all downloads?") },
-        text = { Text("This frees ${Formatter.formatShortFileSize(context, total)}. Your libraries and progress stay as they are.") },
-        confirmButton = { TextButton(onClick = { confirmAll = false; downloads.removeAll() }) { Text("Remove all") } },
-        dismissButton = { TextButton(onClick = { confirmAll = false }) { Text("Cancel") } },
+        title = { Text(str(R.string.remove_all_downloads_2)) },
+        text = { Text(str(R.string.this_frees_your_libraries_and_progress, Formatter.formatShortFileSize(context, total))) },
+        confirmButton = { TextButton(onClick = { confirmAll = false; downloads.removeAll() }) { Text(str(R.string.remove_all)) } },
+        dismissButton = { TextButton(onClick = { confirmAll = false }) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -175,17 +177,17 @@ private fun GroupRow(g: DownloadGroup, modifier: Modifier, onOpen: () -> Unit, o
     ListItem(
         modifier = modifier.clickable(onClick = onPlay),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { Cover(g.cover, Modifier.size(56.dp).clickable(onClick = onOpen), RoundedCornerShape(12.dp), icon) },
+        leadingContent = { Cover(g.cover, Modifier.size(56.dp).clickable(onClickLabel = str(R.string.open_item), onClick = onOpen), RoundedCornerShape(12.dp), icon) },
         supportingContent = {
             Column {
                 Text(g.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val size = Formatter.formatShortFileSize(context, g.bytes)
-                val files = if (g.total == 1) "" else " · ${g.total} files"
+                val files = if (g.total == 1) "" else str(R.string.files, g.total)
                 Text(
                     when {
-                        g.complete -> "Downloaded · $size$files"
-                        g.failed > 0 && g.done + g.failed == g.total -> "${g.failed} of ${g.total} failed"
-                        else -> "Downloading ${(g.progress * 100).toInt()}% · $size"
+                        g.complete -> str(R.string.downloaded_2, size, files)
+                        g.failed > 0 && g.done + g.failed == g.total -> str(R.string.of_failed, g.failed, g.total)
+                        else -> str(R.string.downloading, (g.progress * 100).toInt(), size)
                     },
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                 )
@@ -196,7 +198,7 @@ private fun GroupRow(g: DownloadGroup, modifier: Modifier, onOpen: () -> Unit, o
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(g.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (g.auto) Tag("Auto", MaterialTheme.colorScheme.primary)
+            if (g.auto) Tag(str(R.string.auto), MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -213,7 +215,7 @@ private fun KeptRow(cover: String?, icon: androidx.compose.ui.graphics.vector.Im
     ListItem(
         modifier = modifier.clickable(onClick = onPlay),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { Cover(cover, Modifier.size(56.dp).clickable(onClick = onOpen), RoundedCornerShape(14.dp), icon) },
+        leadingContent = { Cover(cover, Modifier.size(56.dp).clickable(onClickLabel = str(R.string.open_item), onClick = onOpen), RoundedCornerShape(14.dp), icon) },
         supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

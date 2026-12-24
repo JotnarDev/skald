@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.ui.components.focusFrame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -65,7 +67,7 @@ import dev.jotnar.skald.ui.theme.SpokenTheme
  */
 @Composable
 fun PodcastsScreen(vm: PodcastsViewModel, connected: Boolean, onPodcast: (String) -> Unit, contentPadding: PaddingValues) = SpokenTheme(podcast = true) {
-    if (!connected) { ErrorMessage("Connect Audiobookshelf in Settings to see your podcasts.", onRetry = null); return@SpokenTheme }
+    if (!connected) { ErrorMessage(str(R.string.connect_audiobookshelf_in_settings_to_see_2), onRetry = null); return@SpokenTheme }
     val player = LocalPlayer.current
     val m = MaterialTheme.motionScheme
     val px = with(LocalDensity.current) { 24.dp.toPx() }
@@ -83,7 +85,7 @@ fun PodcastsScreen(vm: PodcastsViewModel, connected: Boolean, onPodcast: (String
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     if (vm.latest.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "latestTitle") { SectionTitle("Latest episodes", Modifier.padding(top = 12.dp).rise(enter[0].value, px)) }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "latestTitle") { SectionTitle(str(R.string.latest_episodes), Modifier.padding(top = 12.dp).rise(enter[0].value, px)) }
                         items(vm.latest, key = { "l" + it.episode!!.id }, span = { GridItemSpan(maxLineSpan) }) { c ->
                             LatestEpisode(c, starting = vm.starting == c.episode!!.id, modifier = Modifier.animateItem().rise(enter[0].value, px), onOpen = { onPodcast(c.podcast!!.id) }) {
                                 if (player.current?.absEpisodeId == c.episode.id) player.toggle()
@@ -92,7 +94,7 @@ fun PodcastsScreen(vm: PodcastsViewModel, connected: Boolean, onPodcast: (String
                         }
                     }
                     item(span = { GridItemSpan(maxLineSpan) }, key = "yoursTitle") {
-                        SectionTitle("Your podcasts", Modifier.padding(top = if (vm.latest.isEmpty()) 12.dp else 4.dp).rise(enter[1].value, px))
+                        SectionTitle(str(R.string.your_podcasts), Modifier.padding(top = if (vm.latest.isEmpty()) 12.dp else 4.dp).rise(enter[1].value, px))
                     }
                     items(s.value, key = { it.id }) { p -> PodcastTile(p, Modifier.animateItem().rise(enter[1].value, px)) { onPodcast(p.id) } }
                 }

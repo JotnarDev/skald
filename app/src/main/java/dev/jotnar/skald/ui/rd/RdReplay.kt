@@ -1,5 +1,12 @@
 package dev.jotnar.skald.ui.rd
 
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.l10n.L10n
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import android.widget.Toast
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.shape.GenericShape
@@ -87,6 +94,7 @@ import dev.jotnar.skald.data.replay.ReplaySummary
 import dev.jotnar.skald.ui.components.Cover
 
 internal fun hourText(h: Int) = when {
+    L10n.locale.language == "es" -> "$h:00"
     h == 0 -> "12 am"
     h < 12 -> "$h am"
     h == 12 -> "12 pm"
@@ -95,7 +103,7 @@ internal fun hourText(h: Int) = when {
 
 private fun spokenText(sec: Double): String {
     val m = (sec / 60).toInt()
-    return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
+    return if (m >= 60) "${m / 60} h ${m % 60} min" else str(R.string.min, m)
 }
 
 /**
@@ -118,8 +126,8 @@ fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Un
             LazyColumn(state = list, contentPadding = PaddingValues(start = side, end = side, bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
                 item(key = "top") {
                     Column {
-                        RdTopRow { RdIconButton(Icons.Outlined.Share, "Share", { sharer.share(null) }, bg = c.s2, iconSize = 22.dp) }
-                        RdH1("Replay")
+                        RdTopRow { RdIconButton(Icons.Outlined.Share, str(R.string.share), { sharer.share(null) }, bg = c.s2, iconSize = 22.dp) }
+                        RdH1(str(R.string.replay))
                         PeriodSwitch(vm.period) { vm.period = it }
                     }
                 }
@@ -131,13 +139,13 @@ fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Un
                     ) {
                         Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.PlayCircle, null, Modifier.size(24.dp))
-                            Text("Watch your ${s.name}", style = rd(16, 700), modifier = Modifier.padding(start = 8.dp))
+                            Text(str(R.string.watch_your, s.name), style = rd(16, 700), modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }
                 if (s.topSongs.isNotEmpty()) item(key = "songs") {
                     Column(Modifier.padding(top = 24.dp)) {
-                        RdH2("Top songs")
+                        RdH2(str(R.string.top_songs))
                         s.topSongs.take(5).forEachIndexed { i, t ->
                             Row(
                                 Modifier.fillMaxWidth().clickable(enabled = t.play.albumId != null) { t.play.albumId?.let(onAlbum) }
@@ -150,14 +158,14 @@ fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Un
                                     Text(t.play.title, style = rd(16, 650), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(t.play.artist, style = rd(13), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Text(if (t.count == 1) "1 play" else "${t.count} plays", style = rd(13), color = c.onv)
+                                Text(plural(R.plurals.plays, t.count), style = rd(13), color = c.onv)
                             }
                         }
                     }
                 }
                 if (s.topArtists.isNotEmpty()) item(key = "artists") {
                     Column(Modifier.padding(top = 24.dp)) {
-                        RdH2("Top artists")
+                        RdH2(str(R.string.top_artists))
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
                             items(s.topArtists.take(8), key = { it.id ?: it.name }) { a ->
                                 Column(
@@ -166,7 +174,7 @@ fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Un
                                 ) {
                                     Cover(a.cover, Modifier.size(72.dp), CircleShape, Icons.Rounded.Person)
                                     Text(a.name, style = rd(13, 650), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                                    Text("${Replay.number(a.minutes)} min", style = rd(12), color = c.onv)
+                                    Text(str(R.string.min_5, Replay.number(a.minutes)), style = rd(12), color = c.onv)
                                 }
                             }
                         }
@@ -175,10 +183,10 @@ fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Un
                 if (!s.isEmpty) item(key = "clock") { ListeningClock(s, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)) }
                 if (s.spoken.isNotEmpty()) item(key = "spoken") {
                     Column(Modifier.padding(top = 24.dp)) {
-                        RdH2("Books & podcasts")
+                        RdH2(str(R.string.books_podcasts))
                         s.spoken.take(6).forEachIndexed { i, b ->
-                            val when_ = when (s.period) { ReplayPeriod.Week -> "this week"; ReplayPeriod.Month -> "this month"; ReplayPeriod.Year -> "this year"; else -> "in all" }
-                            val sub = if (b.progress >= 0.99 && !b.podcast) "Finished" else "${spokenText(b.sec)} $when_" + if (!b.podcast && b.progress > 0) " · ${(b.progress * 100).toInt()}% read" else ""
+                            val when_ = when (s.period) { ReplayPeriod.Week -> str(R.string.this_week); ReplayPeriod.Month -> str(R.string.this_month); ReplayPeriod.Year -> str(R.string.this_year); else -> str(R.string.in_all) }
+                            val sub = if (b.progress >= 0.99 && !b.podcast) str(R.string.finished) else "${spokenText(b.sec)} $when_" + if (!b.podcast && b.progress > 0) str(R.string.read, (b.progress * 100).toInt()) else ""
                             RdRow(
                                 vm.covers[b.itemId], b.title, sub, { if (b.podcast) onPodcast(b.itemId) else onBook(b.itemId) },
                                 placeholder = if (b.podcast) Icons.Rounded.Podcasts else Icons.Rounded.AutoStories, modifier = Modifier.rdEnter(i),
@@ -193,7 +201,7 @@ fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Un
                     ) {
                         Icon(Icons.Outlined.Info, null, Modifier.size(20.dp), tint = c.onv)
                         Text(
-                            "Counted on this phone from what you play, plus the listening time Audiobookshelf already keeps. Nothing is sent anywhere.",
+                            str(R.string.counted_on_this_phone_from_what),
                             style = rd(13, line = 18.sp), color = c.onv,
                         )
                     }
@@ -225,19 +233,19 @@ private fun Tiles(s: ReplaySummary, modifier: Modifier) {
     Row(modifier.fillMaxWidth().height(176.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(shape = RoundedCornerShape(32.dp), color = c.primaryContainer, contentColor = c.onPrimaryContainer, modifier = Modifier.weight(1.25f).fillMaxHeight()) {
             Column(Modifier.padding(18.dp)) {
-                Text("Minutes listened", style = rd(13, 650), modifier = Modifier.graphicsLayer { alpha = 0.85f })
+                Text(str(R.string.minutes_listened), style = rd(13, 650), modifier = Modifier.graphicsLayer { alpha = 0.85f })
                 val shown by animateFloatAsState(s.minutes.toFloat(), MaterialTheme.motionScheme.slowEffectsSpec(), label = "minutes")
                 Text(Replay.number(shown.toInt()), style = rd(52, 800, 60.sp, (-1.5).sp), maxLines = 1, modifier = Modifier.padding(top = 18.dp))
                 val change = s.changePercent
                 if (change != null && s.previousName != null) Text(
-                    (if (change >= 0) "+" else "−") + "${kotlin.math.abs(change)}% on ${s.previousName}", style = rd(13), modifier = Modifier.padding(top = 6.dp),
+                    str(R.string.change_on, (if (change >= 0) "+" else "−") + kotlin.math.abs(change), s.previousName), style = rd(13), modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SmallTile(Replay.number(s.songsPlayed), "songs played", c.tertiaryContainer, c.onTertiaryContainer, Modifier.weight(1f))
+            SmallTile(Replay.number(s.songsPlayed), str(R.string.songs_played), c.tertiaryContainer, c.onTertiaryContainer, Modifier.weight(1f))
             val h = s.spokenMinutes / 60
-            SmallTile(if (h > 0) "$h h" else "${s.spokenMinutes} min", "of audiobooks", c.secondaryContainer, c.onSecondaryContainer, Modifier.weight(1f))
+            SmallTile(if (h > 0) "$h h" else str(R.string.min_6, s.spokenMinutes), str(R.string.of_audiobooks), c.secondaryContainer, c.onSecondaryContainer, Modifier.weight(1f))
         }
     }
 }
@@ -259,8 +267,8 @@ private fun ListeningClock(s: ReplaySummary, modifier: Modifier) {
     val max = (s.clock.maxOrNull() ?: 0).coerceAtLeast(1)
     Surface(shape = RoundedCornerShape(28.dp), color = c.s2, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp)) {
-            Text("Your listening clock", style = rd(18, 750))
-            s.peakHour?.let { Text("You listen most around ${hourText(it)}", style = rd(13), color = c.onv, modifier = Modifier.padding(top = 2.dp)) }
+            Text(str(R.string.your_listening_clock), style = rd(18, 750))
+            s.peakHour?.let { Text(str(R.string.you_listen_most_around, hourText(it)), style = rd(13), color = c.onv, modifier = Modifier.padding(top = 2.dp)) }
             Row(Modifier.padding(top = 16.dp).fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
                 s.clock.forEachIndexed { i, m ->
                     val f by animateFloatAsState(m.toFloat() / max, MaterialTheme.motionScheme.slowSpatialSpec(), label = "bar$i")
@@ -302,7 +310,13 @@ fun RdReplayStory(vm: ReplayViewModel, onClose: () -> Unit) {
     // Sin Surface el texto saldría en negro.
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides c.onSurface) {
         Box(
-            Modifier.fillMaxSize().background(c.background).pointerInput(slides.size) {
+            Modifier.fillMaxSize().background(c.background).semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(str(R.string.next_card)) { if (index < slides.lastIndex) index++ else onClose(); true },
+                    CustomAccessibilityAction(str(R.string.previous_card)) { if (index > 0) index--; true },
+                    CustomAccessibilityAction(str(R.string.close)) { onClose(); true },
+                )
+            }.pointerInput(slides.size) {
                 detectTapGestures { o -> if (o.x < size.width / 3) { if (index > 0) index-- } else if (index < slides.lastIndex) index++ else onClose() }
             },
         ) {
@@ -319,8 +333,8 @@ fun RdReplayStory(vm: ReplayViewModel, onClose: () -> Unit) {
                 }
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(48.dp))
-                    Text("Skald Replay · ${s.name.replaceFirstChar { it.uppercase() }}", style = rd(14, 650), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                    RdIconButton(Icons.Rounded.Close, "Close", onClose, fg = c.onSurface)
+                    Text(str(R.string.skald_replay, s.name.replaceFirstChar { it.uppercase() }), style = rd(14, 650), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    RdIconButton(Icons.Rounded.Close, str(R.string.close), onClose, fg = c.onSurface)
                 }
                 AnimatedContent(index, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith fadeOut() }, label = "story", modifier = Modifier.weight(1f)) { i ->
                     SlideView(slides[i.coerceAtMost(slides.lastIndex)])
@@ -333,7 +347,7 @@ fun RdReplayStory(vm: ReplayViewModel, onClose: () -> Unit) {
                 ) {
                     Row(Modifier.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Share, null, Modifier.size(20.dp))
-                        Text(if (last) "Share your Replay" else "Share this", style = rd(16, 700), modifier = Modifier.padding(start = 8.dp))
+                        Text(if (last) str(R.string.share_your_replay) else str(R.string.share_this), style = rd(16, 700), modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
@@ -356,7 +370,7 @@ private fun rememberReplaySharer(s: ReplaySummary, covers: Map<String, String>):
             scope.launch {
                 try {
                     suspendRunCatching { shareReplay(context, s, covers, c, slide) }
-                        .onFailure { Toast.makeText(context, "Couldn't create the image", Toast.LENGTH_SHORT).show() }
+                        .onFailure { Toast.makeText(context, str(R.string.couldnt_create_the_image), Toast.LENGTH_SHORT).show() }
                 } finally {
                     busy = false
                 }
@@ -369,33 +383,33 @@ private fun replaySlides(s: ReplaySummary, covers: Map<String, String>): List<Re
     val hours = s.minutes / 60
     add(
         ReplaySlide(
-            "You listened for", Replay.number(s.minutes), "minutes",
-            if (hours > 0) "That is $hours ${if (hours == 1) "hour" else "hours"} of sound, ${s.name}." else "A good start.",
-            s.peakHour?.let { "Your favourite hour was ${hourText(it)}." } ?: "",
+            str(R.string.you_listened_for), Replay.number(s.minutes), str(R.string.minutes),
+            if (hours > 0) plural(R.plurals.hours_of_sound, hours, hours, s.name) else str(R.string.a_good_start),
+            s.peakHour?.let { str(R.string.your_favourite_hour_was, hourText(it)) } ?: "",
         ),
     )
     s.topArtists.firstOrNull()?.let { a ->
         add(
             ReplaySlide(
-                "Your top artist", a.name, Replay.number(a.minutes), "minutes together", "${s.artists} ${if (s.artists == 1) "artist" else "artists"} in all.",
+                str(R.string.your_top_artist), a.name, Replay.number(a.minutes), str(R.string.minutes_together), plural(R.plurals.artists_in_all, s.artists),
                 art = a.cover, round = true,
                 extras = s.topSongs.filter { it.play.artist == a.name }.mapNotNull { it.play.cover }.distinct().filter { it != a.cover }.take(3),
             ),
         )
     }
     s.topSongs.firstOrNull()?.let { t ->
-        add(ReplaySlide("Your top song", t.play.title, "${t.count}", if (t.count == 1) "play" else "plays", t.play.artist, art = t.play.cover))
+        add(ReplaySlide(str(R.string.your_top_song), t.play.title, "${t.count}", plural(R.plurals.plays_word, t.count), t.play.artist, art = t.play.cover))
     }
-    if (s.songsPlayed > 0) add(ReplaySlide("You played", Replay.number(s.songsPlayed), if (s.songsPlayed == 1) "song" else "songs", "From ${s.albums} ${if (s.albums == 1) "album" else "albums"}."))
+    if (s.songsPlayed > 0) add(ReplaySlide(str(R.string.you_played), Replay.number(s.songsPlayed), plural(R.plurals.songs_word, s.songsPlayed), plural(R.plurals.from_albums, s.albums)))
     s.spoken.firstOrNull { !it.podcast }?.let { b ->
         val (n, unit) = listened(b.sec)
-        add(ReplaySlide("Your top book", b.title, n, unit, b.author, art = covers[b.itemId], book = true))
+        add(ReplaySlide(str(R.string.your_top_book), b.title, n, unit, b.author, art = covers[b.itemId], book = true))
     }
     s.spoken.firstOrNull { it.podcast }?.let { p ->
         val (n, unit) = listened(p.sec)
-        add(ReplaySlide("Your top podcast", p.title, n, unit, "${s.episodes} ${if (s.episodes == 1) "episode" else "episodes"} in all.", art = covers[p.itemId], book = true))
+        add(ReplaySlide(str(R.string.your_top_podcast), p.title, n, unit, plural(R.plurals.episodes_in_all, s.episodes), art = covers[p.itemId], book = true))
     }
-    add(ReplaySlide("That was your", s.name.replaceFirstChar { it.uppercase() }, "", "Thanks for listening with Skald.", "Counted on this phone. Nothing is sent anywhere."))
+    add(ReplaySlide(str(R.string.that_was_your), s.name.replaceFirstChar { it.uppercase() }, "", str(R.string.thanks_for_listening_with_skald), str(R.string.counted_on_this_phone_nothing_is)))
 }
 
 private val BlobShape = GenericShape { size, _ ->

@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -98,8 +100,8 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier, onQueue: (() -
                                 }
                                 Text(clock(total), fontSize = 12.sp, color = c.onSurfaceVariant)
                             }
-                            if (now.isSpoken) IconButton(onClick = { player.skip(-10) }) { Icon(Icons.Rounded.Replay10, contentDescription = "Back 10 seconds") }
-                            else IconButton(onClick = player::previous) { Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous") }
+                            if (now.isSpoken) IconButton(onClick = { player.skip(-10) }) { Icon(Icons.Rounded.Replay10, contentDescription = str(R.string.back_10_seconds)) }
+                            else IconButton(onClick = player::previous) { Icon(Icons.Rounded.SkipPrevious, contentDescription = str(R.string.previous)) }
                         }
                         // Pausa: cuadrado redondeado mientras suena, círculo en pausa (como el botón grande).
                         val corner by animateDpAsState(if (player.isPlaying) 16.dp else 24.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "miniPlay")
@@ -108,12 +110,12 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier, onQueue: (() -
                             modifier = Modifier.size(48.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (player.isPlaying) "Pause" else "Play", modifier = Modifier.size(26.dp))
+                                Icon(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (player.isPlaying) str(R.string.pause) else str(R.string.play), modifier = Modifier.size(26.dp))
                             }
                         }
-                        if (now.isSpoken) IconButton(onClick = { player.skip(30) }) { Icon(Icons.Rounded.Forward30, contentDescription = "Forward 30 seconds") }
-                        else IconButton(onClick = player::next, enabled = player.hasNext) { Icon(Icons.Rounded.SkipNext, contentDescription = "Next") }
-                        if (expanded && onQueue != null) IconButton(onClick = onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Queue") }
+                        if (now.isSpoken) IconButton(onClick = { player.skip(30) }) { Icon(Icons.Rounded.Forward30, contentDescription = str(R.string.forward_30_seconds)) }
+                        else IconButton(onClick = player::next, enabled = player.hasNext) { Icon(Icons.Rounded.SkipNext, contentDescription = str(R.string.next)) }
+                        if (expanded && onQueue != null) IconButton(onClick = onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = str(R.string.queue)) }
                     }
                     val progress = if (now.isSpoken && now.totalSec > 0) (global / now.totalSec).toFloat().coerceIn(0f, 1f)
                         else if (player.durationMs > 0) (position.toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f

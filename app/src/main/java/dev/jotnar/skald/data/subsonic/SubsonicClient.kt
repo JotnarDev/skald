@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.subsonic
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.net.ConnectError
 import kotlinx.coroutines.Dispatchers
@@ -85,12 +87,12 @@ class SubsonicClient(private val http: OkHttpClient, private val json: Json) {
             throw ConnectError.Unreachable(e)
         }
         return suspendRunCatching { json.parseToJsonElement(body).jsonObject["subsonic-response"]!!.jsonObject }
-            .getOrElse { throw ConnectError.NotThisServer("a Subsonic music server") }
+            .getOrElse { throw ConnectError.NotThisServer(str(R.string.a_subsonic_music_server)) }
     }
 
     private fun mapError(r: JsonObject): ConnectError {
         val e = r["error"]?.jsonObject
-        val msg = e?.str("message") ?: "unknown error"
+        val msg = e?.str("message") ?: str(R.string.unknown_error_2)
         return when (e?.get("code")?.jsonPrimitive?.intOrNull) {
             40 -> ConnectError.WrongCredentials()
             41 -> ConnectError.TokenAuthUnsupported()

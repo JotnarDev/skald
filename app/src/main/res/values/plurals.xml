@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="songs">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <plurals name="albums">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
+    <plurals name="added_to">
+        <item quantity="one">Added to %2$s</item>
+        <item quantity="other">%1$d songs added to %2$s</item>
+    </plurals>
+    <plurals name="plays">
+        <item quantity="one">%d play</item>
+        <item quantity="other">%d plays</item>
+    </plurals>
+    <plurals name="plays_word">
+        <item quantity="one">play</item>
+        <item quantity="other">plays</item>
+    </plurals>
+    <plurals name="songs_word">
+        <item quantity="one">song</item>
+        <item quantity="other">songs</item>
+    </plurals>
+    <plurals name="minutes_word">
+        <item quantity="one">minute</item>
+        <item quantity="other">minutes</item>
+    </plurals>
+    <plurals name="hours_word">
+        <item quantity="one">hour</item>
+        <item quantity="other">hours</item>
+    </plurals>
+    <plurals name="minutes_listened">
+        <item quantity="one">minute listened</item>
+        <item quantity="other">minutes listened</item>
+    </plurals>
+    <plurals name="hours_of_sound">
+        <item quantity="one">That is %1$d hour of sound, %2$s.</item>
+        <item quantity="other">That is %1$d hours of sound, %2$s.</item>
+    </plurals>
+    <plurals name="artists_in_all">
+        <item quantity="one">%d artist in all.</item>
+        <item quantity="other">%d artists in all.</item>
+    </plurals>
+    <plurals name="from_albums">
+        <item quantity="one">From %d album.</item>
+        <item quantity="other">From %d albums.</item>
+    </plurals>
+    <plurals name="episodes_in_all">
+        <item quantity="one">%d episode in all.</item>
+        <item quantity="other">%d episodes in all.</item>
+    </plurals>
+    <plurals name="minutes_and_artists">
+        <item quantity="one">%1$s min · %2$d artist in all</item>
+        <item quantity="other">%1$s min · %2$d artists in all</item>
+    </plurals>
+    <plurals name="episodes">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <plurals name="albums_in_library">
+        <item quantity="one">%d album in your library</item>
+        <item quantity="other">%d albums in your library</item>
+    </plurals>
+    <plurals name="playlists">
+        <item quantity="one">%d playlist</item>
+        <item quantity="other">%d playlists</item>
+    </plurals>
+    <plurals name="look_again">
+        <item quantity="one">Skald will look again for %d artist when you open them</item>
+        <item quantity="other">Skald will look again for %d artists when you open them</item>
+    </plurals>
+    <plurals name="episodes_on_phone">
+        <item quantity="one">%d episode on this phone</item>
+        <item quantity="other">%d episodes on this phone</item>
+    </plurals>
+    <plurals name="span_years">
+        <item quantity="one">year</item>
+        <item quantity="other">%d years</item>
+    </plurals>
+    <plurals name="span_months">
+        <item quantity="one">month</item>
+        <item quantity="other">%d months</item>
+    </plurals>
+    <plurals name="span_weeks">
+        <item quantity="one">week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <plurals name="span_days">
+        <item quantity="one">day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="stars">
+        <item quantity="one">%d star</item>
+        <item quantity="other">%d stars</item>
+    </plurals>
+</resources>

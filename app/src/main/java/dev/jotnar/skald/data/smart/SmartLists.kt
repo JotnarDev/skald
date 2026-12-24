@@ -1,5 +1,8 @@
 package dev.jotnar.skald.data.smart
 
+import dev.jotnar.skald.l10n.plural
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import dev.jotnar.skald.data.music.SongMeta
@@ -49,9 +52,11 @@ sealed interface SmartRule {
 }
 
 @Serializable
-enum class SmartSort(val label: String) {
-    Random("Random"), MostPlayed("Most played"), LeastPlayed("Least played"), RecentlyAdded("Recently added"),
-    RecentlyPlayed("Recently played"), TopRated("Top rated"), Year("Year"), Title("Title"),
+enum class SmartSort(private val res: Int) {
+    Random(R.string.sort_random), MostPlayed(R.string.sort_most_played), LeastPlayed(R.string.sort_least_played), RecentlyAdded(R.string.sort_recently_added),
+    RecentlyPlayed(R.string.sort_recently_played), TopRated(R.string.sort_top_rated), Year(R.string.sort_year), Title(R.string.sort_title);
+
+    val label get() = str(res)
 }
 
 object Smart {
@@ -90,40 +95,39 @@ object Smart {
 
     /** Frase corta de una regla, para la lista y el editor. */
     fun describe(rule: SmartRule): String = when (rule) {
-        is SmartRule.Favourite -> if (rule.on) "Favourite" else "Not a favourite"
-        is SmartRule.RatingAtLeast -> "Rated ${"★".repeat(rule.stars)} or more"
-        SmartRule.Unrated -> "Not rated"
+        is SmartRule.Favourite -> if (rule.on) str(R.string.favourite) else str(R.string.not_a_favourite)
+        is SmartRule.RatingAtLeast -> str(R.string.rated_or_more, "★".repeat(rule.stars))
+        SmartRule.Unrated -> str(R.string.not_rated)
         is SmartRule.Years -> when {
-            rule.from != null && rule.to != null && rule.from == rule.to -> "From ${rule.from}"
-            rule.from != null && rule.to != null -> "From ${rule.from}–${rule.to}"
-            rule.from != null -> "From ${rule.from} on"
-            rule.to != null -> "Up to ${rule.to}"
-            else -> "Any year"
+            rule.from != null && rule.to != null && rule.from == rule.to -> str(R.string.from, rule.from)
+            rule.from != null && rule.to != null -> str(R.string.from_2, rule.from, rule.to)
+            rule.from != null -> str(R.string.from_on, rule.from)
+            rule.to != null -> str(R.string.up_to, rule.to)
+            else -> str(R.string.any_year)
         }
-        is SmartRule.Genre -> if (rule.names.isEmpty()) "Any genre" else "Genre: " + rule.names.sorted().joinToString(" or ")
-        is SmartRule.Artist -> if (rule.name.isBlank()) "Any artist" else "Artist: ${rule.name.trim()}"
-        is SmartRule.PlaysAtLeast -> "Played ${rule.n}+ times"
-        is SmartRule.PlaysAtMost -> if (rule.n == 0L) "Never played" else "Played ${rule.n} times or fewer"
-        is SmartRule.PlayedWithin -> "Played in the last ${days(rule.days)}"
-        is SmartRule.NotPlayedFor -> "Not played for ${days(rule.days)}"
-        is SmartRule.AddedWithin -> "Added in the last ${days(rule.days)}"
+        is SmartRule.Genre -> if (rule.names.isEmpty()) str(R.string.any_genre) else str(R.string.genre) + rule.names.sorted().joinToString(str(R.string.or))
+        is SmartRule.Artist -> if (rule.name.isBlank()) str(R.string.any_artist) else str(R.string.artist, rule.name.trim())
+        is SmartRule.PlaysAtLeast -> str(R.string.played_times, rule.n)
+        is SmartRule.PlaysAtMost -> if (rule.n == 0L) str(R.string.never_played) else str(R.string.played_times_or_fewer, rule.n)
+        is SmartRule.PlayedWithin -> str(R.string.played_in_the_last, days(rule.days))
+        is SmartRule.NotPlayedFor -> str(R.string.not_played_for, days(rule.days))
+        is SmartRule.AddedWithin -> str(R.string.added_in_the_last, days(rule.days))
     }
 
     fun days(d: Int) = when {
-        d % 365 == 0 -> if (d == 365) "year" else "${d / 365} years"
-        d % 30 == 0 -> if (d == 30) "month" else "${d / 30} months"
-        d % 7 == 0 -> if (d == 7) "week" else "${d / 7} weeks"
-        d == 1 -> "day"
-        else -> "$d days"
+        d % 365 == 0 -> plural(R.plurals.span_years, d / 365)
+        d % 30 == 0 -> plural(R.plurals.span_months, d / 30)
+        d % 7 == 0 -> plural(R.plurals.span_weeks, d / 7)
+        else -> plural(R.plurals.span_days, d)
     }
 
     /** Puntos de partida de "New smart list". */
-    val starters = listOf(
-        SmartList(name = "Forgotten favourites", rules = listOf(SmartRule.Favourite(), SmartRule.NotPlayedFor(90)), sort = SmartSort.Random, limit = 50),
-        SmartList(name = "Never played", rules = listOf(SmartRule.PlaysAtMost(0)), sort = SmartSort.Random, limit = 50),
-        SmartList(name = "Top rated", rules = listOf(SmartRule.RatingAtLeast(4)), sort = SmartSort.TopRated, limit = 100),
-        SmartList(name = "Recently added", rules = listOf(SmartRule.AddedWithin(30)), sort = SmartSort.RecentlyAdded, limit = null),
-        SmartList(name = "On repeat", rules = listOf(SmartRule.PlayedWithin(30), SmartRule.PlaysAtLeast(3)), sort = SmartSort.MostPlayed, limit = 50),
+    val starters get() = listOf(
+        SmartList(name = str(R.string.forgotten_favourites), rules = listOf(SmartRule.Favourite(), SmartRule.NotPlayedFor(90)), sort = SmartSort.Random, limit = 50),
+        SmartList(name = str(R.string.never_played), rules = listOf(SmartRule.PlaysAtMost(0)), sort = SmartSort.Random, limit = 50),
+        SmartList(name = str(R.string.top_rated), rules = listOf(SmartRule.RatingAtLeast(4)), sort = SmartSort.TopRated, limit = 100),
+        SmartList(name = str(R.string.recently_added), rules = listOf(SmartRule.AddedWithin(30)), sort = SmartSort.RecentlyAdded, limit = null),
+        SmartList(name = str(R.string.on_repeat), rules = listOf(SmartRule.PlayedWithin(30), SmartRule.PlaysAtLeast(3)), sort = SmartSort.MostPlayed, limit = 50),
     )
 }
 

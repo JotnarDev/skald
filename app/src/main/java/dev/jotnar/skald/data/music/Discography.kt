@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.io.writeAtomic
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +48,7 @@ data class Discography(
         get() = KINDS.mapNotNull { (k, label) -> summary[k]?.takeIf { it.total > 0 }?.let { label to it } }
 
     companion object {
-        val KINDS = listOf("studio" to "Studio", "ep" to "EPs", "single" to "Singles", "live" to "Live", "compilation" to "Compilations", "other" to "Other")
+        val KINDS get() = listOf("studio" to str(R.string.studio), "ep" to str(R.string.eps), "single" to str(R.string.singles), "live" to str(R.string.live), "compilation" to str(R.string.compilations), "other" to str(R.string.other))
     }
 }
 
@@ -71,12 +73,12 @@ data class ReleaseGroup(
     /** "Album", "EP", "Live album"… para "1998 · Album". */
     val kindLabel: String
         get() = when (kind) {
-            "studio" -> "Album"
+            "studio" -> str(R.string.album)
             "ep" -> "EP"
-            "single" -> "Single"
-            "live" -> "Live album"
-            "compilation" -> "Compilation"
-            else -> (secondary.firstOrNull() ?: type).ifBlank { "Release" }
+            "single" -> str(R.string.single)
+            "live" -> str(R.string.live_album)
+            "compilation" -> str(R.string.compilation)
+            else -> (secondary.firstOrNull() ?: type).ifBlank { str(R.string.release) }
         }
 
     val musicbrainzUrl get() = "https://musicbrainz.org/release-group/$id"

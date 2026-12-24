@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.l10n.plural
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -61,8 +63,8 @@ data class ReplaySlide(
 /** "6 hours", "1 hour" o "25 minutes". */
 internal fun listened(sec: Double): Pair<String, String> {
     val minutes = (sec / 60).toInt()
-    return if (minutes < 60) "$minutes" to (if (minutes == 1) "minute" else "minutes")
-    else "${minutes / 60}" to (if (minutes < 120) "hour" else "hours")
+    return if (minutes < 60) "$minutes" to (plural(R.plurals.minutes_word, minutes))
+    else "${minutes / 60}" to (plural(R.plurals.hours_word, minutes / 60))
 }
 
 /** Radio de la mancha de borde ondulado en el ángulo [a] (radianes), como fracción del radio base. */
@@ -82,15 +84,15 @@ suspend fun shareReplay(context: Context, s: ReplaySummary, covers: Map<String, 
         }
     }
     val text = buildString {
-        append("My Skald Replay · ${s.name.replaceFirstChar { it.uppercase() }}: ${Replay.number(s.minutes)} minutes listened")
-        s.topArtists.firstOrNull()?.let { append(". Top artist: ${it.name}") }
+        append(str(R.string.my_skald_replay_minutes_listened, s.name.replaceFirstChar { it.uppercase() }, Replay.number(s.minutes)))
+        s.topArtists.firstOrNull()?.let { append(str(R.string.top_artist_2, it.name)) }
         append(".")
     }
     val send = Intent(Intent.ACTION_SEND).setType("image/png")
         .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TEXT, text)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri("Skald Replay", uri)
-    context.startActivity(Intent.createChooser(send, "Share your Replay").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    send.clipData = ClipData.newRawUri(str(R.string.skald_replay_2), uri)
+    context.startActivity(Intent.createChooser(send, str(R.string.share_your_replay)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
 }
 
 /** Un bloque del resumen: su alto y cómo se pinta desde una altura dada. */
@@ -177,27 +179,27 @@ private class ReplayArt(private val context: Context, private val c: ColorScheme
 
         val blocks = mutableListOf<Block>()
         blocks += Block(208) { y ->
-            line("Skald Replay", 64f, y, text(46f, 700, c.primary))
+            line(str(R.string.skald_replay_2), 64f, y, text(46f, 700, c.primary))
             line(s.name.replaceFirstChar { it.uppercase() }, 60f, y + 62, text(120f, 850, c.onSurface), 940f)
         }
         blocks += Block(340) { y ->
             round(48f, y, 984f, 340f, 56f, c.primary)
             line(Replay.number(s.minutes), 92f, y + 36, text(196f, 850, c.onPrimary))
-            line(if (s.minutes == 1) "minute listened" else "minutes listened", 96f, y + 246, text(48f, 700, c.onPrimary))
+            line(plural(R.plurals.minutes_listened, s.minutes), 96f, y + 246, text(48f, 700, c.onPrimary))
         }
         if (artist != null) blocks += Block(248) { y ->
-            line("Top artist", 64f, y, label)
+            line(str(R.string.top_artist_3), 64f, y, label)
             cover(artistArt, 64f, y + 58, 190f, 95f)
             line(artist.name, 288f, y + 90, text(62f, 800, c.onSurface), 730f)
-            line("${Replay.number(artist.minutes)} min · ${s.artists} ${if (s.artists == 1) "artist" else "artists"} in all", 290f, y + 172, text(34f, 400, c.onSurfaceVariant))
+            line(plural(R.plurals.minutes_and_artists, s.artists, Replay.number(artist.minutes), s.artists), 290f, y + 172, text(34f, 400, c.onSurfaceVariant))
         }
         if (songs.isNotEmpty()) blocks += Block(58 + 124 * songs.size - 20) { y ->
-            line("Top songs", 64f, y, label)
+            line(str(R.string.top_songs), 64f, y, label)
             songs.forEachIndexed { i, t ->
                 val row = y + 58 + i * 124
                 line("${i + 1}", 66f, row + 24, text(46f, 850, if (i == 0) c.primary else c.onSurfaceVariant))
                 cover(songArt[i], 126f, row, 104f, 24f)
-                val plays = if (t.count == 1) "1 play" else "${t.count} plays"
+                val plays = plural(R.plurals.plays, t.count)
                 val playsPaint = text(32f, 600, c.onSurfaceVariant)
                 line(plays, 1016f, row + 34, playsPaint, 300f, Paint.Align.RIGHT)
                 val room = 1016f - 258f - playsPaint.measureText(plays) - 24f
@@ -212,7 +214,7 @@ private class ReplayArt(private val context: Context, private val c: ColorScheme
                 val w = if (peak != null) 572f else wide
                 round(48f, y, w, 336f, 48f, c.tertiaryContainer)
                 val ink = c.onTertiaryContainer
-                line(if (book.podcast) "Top podcast" else "Top book", 86f, y + 28, text(34f, 700, ink))
+                line(if (book.podcast) str(R.string.top_podcast) else str(R.string.top_book_2), 86f, y + 28, text(34f, 700, ink))
                 cover(bookArt, 86f, y + 88, 210f, 24f)
                 val used = paragraph(book.title, 322f, y + 90, (48 + w - 30 - 322).toInt(), text(40f, 750, ink), 3)
                 val (n, unit) = listened(book.sec)
@@ -222,14 +224,14 @@ private class ReplayArt(private val context: Context, private val c: ColorScheme
                 val x = if (book != null) 640f else 48f
                 val w = if (book != null) 392f else wide
                 round(x, y, w, 336f, 48f, c.surfaceContainerHigh)
-                line("Listening clock", x + 36, y + 30, text(32f, 700, c.onSurface))
+                line(str(R.string.listening_clock), x + 36, y + 30, text(32f, 700, c.onSurface))
                 val max = s.clock.maxOrNull()?.coerceAtLeast(1) ?: 1
                 val step = (w - 66f) / 24
                 s.clock.forEachIndexed { i, m ->
                     val h = (160f * m / max).coerceAtLeast(8f)
                     round(x + 34 + i * step, y + 236 - h, step * 0.68f, h, 4f, if (m >= max * 0.8f) c.primary else c.outlineVariant)
                 }
-                line("Peak at ${hourText(peak)}", x + 36, y + 262, text(30f, 400, c.onSurfaceVariant))
+                line(str(R.string.peak_at, hourText(peak)), x + 36, y + 262, text(30f, 400, c.onSurfaceVariant))
             }
         }
 
@@ -250,7 +252,7 @@ private class ReplayArt(private val context: Context, private val c: ColorScheme
         val (bitmap, canvas) = canvas()
         with(canvas) {
             val mid = W / 2f
-            line("Skald Replay · ${s.name.replaceFirstChar { it.uppercase() }}", mid, 96f, text(36f, 650, c.onSurface), align = Paint.Align.CENTER)
+            line(str(R.string.skald_replay, s.name.replaceFirstChar { it.uppercase() }), mid, 96f, text(36f, 650, c.onSurface), align = Paint.Align.CENTER)
             line(sl.lead, mid, 210f, text(64f, 800, c.onSurface), 960f, Paint.Align.CENTER)
             val blobColor = if (sl.book) c.tertiaryContainer else c.primary
             blob(mid, 770f, 450f, blobColor)

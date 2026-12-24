@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.playback
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.l10n.plural
 import dev.jotnar.skald.core.suspendRunCatching
 import android.os.Bundle
 import androidx.core.net.toUri
@@ -56,29 +58,29 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
     suspend fun children(id: String, page: Int, pageSize: Int): List<MediaItem> {
         val all = when {
             id == ROOT -> listOf(
-                folder(LISTEN, "Listen now", icon = icon(R.drawable.ic_tab_home), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
-                folder(MUSIC, "Music", icon = icon(R.drawable.ic_tab_music)),
-                folder(BOOKS, "Books", icon = icon(R.drawable.ic_tab_book), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
-                folder(PODCASTS, "Podcasts", icon = icon(R.drawable.ic_tab_podcast), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
+                folder(LISTEN, str(R.string.listen_now), icon = icon(R.drawable.ic_tab_home), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
+                folder(MUSIC, str(R.string.music), icon = icon(R.drawable.ic_tab_music)),
+                folder(BOOKS, str(R.string.books), icon = icon(R.drawable.ic_tab_book), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
+                folder(PODCASTS, str(R.string.podcasts), icon = icon(R.drawable.ic_tab_podcast), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
             )
             id == LISTEN -> listenNow()
             id == MUSIC -> buildList {
                 val s = graph.settings.sources.first()
-                if (graph.music.server.value != null || s.local) add(playable("shuffle", "Shuffle all", "Random songs from your library", null, MediaMetadata.MEDIA_TYPE_PLAYLIST))
+                if (graph.music.server.value != null || s.local) add(playable("shuffle", str(R.string.shuffle_all), str(R.string.random_songs_from_your_library), null, MediaMetadata.MEDIA_TYPE_PLAYLIST))
                 if (graph.music.server.value != null) {
-                    add(folder(RECENT, "Recently played", childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
-                    add(folder(ADDED, "Recently added", childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
-                    add(folder(PLAYLISTS, "Playlists"))
+                    add(folder(RECENT, str(R.string.recently_played), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                    add(folder(ADDED, str(R.string.recently_added), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                    add(folder(PLAYLISTS, str(R.string.playlists)))
                 }
-                add(folder(ALBUMS, "Albums", childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
-                add(folder(ARTISTS, "Artists"))
+                add(folder(ALBUMS, str(R.string.albums), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                add(folder(ARTISTS, str(R.string.artists)))
             }
             id == RECENT -> graph.music.recentlyPlayed(40).map(::albumItem)
             id == ADDED -> graph.music.recentlyAdded(40).map(::albumItem)
             id == ALBUMS -> graph.music.albums(SourceFilter.All, graph.settings.sources.first().local).map(::albumItem)
             id == ARTISTS -> graph.music.artists(SourceFilter.All, graph.settings.sources.first().local).map(::artistItem)
             id == PLAYLISTS -> graph.music.playlists().map { p ->
-                folder("playlist:${p.id}", p.name, if (p.songCount == 1) "1 song" else "${p.songCount} songs", p.cover,
+                folder("playlist:${p.id}", p.name, plural(R.plurals.songs, p.songCount), p.cover,
                     type = MediaMetadata.MEDIA_TYPE_PLAYLIST, childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
             }
             id.startsWith("playlist:") -> graph.music.playlist(id.removePrefix("playlist:"))?.let { d ->
@@ -101,25 +103,25 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
     private suspend fun listenNow(): List<MediaItem> = buildList {
         val cont = suspendRunCatching { graph.books.continueListening() }.getOrDefault(emptyList())
         val last = graph.history.load()
-        val continueItems = cont.mapNotNull { spokenItem(it, "Continue listening") }.toMutableList()
+        val continueItems = cont.mapNotNull { spokenItem(it, str(R.string.continue_listening)) }.toMutableList()
         last?.current?.let { t ->
-            continueItems.add(0, playable("lastmusic", t.title, t.artist, t.cover, MediaMetadata.MEDIA_TYPE_MUSIC, group = "Continue listening"))
+            continueItems.add(0, playable("lastmusic", t.title, t.artist, t.cover, MediaMetadata.MEDIA_TYPE_MUSIC, group = str(R.string.continue_listening)))
         }
         addAll(continueItems.take(10))
         graph.downloads.groups.value.filter { it.complete }.take(10).forEach { g ->
             add(playable("dl:${g.group}", g.title, g.subtitle, g.cover,
                 if (g.kind == "album") MediaMetadata.MEDIA_TYPE_ALBUM else if (g.kind == "book") MediaMetadata.MEDIA_TYPE_AUDIO_BOOK else MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE,
-                group = "Downloaded"))
+                group = str(R.string.downloaded)))
         }
         suspendRunCatching { graph.books.newEpisodes().take(8) }.getOrDefault(emptyList()).forEach { n ->
-            spokenItem(n, "New episodes")?.let(::add)
+            spokenItem(n, str(R.string.new_episodes))?.let(::add)
         }
     }
 
     private suspend fun books(): List<MediaItem> {
         val all = suspendRunCatching { graph.books.books() }.getOrDefault(emptyList())
         val started = all.filter { (it.progress?.currentSec ?: 0.0) > 0 && it.progress?.finished != true }.sortedByDescending { it.progress?.updatedAt ?: 0 }
-        return started.map { bookItem(it, "Continue listening") } + all.map { bookItem(it, "All audiobooks") }.distinctBy { it.mediaId }
+        return started.map { bookItem(it, str(R.string.continue_listening)) } + all.map { bookItem(it, str(R.string.all_audiobooks)) }.distinctBy { it.mediaId }
             .filterNot { item -> started.any { "book:${it.id}" == item.mediaId } }
     }
 
@@ -163,7 +165,7 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
             .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_ALBUM).build()
     ).build()
 
-    private fun artistItem(a: Artist) = folder("artist:${a.id}", a.name, if (a.albumCount == 1) "1 album" else "${a.albumCount} albums", a.cover,
+    private fun artistItem(a: Artist) = folder("artist:${a.id}", a.name, plural(R.plurals.albums, a.albumCount), a.cover,
         type = MediaMetadata.MEDIA_TYPE_ARTIST, childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
 
     private fun trackItem(albumId: String, t: Track) = playable("track:$albumId|${t.id}", t.title, t.artist, t.cover, MediaMetadata.MEDIA_TYPE_MUSIC)
@@ -191,7 +193,7 @@ class LibraryTree(private val graph: AppGraph, private val packageName: String, 
         return buildList {
             music?.tracks?.take(10)?.forEach { t -> t.albumId?.let { add(trackItem(it, t)) } }
             music?.albums?.take(8)?.forEach { add(albumItem(it)) }
-            spoken?.first?.take(8)?.forEach { add(bookItem(it, "Audiobooks")) }
+            spoken?.first?.take(8)?.forEach { add(bookItem(it, str(R.string.audiobooks))) }
             spoken?.second?.take(5)?.forEach { add(podcastItem(it)) }
         }
     }

@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.content.Context
 import android.widget.Toast
@@ -59,7 +61,7 @@ class QueueSwitcher(private val context: Context, private val player: PlayerConn
     fun toMusic() {
         scope.launch {
             val last = graph.history.load()
-            if (last == null || last.tracks.isEmpty()) toast("No music to go back to") else player.resumeMusic(last)
+            if (last == null || last.tracks.isEmpty()) toast(str(R.string.no_music_to_go_back_to)) else player.resumeMusic(last)
         }
     }
 
@@ -70,10 +72,10 @@ class QueueSwitcher(private val context: Context, private val player: PlayerConn
         scope.launch {
             suspendRunCatching { graph.books.startSession(ref.itemId, ref.episodeId) }
                 .onSuccess { s ->
-                    if (s == null || s.tracks.isEmpty()) toast("This item has no playable audio.")
+                    if (s == null || s.tracks.isEmpty()) toast(str(R.string.this_item_has_no_playable_audio))
                     else player.playSession(s, graph.settings.sound(ref.itemId).first().speed)
                 }
-                .onFailure { toast("Couldn't start playback: ${it.message ?: it.javaClass.simpleName}") }
+                .onFailure { toast(str(R.string.couldnt_start_playback_2, it.message ?: it.javaClass.simpleName)) }
             starting = null
         }
     }
@@ -95,8 +97,8 @@ fun QueueSwitch(music: Boolean, podcast: Boolean, onMusic: () -> Unit, onSpoken:
     val c = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(21.dp), color = c.surfaceContainerHighest) {
         Row(Modifier.padding(3.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Segment("Music", Icons.Rounded.MusicNote, music) { if (!music) onMusic() }
-            Segment(if (podcast) "Podcast" else "Book", if (podcast) Icons.Rounded.Podcasts else Icons.AutoMirrored.Rounded.MenuBook, !music) { if (music) onSpoken() }
+            Segment(str(R.string.music), Icons.Rounded.MusicNote, music) { if (!music) onMusic() }
+            Segment(if (podcast) str(R.string.podcast) else str(R.string.book), if (podcast) Icons.Rounded.Podcasts else Icons.AutoMirrored.Rounded.MenuBook, !music) { if (music) onSpoken() }
         }
     }
 }
@@ -124,14 +126,14 @@ fun UpNextItems(ref: SpokenRef, onDone: () -> Unit) {
     val queue = context.graph.spoken
     val c = MaterialTheme.colorScheme
     androidx.compose.material3.DropdownMenuItem(
-        text = { Text("Play next", color = c.primary) },
+        text = { Text(str(R.string.play_next), color = c.primary) },
         leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null, tint = c.primary) },
-        onClick = { onDone(); queue.add(ref, next = true); Toast.makeText(context, "Plays next", Toast.LENGTH_SHORT).show() },
+        onClick = { onDone(); queue.add(ref, next = true); Toast.makeText(context, str(R.string.plays_next), Toast.LENGTH_SHORT).show() },
     )
     androidx.compose.material3.DropdownMenuItem(
-        text = { Text("Add to Up next", color = c.primary) },
+        text = { Text(str(R.string.add_to_up_next), color = c.primary) },
         leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, tint = c.primary) },
-        onClick = { onDone(); queue.add(ref, next = false); Toast.makeText(context, "Added to Up next", Toast.LENGTH_SHORT).show() },
+        onClick = { onDone(); queue.add(ref, next = false); Toast.makeText(context, str(R.string.added_to_up_next), Toast.LENGTH_SHORT).show() },
     )
 }
 
@@ -141,7 +143,7 @@ fun UpNextMenu(ref: SpokenRef) {
     var open by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.Box {
         androidx.compose.material3.IconButton(onClick = { open = true }) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = "More", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) { UpNextItems(ref) { open = false } }
     }

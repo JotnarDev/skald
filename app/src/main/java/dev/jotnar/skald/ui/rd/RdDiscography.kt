@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.l10n.L10n
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,7 +84,7 @@ import dev.jotnar.skald.ui.setup.pressScale
 fun discographyLabel(d: Discography?): String? {
     val s = d?.studio ?: return null
     if (s.total <= 0) return null
-    return if (s.have >= s.total) "Complete discography" else "Discography ${s.have}/${s.total}"
+    return if (s.have >= s.total) str(R.string.complete_discography) else str(R.string.discography, s.have, s.total)
 }
 
 /** Píldora pequeña bajo "N albums · N songs": la discografía, y abre "More info". */
@@ -92,7 +95,7 @@ fun DiscographyBadge(d: Discography, onClick: () -> Unit, modifier: Modifier = M
     val complete = d.studio.have >= d.studio.total
     Row(
         modifier.heightIn(min = 32.dp).clip(CircleShape).background(if (complete) c.secondaryContainer else c.s2)
-            .clickable(onClickLabel = "Discography", role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = str(R.string.discography_2), role = Role.Button, onClick = onClick)
             .padding(start = 10.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -142,15 +145,15 @@ fun MissingTile(g: ReleaseGroup, artist: String, onClick: () -> Unit, width: Dp 
     val copy = {
         val text = albumCommand(g.title, artist)
         val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-        cm?.setPrimaryClip(android.content.ClipData.newPlainText("Album", text))
+        cm?.setPrimaryClip(android.content.ClipData.newPlainText(str(R.string.album), text))
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        android.widget.Toast.makeText(context, "Copied $text", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, str(R.string.copied, text), android.widget.Toast.LENGTH_SHORT).show()
     }
     Column(
         Modifier.width(width).graphicsLayer { scaleX = scale; scaleY = scale }
             .semantics {
-                onClick("Details") { onClick(); true }
-                onLongClick("Copy /album command") { copy(); true }
+                onClick(str(R.string.details)) { onClick(); true }
+                onLongClick(str(R.string.copy_album_command)) { copy(); true }
             }
             .pointerInput(g.id, artist) {
                 var fired = false
@@ -191,14 +194,12 @@ fun MissingTile(g: ReleaseGroup, artist: String, onClick: () -> Unit, width: Dp 
 /** "1998 · Album", o la fecha completa si aún no ha salido ("Mar 20, 2026 · Album"). */
 fun releaseSubtitle(g: ReleaseGroup) = listOfNotNull((if (g.upcoming) prettyDate(g.date) else g.year).ifBlank { null }, g.kindLabel).joinToString(" · ")
 
-private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
 /** "2026-03-20" → "Mar 20, 2026"; "2026-03" → "Mar 2026"; "2026" se queda igual. */
 fun prettyDate(date: String): String {
     val p = date.split('-')
-    val m = p.getOrNull(1)?.toIntOrNull()?.let { MONTHS.getOrNull(it - 1) } ?: return date
+    val m = p.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 }?.let { java.time.Month.of(it).getDisplayName(java.time.format.TextStyle.SHORT, L10n.locale) } ?: return date
     val d = p.getOrNull(2)?.toIntOrNull()
-    return if (d != null) "$m $d, ${p[0]}" else "$m ${p[0]}"
+    return if (d != null) str(R.string.date_day_month_year, m, d, p[0]) else "$m ${p[0]}"
 }
 
 /** Hoja pequeña de un álbum que falta: portada grande, título, fecha, tipo y el enlace a MusicBrainz. */
@@ -224,7 +225,7 @@ fun ReleaseSheet(g: ReleaseGroup, onDismiss: () -> Unit) {
                 style = rd(15), color = c.onv, modifier = Modifier.padding(top = 4.dp),
             )
             Text(
-                if (g.upcoming) "Not out yet" else "Not in your library",
+                if (g.upcoming) str(R.string.not_out_yet) else str(R.string.not_in_your_library),
                 style = rd(13, 600), color = if (g.upcoming) c.primary else c.onv, modifier = Modifier.padding(top = 10.dp),
             )
             val source = remember { MutableInteractionSource() }
@@ -236,7 +237,7 @@ fun ReleaseSheet(g: ReleaseGroup, onDismiss: () -> Unit) {
             ) {
                 Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(20.dp))
-                    Text("Open on MusicBrainz", style = rd(16, 650))
+                    Text(str(R.string.open_on_musicbrainz), style = rd(16, 650))
                 }
             }
         }
@@ -252,10 +253,10 @@ fun DiscographyCard(d: Discography, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.s2).padding(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Rounded.LibraryMusic, null, tint = c.onv, modifier = Modifier.size(16.dp))
-            Text("Discography", style = rd(12, 600), color = c.onv, modifier = Modifier.weight(1f))
+            Text(str(R.string.discography_2), style = rd(12, 600), color = c.onv, modifier = Modifier.weight(1f))
             discographyLabel(d)?.takeIf { d.studio.have >= d.studio.total }?.let {
                 Icon(Icons.Rounded.CheckCircle, null, tint = c.primary, modifier = Modifier.size(16.dp))
-                Text("Complete", style = rd(12, 650), color = c.primary)
+                Text(str(R.string.complete), style = rd(12, 650), color = c.primary)
             }
         }
         rows.forEach { (label, n) ->

@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.music
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -83,7 +85,7 @@ fun AlbumScreen(vm: AlbumViewModel, onBack: () -> Unit, onArtist: (String) -> Un
             topBar = {
                 TopAppBar(
                     title = {},
-                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
+                    navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) } },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 )
             },
@@ -122,7 +124,7 @@ private fun AlbumContent(d: AlbumDetail, padding: PaddingValues, onArtist: (Stri
                     modifier = Modifier.padding(top = 4.dp).rise(rest.value, px).clickable(enabled = d.album.artistId != null) { d.album.artistId?.let(onArtist) },
                 )
                 Text(
-                    listOfNotNull(d.album.year?.toString(), "${d.tracks.size} songs", formatLong((d.tracks.sumOf { it.durationMs } / 1000).toInt())).joinToString(" · "),
+                    listOfNotNull(d.album.year?.toString(), str(R.string.songs_2, d.tracks.size), formatLong((d.tracks.sumOf { it.durationMs } / 1000).toInt())).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp).rise(rest.value, px),
                 )
@@ -134,23 +136,23 @@ private fun AlbumContent(d: AlbumDetail, padding: PaddingValues, onArtist: (Stri
                 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                 androidx.compose.foundation.layout.FlowRow(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(if (fromServer) 8.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = { player.play(d.tracks) }, contentPadding = pad, modifier = Modifier.height(52.dp).width(if (fromServer) 96.dp else 150.dp)) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Play", maxLines = 1)
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(str(R.string.play), maxLines = 1)
                     }
                     FilledTonalButton(onClick = { player.play(d.tracks, shuffled = true) }, contentPadding = pad, modifier = Modifier.height(52.dp).width(if (fromServer) 112.dp else 150.dp)) {
-                        Icon(Icons.Rounded.Shuffle, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Shuffle", maxLines = 1)
+                        Icon(Icons.Rounded.Shuffle, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(str(R.string.shuffle), maxLines = 1)
                     }
                     if (fromServer) FilledTonalButton(onClick = { startMix(MixSeed(d.album.id, d.album.title, d.album.artist)) }, contentPadding = pad, modifier = Modifier.height(52.dp).width(88.dp)) {
-                        Icon(Icons.Rounded.Radio, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Mix", maxLines = 1)
+                        Icon(Icons.Rounded.Radio, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(str(R.string.mix), maxLines = 1)
                     }
                     if (fromServer) dev.jotnar.skald.ui.components.DownloadButton(
-                        dev.jotnar.skald.data.downloads.Downloads.albumGroup(d.album.id), "this album",
+                        dev.jotnar.skald.data.downloads.Downloads.albumGroup(d.album.id), str(R.string.this_album),
                     ) { downloads?.downloadAlbum(d) }
                 }
             }
         }
         itemsIndexed(d.tracks, key = { _, t -> t.id }) { i, t ->
             if (multiDisc && (i == 0 || d.tracks[i - 1].disc != t.disc)) {
-                Text("Disc ${t.disc}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
+                Text(str(R.string.disc, t.disc), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
             }
             Box(Modifier.rise(rest.value, px)) {
                 TrackRow(t, playing = player.current?.id == t.id, isPlayingNow = player.isPlaying, showCover = false, onClick = { player.play(d.tracks, i) }, onArtist = onArtist)
@@ -183,24 +185,24 @@ private fun AlbumTv(d: AlbumDetail, onArtist: (String) -> Unit) {
             Text(d.album.title, fontFamily = GoogleSans, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight(700), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 16.dp))
             Text(d.album.artist, fontFamily = GoogleSans, fontSize = 15.sp, color = c.primary, modifier = Modifier.padding(top = 4.dp))
             Text(
-                listOfNotNull(d.album.year?.toString(), "${d.tracks.size} songs", formatLong((d.tracks.sumOf { it.durationMs } / 1000).toInt())).joinToString(" · "),
+                listOfNotNull(d.album.year?.toString(), str(R.string.songs_2, d.tracks.size), formatLong((d.tracks.sumOf { it.durationMs } / 1000).toInt())).joinToString(" · "),
                 fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
             )
             val fromServer = d.album.id.startsWith(dev.jotnar.skald.data.music.SRV)
             val startMix = rememberStartMix()
             Row(Modifier.padding(top = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = { player.play(d.tracks) }, modifier = Modifier.height(44.dp).focusRequester(playFocus)) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Play")
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(str(R.string.play))
                 }
-                androidx.compose.material3.FilledTonalIconButton(onClick = { player.play(d.tracks, shuffled = true) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle") }
-                if (fromServer) androidx.compose.material3.FilledTonalIconButton(onClick = { startMix(MixSeed(d.album.id, d.album.title, d.album.artist)) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.Radio, contentDescription = "Mix") }
-                if (d.album.artistId != null) androidx.compose.material3.FilledTonalIconButton(onClick = { onArtist(d.album.artistId) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.Person, contentDescription = "Artist") }
+                androidx.compose.material3.FilledTonalIconButton(onClick = { player.play(d.tracks, shuffled = true) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.Shuffle, contentDescription = str(R.string.shuffle)) }
+                if (fromServer) androidx.compose.material3.FilledTonalIconButton(onClick = { startMix(MixSeed(d.album.id, d.album.title, d.album.artist)) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.Radio, contentDescription = str(R.string.mix)) }
+                if (d.album.artistId != null) androidx.compose.material3.FilledTonalIconButton(onClick = { onArtist(d.album.artistId) }, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.Person, contentDescription = str(R.string.artist_2)) }
             }
         }
         LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 28.dp), contentPadding = PaddingValues(bottom = 32.dp)) {
             itemsIndexed(d.tracks, key = { _, t -> t.id }) { i, t ->
                 if (multiDisc && (i == 0 || d.tracks[i - 1].disc != t.disc)) {
-                    Text("Disc ${t.disc}", fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 6.dp))
+                    Text(str(R.string.disc, t.disc), fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 6.dp))
                 }
                 TvTrackRow(t, i + 1, playing = player.current?.id == t.id, isPlaying = player.isPlaying,
                     modifier = if (i == playIndex) Modifier.focusRequester(trackFocus) else Modifier) { player.play(d.tracks, i) }

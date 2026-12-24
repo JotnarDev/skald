@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.main
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.material.icons.outlined.LockOpen
 import dev.jotnar.skald.core.net.ServerUrl
 import androidx.compose.animation.AnimatedContent
@@ -69,8 +71,8 @@ import dev.jotnar.skald.ui.theme.LocalSkaldColors
 /** Línea de la tarjeta de Ajustes: por qué dirección se llega ahora ("Home · 192.168.1.10:4533"). */
 fun routeLine(route: Route?, fallback: String): Pair<String, ImageVector?> {
     if (route?.away == null) return fallback to null
-    return if (route.using == Which.Away) "Away · ${route.away.hostPort()}" to Icons.Outlined.VpnLock
-    else "Home · ${route.home.hostPort()}" to Icons.Outlined.Home
+    return if (route.using == Which.Away) str(R.string.away, route.away.hostPort()) to Icons.Outlined.VpnLock
+    else str(R.string.home, route.home.hostPort()) to Icons.Outlined.Home
 }
 
 /**
@@ -101,23 +103,23 @@ fun ConnectionSheet(
                     Icon(icon, contentDescription = null, tint = onContainer)
                 }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text("Connection", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight(600)))
+                    Text(str(R.string.connection), style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight(600)))
                     Text(subtitle, fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box {
                     var open by remember { mutableStateOf(false) }
-                    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                    IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.more)) }
                     DropdownMenu(expanded = open, onDismissRequest = { open = false }) { menu { open = false } }
                 }
             }
-            Text("Use", fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(600), color = c.primary, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 6.dp))
-            ModeRow(Icons.Rounded.SwapHoriz, "Automatic", "Home when it answers, away otherwise", mode == AddressMode.Auto, enabled = true, status = null) { onMode(AddressMode.Auto) }
+            Text(str(R.string.use), fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(600), color = c.primary, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 6.dp))
+            ModeRow(Icons.Rounded.SwapHoriz, str(R.string.automatic), str(R.string.home_when_it_answers_away_otherwise), mode == AddressMode.Auto, enabled = true, status = null) { onMode(AddressMode.Auto) }
             ModeRow(
-                Icons.Outlined.Home, "Home address", route?.home?.hostPort() ?: "—", mode == AddressMode.Home, enabled = hasAway,
+                Icons.Outlined.Home, str(R.string.home_address), route?.home?.hostPort() ?: "—", mode == AddressMode.Home, enabled = hasAway,
                 status = route?.let { status(it.homeProbe, it.using == Which.Home, it.checking) },
             ) { onMode(AddressMode.Home) }
             ModeRow(
-                Icons.Outlined.VpnLock, "Away address", route?.away?.hostPort() ?: "Not set · add one in Edit addresses", mode == AddressMode.Away, enabled = hasAway,
+                Icons.Outlined.VpnLock, str(R.string.away_address), route?.away?.hostPort() ?: str(R.string.not_set_add_one_in_edit), mode == AddressMode.Away, enabled = hasAway,
                 status = route?.takeIf { hasAway }?.let { status(it.awayProbe, it.using == Which.Away, it.checking) },
             ) { onMode(AddressMode.Away) }
             cleartextWarning(route, legacyAuth)?.let { warning ->
@@ -135,16 +137,16 @@ fun ConnectionSheet(
             ) {
                 Icon(Icons.Outlined.Info, contentDescription = null, tint = c.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Text(
-                    "Skald checks both when you open it or your network changes. Music that is playing keeps playing.",
+                    str(R.string.skald_checks_both_when_you_open),
                     fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.onSurfaceVariant,
                 )
             }
             Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = onCheck, modifier = Modifier.weight(1f).height(52.dp)) {
-                    Text("Check now", fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(550))
+                    Text(str(R.string.check_now), fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(550))
                 }
                 Button(onClick = onEdit, modifier = Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary)) {
-                    Text("Edit addresses", fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(600))
+                    Text(str(R.string.edit_addresses), fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(600))
                 }
             }
         }
@@ -154,11 +156,11 @@ fun ConnectionSheet(
 private data class Status(val text: String, val ok: Boolean)
 
 private fun status(p: Probe?, inUse: Boolean, checking: Boolean): Status? = when {
-    p == null && checking -> Status("Checking…", false)
+    p == null && checking -> Status(str(R.string.checking), false)
     p == null -> null
-    p.ok && inUse -> Status("In use · ${p.ms} ms", true)
-    p.ok -> Status("Reachable · ${p.ms} ms", true)
-    else -> Status("No reply", false)
+    p.ok && inUse -> Status(str(R.string.in_use_ms, p.ms), true)
+    p.ok -> Status(str(R.string.reachable_ms, p.ms), true)
+    else -> Status(str(R.string.no_reply), false)
 }
 
 @Composable
@@ -193,8 +195,8 @@ internal fun cleartextWarning(route: Route?, legacyAuth: Boolean): String? {
     val url = route?.active ?: return null
     return when {
         url.isHttps -> null
-        legacyAuth -> "Not encrypted, and this server only takes the old sign-in: your password can be read on the way."
-        ServerUrl.needsCleartextWarning(url) -> "Not encrypted: anyone on the way can read what you send. Use an https address or a VPN."
+        legacyAuth -> str(R.string.not_encrypted_and_this_server_only)
+        ServerUrl.needsCleartextWarning(url) -> str(R.string.not_encrypted_anyone_on_the_way)
         else -> null
     }
 }

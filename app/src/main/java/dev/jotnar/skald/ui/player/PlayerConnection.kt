@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.content.ComponentName
 import android.content.Context
@@ -179,7 +181,7 @@ class PlayerConnection(private val context: Context) {
 
     // --- Temporizador ---
     private fun sleepCommand(args: Bundle) = run { sendCustomCommand(Sleep.setCommand, args) }
-    fun sleepIn(minutes: Int) = sleepCommand(Bundle().apply { putString(Sleep.MODE, "minutes"); putInt(Sleep.MINUTES, minutes) })
+    fun sleepIn(minutes: Int) = sleepCommand(Bundle().apply { putString(Sleep.MODE, str(R.string.minutes)); putInt(Sleep.MINUTES, minutes) })
     fun sleepAtEndOfTrack() = sleepCommand(Bundle().apply { putString(Sleep.MODE, "track") })
     fun sleepAtChapterEnd(endSec: Double) = sleepCommand(Bundle().apply { putString(Sleep.MODE, "chapter"); putDouble(Sleep.CHAPTER_END, endSec) })
     fun cancelSleep() = run { sendCustomCommand(Sleep.cancelCommand, Bundle.EMPTY) }
@@ -303,7 +305,7 @@ sealed interface SleepState {
     data class EndOfChapter(val endSec: Double) : SleepState
     companion object {
         fun from(b: Bundle): SleepState? = when (b.getString(Sleep.MODE)) {
-            "minutes" -> Minutes(b.getLong(Sleep.ENDS_AT))
+            str(R.string.minutes) -> Minutes(b.getLong(Sleep.ENDS_AT))
             "track" -> EndOfTrack
             "chapter" -> EndOfChapter(b.getDouble(Sleep.CHAPTER_END))
             else -> null

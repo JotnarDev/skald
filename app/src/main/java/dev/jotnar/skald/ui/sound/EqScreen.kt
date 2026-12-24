@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.sound
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,7 +97,7 @@ private const val F_MIN = 20.0
 private const val F_MAX = 20_000.0
 private const val DB = 15.0
 
-fun hzText(f: Double) = if (f >= 1000) "${"%.1f".format(f / 1000).removeSuffix(".0")} kHz" else "${f.roundToInt()} Hz"
+fun hzText(f: Double) = if (f >= 1000) "${"%.1f".format(f / 1000).removeSuffix(".0")} kHz" else str(R.string.hz, f.roundToInt())
 fun dbText(v: Double) = (if (v > 0) "+" else if (v < 0) "−" else "") + "%.1f dB".format(abs(v))
 
 /** Ecualizador paramétrico (lienzo "Equalizer", aprobado). Al tocar un ajuste que no es "Custom" se crea "Custom" a partir de él. */
@@ -110,13 +112,13 @@ fun EqScreen(graph: AppGraph, onBack: () -> Unit, onDevices: () -> Unit) {
     var preamp by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<EqPreset?>(null) }
     fun edit(p: EqPreset) {
-        graph.eq.save(if (p.id == Presets.CUSTOM) p else p.copy(id = Presets.CUSTOM, name = "Custom", source = null))
+        graph.eq.save(if (p.id == Presets.CUSTOM) p else p.copy(id = Presets.CUSTOM, name = str(R.string.custom), source = null))
     }
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Equalizer") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
+            title = { Text(str(R.string.equalizer)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) } },
             actions = { Switch(checked = state.enabled, onCheckedChange = graph.eq::setEnabled, modifier = Modifier.padding(end = 16.dp)) },
         )
     }) { padding ->
@@ -128,15 +130,15 @@ fun EqScreen(graph: AppGraph, onBack: () -> Unit, onDevices: () -> Unit) {
                         Icon(Icons.Rounded.Headphones, null, tint = c.primary)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(preset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(preset.source ?: "Preset", device?.let { "on ${it.name}" }).joinToString(" · "),
+                            Text(listOfNotNull(preset.source ?: str(R.string.preset), device?.let { str(R.string.on_device, deviceText(it.name)) }).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Icon(Icons.Rounded.Search, contentDescription = "Find your headphones", tint = c.onSurfaceVariant)
+                        Icon(Icons.Rounded.Search, contentDescription = str(R.string.find_your_headphones), tint = c.onSurfaceVariant)
                     }
                 }
                 // La salida actual tiene su propio ajuste: lo de aquí no suena ahora.
                 if (device?.eq != null) Text(
-                    "${device.name} uses ${if (device.eq == DeviceProfile.OFF) "no equalizer" else state.preset(device.eq)?.name ?: "its own setting"}. Change it in Sound by device.",
+                    str(R.string.device_uses, deviceText(device.name), if (device.eq == DeviceProfile.OFF) str(R.string.no_equalizer) else state.preset(device.eq)?.name ?: str(R.string.its_own_setting)),
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).clickable(onClick = onDevices),
                 )
@@ -158,7 +160,7 @@ fun EqScreen(graph: AppGraph, onBack: () -> Unit, onDevices: () -> Unit) {
                         )
                     }
                     item(key = "find") {
-                        FilterChip(selected = false, onClick = { search = true }, label = { Text("Find headphones") }, leadingIcon = { Icon(Icons.Rounded.Search, null, Modifier.size(18.dp)) })
+                        FilterChip(selected = false, onClick = { search = true }, label = { Text(str(R.string.find_headphones)) }, leadingIcon = { Icon(Icons.Rounded.Search, null, Modifier.size(18.dp)) })
                     }
                 }
             }
@@ -166,16 +168,16 @@ fun EqScreen(graph: AppGraph, onBack: () -> Unit, onDevices: () -> Unit) {
                 ListItem(
                     modifier = Modifier.clickable { preamp = true },
                     leadingContent = { Icon(Icons.Rounded.Tune, null) },
-                    headlineContent = { Text("Preamp") },
-                    supportingContent = { Text("Keeps the boosts from clipping") },
+                    headlineContent = { Text(str(R.string.preamp)) },
+                    supportingContent = { Text(str(R.string.keeps_the_boosts_from_clipping)) },
                     trailingContent = { Text(dbText(preset.preamp), style = MaterialTheme.typography.bodyMedium) },
                 )
             }
             item(key = "filters-h") {
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Filters", style = MaterialTheme.typography.titleSmall, color = c.primary, modifier = Modifier.weight(1f))
+                    Text(str(R.string.filters), style = MaterialTheme.typography.titleSmall, color = c.primary, modifier = Modifier.weight(1f))
                     // Los del usuario (Custom, AutoEq, archivos) se pueden borrar.
-                    if (Presets.builtIn.none { it.id == preset.id }) TextButton(onClick = { deleting = preset }) { Text("Delete ${preset.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    if (Presets.builtIn.none { it.id == preset.id }) TextButton(onClick = { deleting = preset }) { Text(str(R.string.delete_4, preset.name), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
             // Ordenados por frecuencia (los índices siguen siendo los del ajuste).
@@ -189,11 +191,11 @@ fun EqScreen(graph: AppGraph, onBack: () -> Unit, onDevices: () -> Unit) {
             }
             if (preset.filters.size < 10) item(key = "add") {
                 TextButton(onClick = { editing = -1 }, modifier = Modifier.padding(start = 12.dp)) {
-                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Text("Add filter", Modifier.padding(start = 6.dp))
+                    Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Text(str(R.string.add_filter), Modifier.padding(start = 6.dp))
                 }
             }
             item(key = "note") {
-                Text("Drag a point to change it. Applies to music, books and podcasts.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                Text(str(R.string.drag_a_point_to_change_it), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             }
         }
@@ -212,9 +214,9 @@ fun EqScreen(graph: AppGraph, onBack: () -> Unit, onDevices: () -> Unit) {
     deleting?.let { p ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete ${p.name}?") },
-            confirmButton = { TextButton(onClick = { graph.eq.delete(p.id); deleting = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+            title = { Text(str(R.string.delete_5, p.name)) },
+            confirmButton = { TextButton(onClick = { graph.eq.delete(p.id); deleting = null }) { Text(str(R.string.delete)) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(str(R.string.cancel)) } },
         )
     }
 }
@@ -289,7 +291,7 @@ private fun FilterDialog(f: EqFilter, canDelete: Boolean, onDismiss: () -> Unit,
     var q by remember { mutableStateOf(f.q.toFloat()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Filter") },
+        title = { Text(str(R.string.filter)) },
         text = {
             Column {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -299,21 +301,21 @@ private fun FilterDialog(f: EqFilter, canDelete: Boolean, onDismiss: () -> Unit,
                         }
                     }
                 }
-                Text("Frequency · ${hzText(10.0.pow(logF.toDouble()))}", Modifier.padding(top = 16.dp))
+                Text(str(R.string.frequency, hzText(10.0.pow(logF.toDouble()))), Modifier.padding(top = 16.dp))
                 Slider(logF, { logF = it }, valueRange = log10(F_MIN).toFloat()..log10(F_MAX).toFloat())
-                Text("Gain · ${dbText((gain * 10).roundToInt() / 10.0)}")
+                Text(str(R.string.gain, dbText((gain * 10).roundToInt() / 10.0)))
                 Slider(gain, { gain = it }, valueRange = -15f..15f)
                 Text("Q · ${"%.2f".format(q)}")
                 Slider(q, { q = it }, valueRange = 0.1f..10f)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(EqFilter(type, (10.0.pow(logF.toDouble()) * 10).roundToInt() / 10.0, (gain * 10).roundToInt() / 10.0, (q * 100).roundToInt() / 100.0)) }) { Text("Save") }
+            TextButton(onClick = { onSave(EqFilter(type, (10.0.pow(logF.toDouble()) * 10).roundToInt() / 10.0, (gain * 10).roundToInt() / 10.0, (q * 100).roundToInt() / 100.0)) }) { Text(str(R.string.save)) }
         },
         dismissButton = {
             Row {
-                if (canDelete) TextButton(onClick = onDelete) { Text("Delete") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                if (canDelete) TextButton(onClick = onDelete) { Text(str(R.string.delete)) }
+                TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) }
             }
         },
     )
@@ -324,16 +326,16 @@ private fun PreampDialog(p: EqPreset, onDismiss: () -> Unit, onSave: (Double) ->
     var v by remember { mutableStateOf(p.preamp.toFloat()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Preamp") },
+        title = { Text(str(R.string.preamp)) },
         text = {
             Column {
-                Text("Lowers everything a little so the boosts don't clip. ${dbText((v * 10).roundToInt() / 10.0)}")
+                Text(str(R.string.lowers_everything_a_little_so_the, dbText((v * 10).roundToInt() / 10.0)))
                 Slider(v, { v = it }, valueRange = -15f..0f)
-                TextButton(onClick = { v = p.safePreamp().toFloat() }) { Text("Set automatically") }
+                TextButton(onClick = { v = p.safePreamp().toFloat() }) { Text(str(R.string.set_automatically)) }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave((v * 10).roundToInt() / 10.0) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onSave((v * 10).roundToInt() / 10.0) }) { Text(str(R.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -353,22 +355,22 @@ private fun AutoEqSheet(graph: AppGraph, onDismiss: () -> Unit) {
         if (query.trim().length < 2) { results = emptyList(); return@LaunchedEffect }
         delay(300)
         loading = true; error = null
-        suspendRunCatching { graph.autoEq.search(query) }.onSuccess { results = it }.onFailure { error = "Couldn't reach AutoEq: ${it.message ?: it.javaClass.simpleName}" }
+        suspendRunCatching { graph.autoEq.search(query) }.onSuccess { results = it }.onFailure { error = str(R.string.couldnt_reach_autoeq, it.message ?: it.javaClass.simpleName) }
         loading = false
     }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         val text = suspendRunCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull()
-        val name = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.removeSuffix(" ParametricEQ")?.takeIf { it.isNotBlank() } ?: "Imported"
-        val p = text?.let { parseParametricEq(it, "file:$name", name, "File") }
-        if (p == null) Toast.makeText(context, "That file has no filters", Toast.LENGTH_SHORT).show()
-        else { graph.eq.save(p); Toast.makeText(context, "Using $name", Toast.LENGTH_SHORT).show(); onDismiss() }
+        val name = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')?.removeSuffix(" ParametricEQ")?.takeIf { it.isNotBlank() } ?: str(R.string.imported)
+        val p = text?.let { parseParametricEq(it, "file:$name", name, str(R.string.file)) }
+        if (p == null) Toast.makeText(context, str(R.string.that_file_has_no_filters), Toast.LENGTH_SHORT).show()
+        else { graph.eq.save(p); Toast.makeText(context, str(R.string.using, name), Toast.LENGTH_SHORT).show(); onDismiss() }
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth()) {
-            Text("Find your headphones", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
+            Text(str(R.string.find_your_headphones), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
             OutlinedTextField(
-                value = query, onValueChange = { query = it }, singleLine = true, placeholder = { Text("Brand and model") },
+                value = query, onValueChange = { query = it }, singleLine = true, placeholder = { Text(str(R.string.brand_and_model)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 trailingIcon = if (loading) ({ CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }) else null,
                 shape = RoundedCornerShape(28.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
@@ -381,8 +383,8 @@ private fun AutoEqSheet(graph: AppGraph, onDismiss: () -> Unit) {
                             picking = e.path
                             scope.launch {
                                 suspendRunCatching { graph.autoEq.profile(e) }
-                                    .onSuccess { graph.eq.save(it); Toast.makeText(context, "Using ${e.name}", Toast.LENGTH_SHORT).show(); onDismiss() }
-                                    .onFailure { error = "Couldn't get that profile: ${it.message ?: it.javaClass.simpleName}" }
+                                    .onSuccess { graph.eq.save(it); Toast.makeText(context, str(R.string.using_2, e.name), Toast.LENGTH_SHORT).show(); onDismiss() }
+                                    .onFailure { error = str(R.string.couldnt_get_that_profile, it.message ?: it.javaClass.simpleName) }
                                 picking = null
                             }
                         },
@@ -397,15 +399,15 @@ private fun AutoEqSheet(graph: AppGraph, onDismiss: () -> Unit) {
                 modifier = Modifier.clickable { importer.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) },
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 leadingContent = { Icon(Icons.Rounded.UploadFile, null) },
-                headlineContent = { Text("Import a file") },
-                supportingContent = { Text("ParametricEQ.txt from AutoEq or Equalizer APO") },
+                headlineContent = { Text(str(R.string.import_a_file)) },
+                supportingContent = { Text(str(R.string.parametriceq_txt_from_autoeq_or_equalizer)) },
             )
             Row(
                 Modifier.padding(16.dp).fillMaxWidth().background(c.surfaceContainerHighest, RoundedCornerShape(16.dp)).padding(14.dp),
             ) {
                 Icon(Icons.Rounded.Public, null, tint = c.primary, modifier = Modifier.size(20.dp))
                 Text(
-                    "Profiles come from the AutoEq project on GitHub. Skald downloads the list when you search, then only the profile you pick. Nothing about you is sent.",
+                    str(R.string.profiles_come_from_the_autoeq_project),
                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp),
                 )
             }

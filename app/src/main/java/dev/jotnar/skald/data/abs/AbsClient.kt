@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.abs
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import dev.jotnar.skald.core.net.ConnectError
 import kotlinx.coroutines.Dispatchers
@@ -32,11 +34,11 @@ class AbsClient(private val http: OkHttpClient, private val json: Json) {
 
     suspend fun status(base: HttpUrl): AbsServerInfo = withContext(Dispatchers.IO) {
         val o = send(Request.Builder().url(base.resolveAbs("status")).build()) { r ->
-            if (!r.isSuccessful) throw ConnectError.NotThisServer("an Audiobookshelf server")
+            if (!r.isSuccessful) throw ConnectError.NotThisServer(str(R.string.an_audiobookshelf_server))
             r.jsonBody()
         }
         if (o["app"]?.jsonPrimitive?.content != "audiobookshelf" && o["serverVersion"] == null)
-            throw ConnectError.NotThisServer("an Audiobookshelf server")
+            throw ConnectError.NotThisServer(str(R.string.an_audiobookshelf_server))
         AbsServerInfo(
             version = o["serverVersion"]?.jsonPrimitive?.content.orEmpty(),
             authMethods = o["authMethods"]?.jsonArray?.map { it.jsonPrimitive.content } ?: listOf("local"),
@@ -81,7 +83,7 @@ class AbsClient(private val http: OkHttpClient, private val json: Json) {
             429 -> throw ConnectError.TooManyAttempts()
         }
         if (!r.isSuccessful) throw ConnectError.Server("HTTP ${r.code}")
-        val user = r.jsonBody()["user"]?.jsonObject ?: throw ConnectError.NotThisServer("an Audiobookshelf server")
+        val user = r.jsonBody()["user"]?.jsonObject ?: throw ConnectError.NotThisServer(str(R.string.an_audiobookshelf_server))
         fun s(k: String) = user[k]?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() && it != "null" }
         val access = s("accessToken") ?: s("token") ?: throw ConnectError.Server("no token in the response")
         return AbsTokens(access, s("refreshToken"), s("id").orEmpty(), s("username").orEmpty())
@@ -98,7 +100,7 @@ class AbsClient(private val http: OkHttpClient, private val json: Json) {
 
     private fun Response.jsonBody(): JsonObject =
         suspendRunCatching { json.parseToJsonElement(body.string()).jsonObject }
-            .getOrElse { throw ConnectError.NotThisServer("an Audiobookshelf server") }
+            .getOrElse { throw ConnectError.NotThisServer(str(R.string.an_audiobookshelf_server)) }
 
     @Serializable private data class LoginBody(val username: String, val password: String)
 

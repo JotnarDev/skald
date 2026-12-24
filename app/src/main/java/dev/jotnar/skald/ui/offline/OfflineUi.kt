@@ -1,5 +1,8 @@
 package dev.jotnar.skald.ui.offline
 
+import dev.jotnar.skald.l10n.str
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.plural
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,31 +69,31 @@ import dev.jotnar.skald.ui.theme.GoogleSansRounded
 import dev.jotnar.skald.ui.theme.LocalSkaldColors
 
 /** Texto de calidad: "Original" o "128 kbps". */
-fun qualityText(kbps: Int) = if (kbps <= 0) "Original" else "$kbps kbps"
+fun qualityText(kbps: Int) = if (kbps <= 0) str(R.string.original) else "$kbps kbps"
 
 /** "3 songs · 30 min", "Off"… */
 fun aheadText(songs: Int, minutes: Int): String = when {
-    songs <= 0 && minutes <= 0 -> "Off"
-    minutes <= 0 -> "$songs song${if (songs == 1) "" else "s"}"
-    songs <= 0 -> "$minutes min"
-    else -> "$songs song${if (songs == 1) "" else "s"} · $minutes min"
+    songs <= 0 && minutes <= 0 -> str(R.string.off)
+    minutes <= 0 -> plural(R.plurals.songs, songs)
+    songs <= 0 -> str(R.string.minutes_short, minutes)
+    else -> plural(R.plurals.songs, songs) + " · " + str(R.string.minutes_short, minutes)
 }
 
-fun mbText(mb: Int) = if (mb >= 1024) "${mb / 1024} GB" else "$mb MB"
+fun mbText(mb: Int) = if (mb >= 1024) str(R.string.gb, mb / 1024) else str(R.string.mb, mb)
 
 /** "just now", "40 min ago", "2 h ago", "3 d ago". */
 fun agoText(at: Long, now: Long = System.currentTimeMillis()): String {
     val min = (now - at).coerceAtLeast(0) / 60_000
     return when {
-        min < 1 -> "just now"
-        min < 60 -> "$min min ago"
-        min < 24 * 60 -> "${min / 60} h ago"
-        else -> "${min / (24 * 60)} d ago"
+        min < 1 -> str(R.string.just_now)
+        min < 60 -> str(R.string.min_ago, min)
+        min < 24 * 60 -> str(R.string.h_ago, min / 60)
+        else -> str(R.string.d_ago, min / (24 * 60))
     }
 }
 
 /** "synced 2 h ago" / "waiting to sync". */
-fun syncedText(at: Long): String = if (at <= 0) "waiting to sync" else "synced ${agoText(at)}"
+fun syncedText(at: Long): String = if (at <= 0) str(R.string.waiting_to_sync) else str(R.string.synced_ago, agoText(at))
 
 /** Barra de espacio: descargas (primario), caché (teal) y el resto. */
 @Composable
@@ -133,8 +136,8 @@ fun StorageCard(s: Storage?, modifier: Modifier = Modifier, header: Boolean = tr
     ) {
         Column(Modifier.padding(16.dp)) {
             if (header) Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
-                Text(if (s == null) "Skald storage" else "Skald uses ${size(s.downloads + s.cache)}", fontFamily = GoogleSans, fontWeight = FontWeight(600), fontSize = 15.sp, modifier = Modifier.weight(1f))
-                s?.let { Text("${size(it.free)} free on phone", fontFamily = GoogleSans, fontSize = 12.sp, color = c.onSurfaceVariant) }
+                Text(if (s == null) str(R.string.skald_storage) else str(R.string.skald_uses, size(s.downloads + s.cache)), fontFamily = GoogleSans, fontWeight = FontWeight(600), fontSize = 15.sp, modifier = Modifier.weight(1f))
+                s?.let { Text(str(R.string.free_on_phone, size(it.free)), fontFamily = GoogleSans, fontSize = 12.sp, color = c.onSurfaceVariant) }
             }
             if (s == null) StorageBar(Storage(0, 0, 0, 1))
             else {
@@ -142,9 +145,9 @@ fun StorageCard(s: Storage?, modifier: Modifier = Modifier, header: Boolean = tr
                 val teal = LocalSkaldColors.current.podcast
                 Legend(
                     listOf(
-                        "Downloads · ${size(s.downloads)}" to c.primary,
-                        (if (header) "Cache · ${size(s.cache)} of ${mbText((s.cacheLimit / (1024 * 1024)).toInt())}" else "Cache · ${size(s.cache)}") to teal,
-                        (if (header) "Free" else "${size(s.free)} free") to c.outline,
+                        str(R.string.downloads_2, size(s.downloads)) to c.primary,
+                        (if (header) str(R.string.cache_of, size(s.cache), mbText((s.cacheLimit / (1024 * 1024)).toInt())) else str(R.string.cache, size(s.cache))) to teal,
+                        (if (header) str(R.string.free) else "${size(s.free)} free") to c.outline,
                     ),
                 )
             }
@@ -167,12 +170,12 @@ private fun RadioRow(title: String, subtitle: String?, selected: Boolean, onClic
     }
 }
 
-private val QUALITIES = listOf(
-    0 to "FLAC or MP3 as stored · up to 600 MB per hour",
-    320 to "About 140 MB per hour",
-    192 to "About 85 MB per hour",
-    128 to "About 58 MB per hour · sounds close to original",
-    96 to "About 43 MB per hour",
+private val QUALITIES get() = listOf(
+    0 to str(R.string.flac_or_mp3_as_stored_up),
+    320 to str(R.string.about_140_mb_per_hour),
+    192 to str(R.string.about_85_mb_per_hour),
+    128 to str(R.string.about_58_mb_per_hour_sounds),
+    96 to str(R.string.about_43_mb_per_hour),
 )
 
 /** Lienzo "Streaming quality on mobile data" (aprobado); también para Wi-Fi. */
@@ -182,10 +185,10 @@ fun QualityDialog(mobile: Boolean, current: Int, onDismiss: () -> Unit, onPick: 
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(if (mobile) Icons.Rounded.SignalCellularAlt else Icons.Rounded.Wifi, null) },
-        title = { Text(if (mobile) "Streaming on mobile data" else "Streaming on Wi-Fi", textAlign = TextAlign.Center) },
+        title = { Text(if (mobile) str(R.string.streaming_on_mobile_data) else str(R.string.streaming_on_wi_fi), textAlign = TextAlign.Center) },
         text = {
             Column {
-                Text("Lower quality saves data. Downloads always keep the original.", style = MaterialTheme.typography.bodyMedium,
+                Text(str(R.string.lower_quality_saves_data_downloads_always), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp))
                 QUALITIES.forEach { (k, sub) -> RadioRow(qualityText(k), sub, choice == k) { choice = k } }
                 Row(
@@ -193,12 +196,12 @@ fun QualityDialog(mobile: Boolean, current: Int, onDismiss: () -> Unit, onPick: 
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(Icons.Outlined.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Seeking inside a converted song can take a moment longer.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(str(R.string.seeking_inside_a_converted_song_can), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
         confirmButton = { TextButton(onClick = { onPick(choice) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -210,23 +213,23 @@ fun AheadDialog(songs: Int, minutes: Int, onDismiss: () -> Unit, onPick: (Int, I
     var m by remember { mutableIntStateOf(minutes) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Get ahead") },
+        title = { Text(str(R.string.get_ahead)) },
         text = {
             Column {
-                Text("Saved while you listen, so music and books keep playing through tunnels and dead zones. It counts toward the cache limit.",
+                Text(str(R.string.saved_while_you_listen_so_music),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Music", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
+                Text(str(R.string.music), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0, 3, 5, 10).forEach { v -> FilterChip(selected = s == v, onClick = { s = v }, label = { Text(if (v == 0) "Off" else "Next $v") }) }
+                    listOf(0, 3, 5, 10).forEach { v -> FilterChip(selected = s == v, onClick = { s = v }, label = { Text(if (v == 0) str(R.string.off) else str(R.string.next_2, v)) }) }
                 }
-                Text("Audiobooks and podcasts", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
+                Text(str(R.string.audiobooks_and_podcasts), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0, 15, 30, 60).forEach { v -> FilterChip(selected = m == v, onClick = { m = v }, label = { Text(if (v == 0) "Off" else "$v min") }) }
+                    listOf(0, 15, 30, 60).forEach { v -> FilterChip(selected = m == v, onClick = { m = v }, label = { Text(if (v == 0) str(R.string.off) else str(R.string.min_3, v)) }) }
                 }
             }
         },
         confirmButton = { TextButton(onClick = { onPick(s, m) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -236,16 +239,16 @@ fun CacheLimitDialog(current: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit)
     var choice by remember { mutableIntStateOf(current) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Cache limit") },
+        title = { Text(str(R.string.cache_limit)) },
         text = {
             Column {
-                Text("When it's full, the oldest is cleared first. Downloads are never cleared.", style = MaterialTheme.typography.bodyMedium,
+                Text(str(R.string.when_its_full_the_oldest_is), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 listOf(512, 1024, 2048, 5120, 10240).forEach { v -> RadioRow(mbText(v), null, choice == v) { choice = v } }
             }
         },
         confirmButton = { TextButton(onClick = { onPick(choice) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(str(R.string.cancel)) } },
     )
 }
 
@@ -260,7 +263,7 @@ fun KeepOfflineCard(on: Boolean, status: String, onChange: (Boolean) -> Unit, mo
     ) {
         Icon(Icons.Outlined.OfflinePin, null, tint = c.primary)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text("Keep offline", fontFamily = GoogleSans, fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurface)
+            Text(str(R.string.keep_offline), fontFamily = GoogleSans, fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 20.sp, color = c.onSurface)
             Text(status, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
         }
         Switch(checked = on, onCheckedChange = onChange)
@@ -269,8 +272,8 @@ fun KeepOfflineCard(on: Boolean, status: String, onChange: (Boolean) -> Unit, mo
 
 /** Estado de "Keep offline" bajo el título. */
 fun keepOfflineStatus(on: Boolean, done: Int, total: Int, bytes: String, syncedAt: Long): String =
-    if (!on) "Download this playlist and keep it in step with your server"
-    else "$done of $total songs · $bytes · ${syncedText(syncedAt)}\nNew songs download, removed ones go"
+    if (!on) str(R.string.download_this_playlist_and_keep_it)
+    else str(R.string.of_songs_nnew_songs_download_removed, done, total, bytes, syncedText(syncedAt))
 
 /** Lienzo "Podcast · auto-download" (aprobado). Se muestra dentro del tema teal de podcasts. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -283,21 +286,21 @@ fun AutoDownloadSheet(title: String, rule: PodcastRule?, lastCheck: Long, onDevi
         Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Auto-download", style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(600)))
+                    Text(str(R.string.auto_download), style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight(600)))
                     Text(title, fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant)
                 }
-                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "Close") }
+                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = str(R.string.close)) }
             }
-            Text("New episodes are saved on this phone so they play without a connection.", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp,
+            Text(str(R.string.new_episodes_are_saved_on_this), fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp,
                 color = c.onSurfaceVariant, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp))
-            Text("Keep downloaded", fontFamily = GoogleSans, fontWeight = FontWeight(600), fontSize = 14.sp, color = c.primary,
+            Text(str(R.string.keep_downloaded), fontFamily = GoogleSans, fontWeight = FontWeight(600), fontSize = 14.sp, color = c.primary,
                 modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp))
             FlowRow(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(0, 1, 3, 5).forEach { v ->
                     FilterChip(
                         selected = keep == v,
                         onClick = { onChange(if (v == 0) null else PodcastRule(v, deleteFinished)) },
-                        label = { Text(if (v == 0) "Off" else "Latest $v") },
+                        label = { Text(if (v == 0) str(R.string.off) else str(R.string.latest, v)) },
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = c.primaryContainer, selectedLabelColor = c.onPrimaryContainer),
                     )
                 }
@@ -309,8 +312,8 @@ fun AutoDownloadSheet(title: String, rule: PodcastRule?, lastCheck: Long, onDevi
             ) {
                 Icon(Icons.Outlined.Delete, null, tint = c.onSurfaceVariant)
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                    Text("Delete when finished", fontFamily = GoogleSans, fontSize = 16.sp)
-                    Text("Frees space once you have listened", fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant)
+                    Text(str(R.string.delete_when_finished), fontFamily = GoogleSans, fontSize = 16.sp)
+                    Text(str(R.string.frees_space_once_you_have_listened), fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant)
                 }
                 Switch(checked = deleteFinished, enabled = keep > 0, onCheckedChange = { onChange(PodcastRule(keep, it)) })
             }
@@ -320,9 +323,9 @@ fun AutoDownloadSheet(title: String, rule: PodcastRule?, lastCheck: Long, onDevi
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.Schedule, null, tint = c.primary)
-                val last = if (lastCheck > 0) " Last check ${agoText(lastCheck)}" else ""
+                val last = if (lastCheck > 0) str(R.string.last_check, agoText(lastCheck)) else ""
                 Text(
-                    "Checked a few times a day${if (wifiOnly) " (on Wi-Fi, as Settings asks)" else ""}.$last · $onDevice episode${if (onDevice == 1) "" else "s"} on this phone${if (onDevice > 0) ", $onDeviceBytes" else ""}",
+                    str(if (wifiOnly) R.string.checked_daily_wifi else R.string.checked_daily) + "$last · " + plural(R.plurals.episodes_on_phone, onDevice) + if (onDevice > 0) ", $onDeviceBytes" else "",
                     fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp),
                 )
             }

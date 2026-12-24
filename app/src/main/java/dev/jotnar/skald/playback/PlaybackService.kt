@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.playback
 
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.app.PendingIntent
 import android.content.Intent
@@ -225,7 +226,7 @@ class PlaybackService : MediaLibraryService() {
                     val fromTree = first != null && (LibraryTree.isTreeId(first.mediaId) || (first.mediaId.isEmpty() && first.requestMetadata.searchQuery != null))
                     if (!fromTree) return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
                     return scope.future {
-                        val r = tree.resolve(first!!) ?: throw IllegalStateException("Nothing to play")
+                        val r = tree.resolve(first!!) ?: throw IllegalStateException(str(R.string.nothing_to_play))
                         player.shuffleModeEnabled = false
                         if (r.items.firstOrNull()?.mediaId?.startsWith("abs:") == true) player.repeatMode = Player.REPEAT_MODE_OFF
                         player.setPlaybackSpeed(r.speed)
@@ -238,7 +239,7 @@ class PlaybackService : MediaLibraryService() {
                     val last = WidgetState.load(this@PlaybackService).resume
                     val r = suspendRunCatching { tree.resolve(MediaItem.Builder().setMediaId(last).build()) }.getOrNull()
                         ?: tree.resolve(MediaItem.Builder().setMediaId("lastmusic").build())
-                        ?: throw IllegalStateException("Nothing to resume")
+                        ?: throw IllegalStateException(str(R.string.nothing_to_resume))
                     player.setPlaybackSpeed(r.speed)
                     MediaSession.MediaItemsWithStartPosition(r.items, r.index, r.positionMs)
                 }
@@ -350,9 +351,9 @@ class PlaybackService : MediaLibraryService() {
         session?.setMediaButtonPreferences(
             if (!spoken) emptyList() else listOf(
                 CommandButton.Builder(backIcon(listening.skipBack)).setPlayerCommand(Player.COMMAND_SEEK_BACK)
-                    .setDisplayName("Back ${listening.skipBack} seconds").setSlots(CommandButton.SLOT_BACK).build(),
+                    .setDisplayName(str(R.string.back_seconds, listening.skipBack)).setSlots(CommandButton.SLOT_BACK).build(),
                 CommandButton.Builder(forwardIcon(listening.skipForward)).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-                    .setDisplayName("Forward ${listening.skipForward} seconds").setSlots(CommandButton.SLOT_FORWARD).build(),
+                    .setDisplayName(str(R.string.forward_seconds, listening.skipForward)).setSlots(CommandButton.SLOT_FORWARD).build(),
             )
         )
     }

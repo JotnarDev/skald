@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -108,8 +110,8 @@ import kotlinx.coroutines.launch
 /** Bytes en "2.4 GB" / "380 MB". */
 fun sizeText(bytes: Long): String = when {
     bytes >= 1_000_000_000L -> "%.1f GB".format(java.util.Locale.ENGLISH, bytes / 1e9)
-    bytes >= 1_000_000L -> "${bytes / 1_000_000} MB"
-    bytes > 0 -> "${bytes / 1000} KB"
+    bytes >= 1_000_000L -> str(R.string.mb_2, bytes / 1_000_000)
+    bytes > 0 -> str(R.string.kb, bytes / 1000)
     else -> ""
 }
 
@@ -149,7 +151,7 @@ fun RdMusicTab(
     var newPlaylist by remember { mutableStateOf(false) }
     var byName by rememberSaveable { mutableStateOf(false) }
     val player = LocalPlayer.current
-    if (newPlaylist) NameDialog("New playlist", "", "Create", { newPlaylist = false }) { name ->
+    if (newPlaylist) NameDialog(str(R.string.new_playlist), "", str(R.string.create), { newPlaylist = false }) { name ->
         newPlaylist = false
         scope.launch { vm.createPlaylist(name)?.let(onPlaylist) }
     }
@@ -168,27 +170,27 @@ fun RdMusicTab(
                         RdTopRow(offline = offline) {
                             if (serverConnected && includeLocal) Box {
                                 var menu by remember { mutableStateOf(false) }
-                                RdIconButton(Icons.AutoMirrored.Rounded.Sort, "Sources", { menu = true }, fg = c.onv)
+                                RdIconButton(Icons.AutoMirrored.Rounded.Sort, str(R.string.sources), { menu = true }, fg = c.onv)
                                 DropdownMenu(menu, { menu = false }) {
-                                    listOf(SourceFilter.All to "All sources", SourceFilter.Server to "Server", SourceFilter.Local to "This phone").forEach { (f, label) ->
+                                    listOf(SourceFilter.All to str(R.string.all_sources), SourceFilter.Server to str(R.string.server), SourceFilter.Local to str(R.string.this_phone)).forEach { (f, label) ->
                                         DropdownMenuItem({ Text(label, color = if (vm.filter == f) c.primary else c.onSurface) }, { menu = false; vm.changeFilter(f) })
                                     }
                                 }
                             }
                             Box {
                                 var menu by remember { mutableStateOf(false) }
-                                RdIconButton(Icons.Rounded.MoreVert, "More", { menu = true }, bg = c.s2)
+                                RdIconButton(Icons.Rounded.MoreVert, str(R.string.more), { menu = true }, bg = c.s2)
                                 DropdownMenu(menu, { menu = false }) {
-                                    if (serverConnected) DropdownMenuItem({ Text("New playlist") }, { menu = false; newPlaylist = true }, leadingIcon = { Icon(Icons.Rounded.Add, null) })
-                                    if (serverConnected) DropdownMenuItem({ Text("New smart list") }, { menu = false; onNewSmart() }, leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) })
-                                    DropdownMenuItem({ Text("Shuffle everything") }, { menu = false; scope.launch { player.play(vm.shuffleAll(), shuffled = true) } }, leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) })
-                                    DropdownMenuItem({ Text("Refresh") }, { menu = false; vm.refresh() }, leadingIcon = { Icon(Icons.Rounded.Refresh, null) })
-                                    DropdownMenuItem({ Text("Downloads") }, { menu = false; onDownloads() }, leadingIcon = { Icon(Icons.Rounded.DownloadForOffline, null) })
-                                    DropdownMenuItem({ Text("Settings") }, { menu = false; onSettings() }, leadingIcon = { Icon(Icons.Rounded.Settings, null) })
+                                    if (serverConnected) DropdownMenuItem({ Text(str(R.string.new_playlist)) }, { menu = false; newPlaylist = true }, leadingIcon = { Icon(Icons.Rounded.Add, null) })
+                                    if (serverConnected) DropdownMenuItem({ Text(str(R.string.new_smart_list)) }, { menu = false; onNewSmart() }, leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) })
+                                    DropdownMenuItem({ Text(str(R.string.shuffle_everything)) }, { menu = false; scope.launch { player.play(vm.shuffleAll(), shuffled = true) } }, leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) })
+                                    DropdownMenuItem({ Text(str(R.string.refresh)) }, { menu = false; vm.refresh() }, leadingIcon = { Icon(Icons.Rounded.Refresh, null) })
+                                    DropdownMenuItem({ Text(str(R.string.downloads)) }, { menu = false; onDownloads() }, leadingIcon = { Icon(Icons.Rounded.DownloadForOffline, null) })
+                                    DropdownMenuItem({ Text(str(R.string.settings)) }, { menu = false; onSettings() }, leadingIcon = { Icon(Icons.Rounded.Settings, null) })
                                 }
                             }
                         }
-                        RdH1("Music")
+                        RdH1(str(R.string.music))
                     }
                 }
                 if (localEnabled && !granted) item(key = "allow") {
@@ -196,26 +198,26 @@ fun RdMusicTab(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth()) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Icon(Icons.Rounded.Smartphone, null)
-                            Text("Allow Skald to read the music on this phone.", style = rd(15, 550), modifier = Modifier.weight(1f))
-                            Text("Allow", style = rd(14, 700), color = c.primary)
+                            Text(str(R.string.allow_skald_to_read_the_music), style = rd(15, 550), modifier = Modifier.weight(1f))
+                            Text(str(R.string.allow), style = rd(14, 700), color = c.primary)
                         }
                     }
                 }
                 if (!serverConnected && !includeLocal) {
-                    item(key = "none") { ErrorMessage("Connect a music server in Settings, or allow access to the music on this phone.", onRetry = null, modifier = Modifier.padding(top = 40.dp)) }
+                    item(key = "none") { ErrorMessage(str(R.string.connect_a_music_server_in_settings), onRetry = null, modifier = Modifier.padding(top = 40.dp)) }
                     return@LazyColumn
                 }
                 item(key = "rows") {
                     Column(Modifier.padding(top = 12.dp)) {
                         val rows = buildList {
-                            add(Triple(Icons.Rounded.Person, "Artists", count(artists?.size)) to "artists")
-                            add(Triple(Icons.Rounded.Album, "Albums", count(albums?.size)) to "albums")
-                            if (serverConnected) add(Triple(Icons.Rounded.MusicNote, "Songs", count(albums?.sumOf { it.songCount })) to "songs")
-                            if (serverConnected) add(Triple(Icons.Rounded.Favorite, "Favourites", count(favs?.tracks?.size)) to "favorites")
-                            add(Triple(Icons.Rounded.DownloadForOffline, "Downloaded", sizeText(downloadedBytes)) to "downloaded")
-                            if (localEnabled) add(Triple(Icons.Rounded.Smartphone, "On this phone", count(albums?.filter { it.id.startsWith(LOCAL) }?.sumOf { it.songCount }?.takeIf { it > 0 })) to "local")
-                            if (serverConnected) add(Triple(Icons.AutoMirrored.Rounded.TrendingUp, "Most played", "") to "mostplayed")
-                            if (serverConnected) add(Triple(Icons.Rounded.History, "Recently played", "") to "recent")
+                            add(Triple(Icons.Rounded.Person, str(R.string.artists), count(artists?.size)) to "artists")
+                            add(Triple(Icons.Rounded.Album, str(R.string.albums), count(albums?.size)) to "albums")
+                            if (serverConnected) add(Triple(Icons.Rounded.MusicNote, str(R.string.songs), count(albums?.sumOf { it.songCount })) to "songs")
+                            if (serverConnected) add(Triple(Icons.Rounded.Favorite, str(R.string.favourites), count(favs?.tracks?.size)) to "favorites")
+                            add(Triple(Icons.Rounded.DownloadForOffline, str(R.string.downloaded), sizeText(downloadedBytes)) to "downloaded")
+                            if (localEnabled) add(Triple(Icons.Rounded.Smartphone, str(R.string.on_this_phone), count(albums?.filter { it.id.startsWith(LOCAL) }?.sumOf { it.songCount }?.takeIf { it > 0 })) to "local")
+                            if (serverConnected) add(Triple(Icons.AutoMirrored.Rounded.TrendingUp, str(R.string.most_played), "") to "mostplayed")
+                            if (serverConnected) add(Triple(Icons.Rounded.History, str(R.string.recently_played), "") to "recent")
                         }
                         // Tablet: en dos columnas (a todo el ancho, el número quedaba lejísimos del nombre).
                         val open: (String) -> Unit = { key -> if (key == "downloaded") onDownloads() else onSection(key) }
@@ -232,14 +234,14 @@ fun RdMusicTab(
                 if (serverConnected) item(key = "playlists") {
                     val playlists = ((vm.playlists as? Loadable.Ready)?.value.orEmpty()).let { l -> if (byName) l.sortedBy { it.name.lowercase() } else l.sortedByDescending { it.changed } }
                     Column(Modifier.padding(top = 22.dp)) {
-                        RdH2("Playlists", action = if (byName) "Recent" else "Sort", onAction = { byName = !byName })
+                        RdH2(str(R.string.playlists), action = if (byName) str(R.string.recent) else str(R.string.sort), onAction = { byName = !byName })
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
                             item(key = "new") {
                                 Column(Modifier.width(108.dp).clickable { newPlaylist = true }) {
                                     Box(Modifier.size(108.dp).clip(RoundedCornerShape(24.dp)).background(c.s2), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Rounded.Add, null, Modifier.size(36.dp), tint = c.primary)
                                     }
-                                    Text("New playlist", style = rd(14, 600), maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+                                    Text(str(R.string.new_playlist), style = rd(14, 600), maxLines = 1, modifier = Modifier.padding(top = 8.dp))
                                 }
                             }
                             items(smartLists, key = { "s" + it.id }) { l ->
@@ -283,7 +285,7 @@ fun RdSectionScreen(title: String, onBack: () -> Unit, bar: @Composable () -> Un
         Box(Modifier.fillMaxSize()) {
             RdBackdrop(LocalPlayer.current.current?.cover, 0.22f)
             Column(Modifier.fillMaxSize()) {
-                RdTopRow(start = 12.dp, leading = { RdIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack) }, actions = actions)
+                RdTopRow(start = 12.dp, leading = { RdIconButton(Icons.AutoMirrored.Rounded.ArrowBack, str(R.string.back), onBack) }, actions = actions)
                 RdH1(title, Modifier.padding(bottom = 8.dp))
                 Box(Modifier.weight(1f)) { content(PaddingValues(bottom = bottom)) }
             }
@@ -316,28 +318,28 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
                         RdTopRow(offline = offline) {
                             Box {
                                 var menu by remember { mutableStateOf(false) }
-                                RdIconButton(Icons.Rounded.MoreVert, "More", { menu = true }, bg = c.s2)
+                                RdIconButton(Icons.Rounded.MoreVert, str(R.string.more), { menu = true }, bg = c.s2)
                                 DropdownMenu(menu, { menu = false }) {
                                     BookSort.entries.forEach { s ->
-                                        DropdownMenuItem({ Text("Sort: ${s.label}") }, { menu = false; vm.sort = s },
+                                        DropdownMenuItem({ Text(str(R.string.sort_2, s.label)) }, { menu = false; vm.sort = s },
                                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Sort, null, tint = if (vm.sort == s) c.primary else c.onv) })
                                     }
-                                    DropdownMenuItem({ Text("Refresh") }, { menu = false; vm.refresh() }, leadingIcon = { Icon(Icons.Rounded.Refresh, null) })
+                                    DropdownMenuItem({ Text(str(R.string.refresh)) }, { menu = false; vm.refresh() }, leadingIcon = { Icon(Icons.Rounded.Refresh, null) })
                                 }
                             }
                         }
-                        RdH1("Books")
+                        RdH1(str(R.string.books))
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             fun pick(f: BookFilter) { series = false; vm.filter = if (vm.filter == f) BookFilter.All else f }
-                            RdChip("Listening", !series && vm.filter == BookFilter.InProgress, { pick(BookFilter.InProgress) })
-                            RdChip("Not started", !series && vm.filter == BookFilter.NotStarted, { pick(BookFilter.NotStarted) })
-                            RdChip("Finished", !series && vm.filter == BookFilter.Finished, { pick(BookFilter.Finished) })
-                            RdChip("Series", series, { series = !series; vm.filter = BookFilter.All })
+                            RdChip(str(R.string.listening_filter), !series && vm.filter == BookFilter.InProgress, { pick(BookFilter.InProgress) })
+                            RdChip(str(R.string.not_started), !series && vm.filter == BookFilter.NotStarted, { pick(BookFilter.NotStarted) })
+                            RdChip(str(R.string.finished), !series && vm.filter == BookFilter.Finished, { pick(BookFilter.Finished) })
+                            RdChip(str(R.string.series), series, { series = !series; vm.filter = BookFilter.All })
                         }
                     }
                 }
                 if (!connected) {
-                    item(key = "none") { ErrorMessage("Connect Audiobookshelf in Settings to see your books.", onRetry = null, modifier = Modifier.padding(top = 40.dp)) }
+                    item(key = "none") { ErrorMessage(str(R.string.connect_audiobookshelf_in_settings_to_see_3), onRetry = null, modifier = Modifier.padding(top = 40.dp)) }
                     return@LazyColumn
                 }
                 if (hero != null) item(key = "hero") { ContinueBook(hero, vm.starting == hero.id, { onBook(hero.id) }) {
@@ -361,10 +363,10 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
                                     }
                                 }
                             }
-                            if (groups.isEmpty()) item(key = "noseries") { Text("None of your books is part of a series.", style = rd(15), color = c.onv, modifier = Modifier.padding(20.dp)) }
+                            if (groups.isEmpty()) item(key = "noseries") { Text(str(R.string.none_of_your_books_is_part), style = rd(15), color = c.onv, modifier = Modifier.padding(20.dp)) }
                         } else {
                             item(key = "libhead") {
-                                RdH2("In your library", Modifier.padding(top = 24.dp), action = if (vm.sort == BookSort.Author) "Recent" else "Authors",
+                                RdH2(str(R.string.in_your_library), Modifier.padding(top = 24.dp), action = if (vm.sort == BookSort.Author) str(R.string.recent) else str(R.string.authors),
                                     onAction = { vm.sort = if (vm.sort == BookSort.Author) BookSort.Recent else BookSort.Author })
                             }
                             val cols = if (wideLib) 6 else 3
@@ -374,7 +376,7 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
                                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
-                            if (books.isEmpty()) item(key = "nobooks") { Text("No books here.", style = rd(15), color = c.onv, modifier = Modifier.padding(20.dp)) }
+                            if (books.isEmpty()) item(key = "nobooks") { Text(str(R.string.no_books_here), style = rd(15), color = c.onv, modifier = Modifier.padding(20.dp)) }
                         }
                     }
                 }
@@ -387,8 +389,8 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
 private fun bookState(b: Book): String {
     val p = b.progress
     return when {
-        p == null || p.fraction <= 0.0 -> "Not started"
-        p.finished -> "Finished"
+        p == null || p.fraction <= 0.0 -> str(R.string.not_started)
+        p.finished -> str(R.string.finished)
         else -> "${(p.fraction * 100).toInt()}% · ${remaining(b.durationSec, p)}"
     }
 }
@@ -417,7 +419,7 @@ private fun ContinueBook(b: Book, starting: Boolean, onOpen: () -> Unit, onPlay:
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Cover(b.cover, Modifier.width(110.dp).fillMaxHeight(), RoundedCornerShape(18.dp), Icons.Rounded.AutoStories)
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Text("Continue", style = rd(13, 650), color = c.primary)
+                Text(str(R.string.continue_label), style = rd(13, 650), color = c.primary)
                 Text(b.title, style = rd(20, 750, androidx.compose.ui.unit.TextUnit(26f, androidx.compose.ui.unit.TextUnitType.Sp)), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 Text(b.author, style = rd(14), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f))
@@ -428,8 +430,8 @@ private fun ContinueBook(b: Book, starting: Boolean, onOpen: () -> Unit, onPlay:
                         Box(contentAlignment = Alignment.Center) {
                             when {
                                 starting -> LoadingIndicator(Modifier.size(26.dp), color = c.onPrimary)
-                                playing -> Icon(Icons.Rounded.Pause, "Pause", Modifier.size(26.dp))
-                                else -> Icon(Icons.Rounded.PlayArrow, "Resume", Modifier.size(26.dp))
+                                playing -> Icon(Icons.Rounded.Pause, str(R.string.pause), Modifier.size(26.dp))
+                                else -> Icon(Icons.Rounded.PlayArrow, str(R.string.resume_2), Modifier.size(26.dp))
                             }
                         }
                     }
@@ -446,8 +448,8 @@ fun RdPodcastsTab(offline: Boolean, onRefresh: () -> Unit, content: @Composable 
     Box(Modifier.fillMaxSize()) {
         RdBackdrop(LocalPlayer.current.current?.cover, 0.26f)
         Column(Modifier.fillMaxSize()) {
-            RdTopRow(offline = offline) { RdIconButton(Icons.Rounded.Refresh, "Refresh", onRefresh, bg = c.s2) }
-            RdH1("Podcasts", Modifier.padding(bottom = 8.dp))
+            RdTopRow(offline = offline) { RdIconButton(Icons.Rounded.Refresh, str(R.string.refresh), onRefresh, bg = c.s2) }
+            RdH1(str(R.string.podcasts), Modifier.padding(bottom = 8.dp))
             Box(Modifier.weight(1f)) { content(contentPadding) }
         }
     }

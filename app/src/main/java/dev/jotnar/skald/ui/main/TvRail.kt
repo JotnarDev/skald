@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.main
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -77,7 +79,7 @@ fun TvRail(
             .padding(horizontal = 12.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RailItem("Search", Icons.Rounded.Search, open, false, onClick = onSearch)
+        RailItem(str(R.string.search), Icons.Rounded.Search, open, false, onClick = onSearch)
         Spacer(Modifier.height(8.dp))
         items.forEachIndexed { i, (label, icon, selIcon) ->
             RailItem(label, if (i == selected) selIcon else icon, open, i == selected) { onSelect(i) }
@@ -85,8 +87,8 @@ fun TvRail(
         Spacer(Modifier.weight(1f))
         val now = LocalPlayer.current.current
         if (now != null) RailItem(now.title, Icons.Rounded.GraphicEq, open, false, onClick = onOpenPlayer, cover = now.cover ?: "")
-        RailItem("Downloads", Icons.Rounded.DownloadForOffline, open, false, onClick = onDownloads)
-        RailItem("Settings", Icons.Rounded.Settings, open, false, onClick = onSettings)
+        RailItem(str(R.string.downloads), Icons.Rounded.DownloadForOffline, open, false, onClick = onDownloads)
+        RailItem(str(R.string.settings), Icons.Rounded.Settings, open, false, onClick = onSettings)
     }
 }
 

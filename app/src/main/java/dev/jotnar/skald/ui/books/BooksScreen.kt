@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.ui.components.focusFrame
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -76,7 +78,7 @@ import dev.jotnar.skald.ui.theme.SpokenTheme
  */
 @Composable
 fun BooksScreen(vm: BooksViewModel, connected: Boolean, onBook: (String) -> Unit, contentPadding: PaddingValues) = SpokenTheme(podcast = false) {
-    if (!connected) { ErrorMessage("Connect Audiobookshelf in Settings to see your audiobooks.", onRetry = null); return@SpokenTheme }
+    if (!connected) { ErrorMessage(str(R.string.connect_audiobookshelf_in_settings_to_see), onRetry = null); return@SpokenTheme }
     val player = LocalPlayer.current
     val m = MaterialTheme.motionScheme
     val px = with(LocalDensity.current) { 24.dp.toPx() }
@@ -112,7 +114,7 @@ fun BooksScreen(vm: BooksViewModel, connected: Boolean, onBook: (String) -> Unit
                         }
                     }
                     if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
-                        Text("No books here.", fontFamily = GoogleSans, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
+                        Text(str(R.string.no_books_here), fontFamily = GoogleSans, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
                     }
                     items(shown, key = { it.id }) { b -> BookTile(b, Modifier.animateItem().rise(enter[2].value, px)) { onBook(b.id) } }
                 }
@@ -127,7 +129,7 @@ fun BooksScreen(vm: BooksViewModel, connected: Boolean, onBook: (String) -> Unit
 fun BookSortButton(vm: BooksViewModel) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort") }
+        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = str(R.string.sort)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             BookSort.entries.forEach { s ->
                 DropdownMenuItem(text = { Text(s.label) }, onClick = { open = false; vm.sort = s }, trailingIcon = { if (vm.sort == s) Icon(Icons.Rounded.Check, null) })
@@ -165,8 +167,8 @@ private fun ContinueHero(b: Book, starting: Boolean, modifier: Modifier, onOpen:
                         Box(contentAlignment = Alignment.Center) {
                             when {
                                 starting -> LoadingIndicator(Modifier.size(30.dp), color = c.onPrimary)
-                                playing -> Icon(Icons.Rounded.Pause, contentDescription = "Pause", modifier = Modifier.size(28.dp))
-                                else -> Icon(Icons.Rounded.PlayArrow, contentDescription = "Resume", modifier = Modifier.size(28.dp))
+                                playing -> Icon(Icons.Rounded.Pause, contentDescription = str(R.string.pause), modifier = Modifier.size(28.dp))
+                                else -> Icon(Icons.Rounded.PlayArrow, contentDescription = str(R.string.resume_2), modifier = Modifier.size(28.dp))
                             }
                         }
                     }
@@ -191,7 +193,7 @@ fun BookTile(b: Book, modifier: Modifier = Modifier, onClick: () -> Unit) {
         when {
             p?.finished == true -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.CheckCircle, null, tint = LocalSkaldColors.current.success, modifier = Modifier.size(14.dp))
-                Text("Finished", fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = LocalSkaldColors.current.success, modifier = Modifier.padding(start = 4.dp))
+                Text(str(R.string.finished), fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = LocalSkaldColors.current.success, modifier = Modifier.padding(start = 4.dp))
             }
             p != null && p.fraction > 0 -> SlimProgress(p.fraction.toFloat())
             else -> Spacer(Modifier.height(4.dp))

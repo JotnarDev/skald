@@ -7,6 +7,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SmartTest {
+    init { dev.jotnar.skald.l10n.L10n.texts = dev.jotnar.skald.l10n.TestTexts() }
+
     private val now = 1_800_000_000_000L
     private val day = 86_400_000L
     private fun song(id: String, starred: Boolean = false, rating: Int = 0, plays: Long = 0, lastDaysAgo: Int? = null, addedDaysAgo: Int? = null, year: Int? = null, genre: String? = null, artist: String = "A") =

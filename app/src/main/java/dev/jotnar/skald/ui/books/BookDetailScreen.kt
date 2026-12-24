@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.R
+import dev.jotnar.skald.l10n.str
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -94,11 +96,11 @@ fun BookDetailScreen(vm: BookDetailViewModel, onBack: () -> Unit, bottomBar: @Co
         Column(Modifier.fillMaxSize()) {
             val d = (vm.state as? Loadable.Ready)?.value
             Row(Modifier.statusBarsPadding().height(64.dp).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = str(R.string.back)) }
                 Spacer(Modifier.weight(1f))
                 if (d != null) {
                     val downloads = dev.jotnar.skald.ui.components.LocalDownloads.current
-                    dev.jotnar.skald.ui.components.DownloadButton(dev.jotnar.skald.data.downloads.Downloads.bookGroup(d.book.id), "this audiobook") {
+                    dev.jotnar.skald.ui.components.DownloadButton(dev.jotnar.skald.data.downloads.Downloads.bookGroup(d.book.id), str(R.string.this_audiobook)) {
                         vm.download(d.book.id, null, downloads)
                     }
                     BookMenu(vm, d)
@@ -122,15 +124,15 @@ private fun BookMenu(vm: BookDetailViewModel, d: BookDetail) {
     var chapters by remember { mutableStateOf(false) }
     val finished = d.book.progress?.finished == true
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = str(R.string.more)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (d.chapters.isNotEmpty()) DropdownMenuItem(text = { Text("All chapters") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.List, null) }, onClick = { open = false; chapters = true })
+            if (d.chapters.isNotEmpty()) DropdownMenuItem(text = { Text(str(R.string.all_chapters)) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.List, null) }, onClick = { open = false; chapters = true })
             if (LocalPlayer.current.current?.absItemId != d.book.id) {
                 val ref = dev.jotnar.skald.data.history.SpokenRef(d.book.id, null, d.book.title, d.book.author, d.book.cover)
                 dev.jotnar.skald.ui.player.UpNextItems(ref) { open = false }
             }
             DropdownMenuItem(
-                text = { Text(if (finished) "Mark as not finished" else "Mark as finished") }, leadingIcon = { Icon(Icons.Rounded.DoneAll, null) },
+                text = { Text(if (finished) str(R.string.mark_as_not_finished) else str(R.string.mark_as_finished)) }, leadingIcon = { Icon(Icons.Rounded.DoneAll, null) },
                 onClick = { open = false; vm.setFinished(!finished) },
             )
         }
@@ -177,7 +179,7 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                 Column(Modifier.weight(1f).padding(start = 18.dp, top = 4.dp)) {
                     Text(b.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(600)), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(b.author, fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                    b.narrator?.let { Text("Read by $it", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
+                    b.narrator?.let { Text(str(R.string.read_by, it), fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
                     Text(
                         listOfNotNull(hm(b.durationSec), d.chapters.size.takeIf { it > 0 }?.let { "$it chapters" }, b.series).joinToString(" · "),
                         fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
@@ -187,9 +189,9 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                     SlimProgress(frac, height = 6.dp)
                     Text(
                         when {
-                            finished -> "Finished"
-                            started -> "${(frac * 100).toInt()}% · ${hm((b.durationSec - pos).coerceAtLeast(0.0))} left"
-                            else -> "Not started"
+                            finished -> str(R.string.finished)
+                            started -> str(R.string.percent_and_left, (frac * 100).toInt(), hm((b.durationSec - pos).coerceAtLeast(0.0)))
+                            else -> str(R.string.not_started)
                         },
                         fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
                     )
@@ -209,9 +211,9 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                         if (vm.starting != null) LoadingIndicator(Modifier.size(32.dp), color = c.onPrimary)
                         else {
                             Icon(if (playingThis && player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
-                            val ch = d.chapters.getOrNull(currentIdx)?.let { " · Ch. ${currentIdx + 1}" } ?: ""
+                            val ch = d.chapters.getOrNull(currentIdx)?.let { str(R.string.ch, currentIdx + 1) } ?: ""
                             Text(
-                                when { playingThis && player.isPlaying -> "Pause"; playingThis || started -> "Resume$ch"; finished -> "Listen again"; else -> "Play" },
+                                when { playingThis && player.isPlaying -> str(R.string.pause); playingThis || started -> str(R.string.resume, ch); finished -> str(R.string.listen_again); else -> str(R.string.play) },
                                 fontFamily = GoogleSans, fontSize = 16.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp),
                             )
                         }
@@ -222,7 +224,7 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                     onClick = { vm.setFinished(!finished) }, shape = RoundedCornerShape(18.dp), color = bg,
                     contentColor = if (finished) c.onPrimaryContainer else c.onSurface, modifier = Modifier.padding(start = 8.dp).size(56.dp),
                 ) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.DoneAll, contentDescription = if (finished) "Mark as not finished" else "Mark as finished") }
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.DoneAll, contentDescription = if (finished) str(R.string.mark_as_not_finished) else str(R.string.mark_as_finished)) }
                 }
             }
         }
@@ -234,7 +236,7 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                         maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.animateContentSize(m.defaultSpatialSpec()),
                     )
-                    Text(if (expanded) "Less" else "More", fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550), color = c.primary,
+                    Text(if (expanded) str(R.string.less) else str(R.string.more), fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550), color = c.primary,
                         modifier = Modifier.padding(top = 2.dp).clickable { expanded = !expanded })
                 }
             }
@@ -242,8 +244,8 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
         if (d.chapters.isNotEmpty()) {
             item(key = "chTitle") {
                 Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 8.dp).rise(parts[3].value, px), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Chapters", fontFamily = GoogleSans, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(600), modifier = Modifier.weight(1f))
-                    Text("All ${d.chapters.size}", fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550), color = c.primary,
+                    Text(str(R.string.chapters), fontFamily = GoogleSans, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(600), modifier = Modifier.weight(1f))
+                    Text(str(R.string.all, d.chapters.size), fontFamily = GoogleSans, fontSize = 14.sp, fontWeight = FontWeight(550), color = c.primary,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { allChapters = true }.padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
@@ -267,7 +269,7 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                     Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
                         when {
                             active -> EqualizerBars(c.primary, playingThis && player.isPlaying)
-                            done -> Icon(Icons.Rounded.Check, contentDescription = "Listened", tint = c.outline, modifier = Modifier.size(20.dp))
+                            done -> Icon(Icons.Rounded.Check, contentDescription = str(R.string.listened), tint = c.outline, modifier = Modifier.size(20.dp))
                             else -> Text("${i + 1}", fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant)
                         }
                     }
@@ -277,7 +279,7 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                         modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
                     )
                     Text(
-                        if (active) "${spokenDuration((ch.endSec - pos).coerceAtLeast(0.0))} left" else formatDuration(((ch.endSec - ch.startSec) * 1000).toLong()),
+                        if (active) str(R.string.left, spokenDuration((ch.endSec - pos).coerceAtLeast(0.0))) else formatDuration(((ch.endSec - ch.startSec) * 1000).toLong()),
                         fontFamily = GoogleSans, fontSize = 13.sp, color = c.onSurfaceVariant,
                     )
                 }
