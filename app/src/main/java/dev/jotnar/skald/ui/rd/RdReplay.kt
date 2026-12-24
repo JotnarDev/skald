@@ -1,6 +1,18 @@
 package dev.jotnar.skald.ui.rd
 
-import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import dev.jotnar.skald.core.suspendRunCatching
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -58,7 +70,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,7 +86,7 @@ import dev.jotnar.skald.data.replay.ReplayPeriod
 import dev.jotnar.skald.data.replay.ReplaySummary
 import dev.jotnar.skald.ui.components.Cover
 
-private fun hourText(h: Int) = when {
+internal fun hourText(h: Int) = when {
     h == 0 -> "12 am"
     h < 12 -> "$h am"
     h == 12 -> "12 pm"
@@ -87,17 +98,6 @@ private fun spokenText(sec: Double): String {
     return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
 }
 
-private fun share(context: android.content.Context, s: ReplaySummary) {
-    val text = buildString {
-        append("My Skald Replay · ${s.name.replaceFirstChar { it.uppercase() }}: ${Replay.number(s.minutes)} minutes listened")
-        s.topArtists.firstOrNull()?.let { append(". Top artist: ${it.name}") }
-        s.topSongs.firstOrNull()?.let { append(". Top song: ${it.play.title}") }
-        s.spoken.firstOrNull { !it.podcast }?.let { append(". Top book: ${it.title}") }
-        append(".")
-    }
-    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share your Replay"))
-}
-
 /**
  * Replay (tableros RDReplay y RDReplayMore): periodo, minutos, canciones, horas de libros, "Watch your
  * …", top canciones y artistas, el reloj de escucha y libros y podcasts. Todo se cuenta en el teléfono.
@@ -105,9 +105,9 @@ private fun share(context: android.content.Context, s: ReplaySummary) {
 @Composable
 fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Unit, onAlbum: (String) -> Unit, onArtist: (String) -> Unit, onBook: (String) -> Unit, onPodcast: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
-    val context = LocalContext.current
     val plays by vm.plays.collectAsStateWithLifecycle()
     val s = remember(plays, vm.spoken, vm.period) { vm.summary(plays) }
+    val sharer = rememberReplaySharer(s, vm.covers)
     val list = rememberLazyListState()
     val scroll by remember { derivedStateOf { if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 900f } }
     Surface(color = c.background, contentColor = c.onSurface, modifier = Modifier.fillMaxSize()) {
@@ -118,7 +118,7 @@ fun RdReplay(vm: ReplayViewModel, bar: @Composable () -> Unit, onStory: () -> Un
             LazyColumn(state = list, contentPadding = PaddingValues(start = side, end = side, bottom = rdBottomPadding()), modifier = Modifier.fillMaxSize()) {
                 item(key = "top") {
                     Column {
-                        RdTopRow { RdIconButton(Icons.Outlined.Share, "Share", { share(context, s) }, bg = c.s2, iconSize = 22.dp) }
+                        RdTopRow { RdIconButton(Icons.Outlined.Share, "Share", { sharer.share(null) }, bg = c.s2, iconSize = 22.dp) }
                         RdH1("Replay")
                         PeriodSwitch(vm.period) { vm.period = it }
                     }
@@ -275,76 +275,170 @@ private fun ListeningClock(s: ReplaySummary, modifier: Modifier) {
 }
 
 /**
- * "Watch your …" (tablero RDReplayStory): pantallas que pasan solas cada 5 s, con la mancha de color
- * primario girada; tocar a la izquierda vuelve y a la derecha avanza.
+ * "Watch your …" (tablero RDReplayStory): pantallas que pasan solas cada 5 s, con la portada en grande
+ * sobre la mancha de color; tocar a la izquierda vuelve y a la derecha avanza. Cada una se puede compartir.
  */
 @Composable
 fun RdReplayStory(vm: ReplayViewModel, onClose: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val plays by vm.plays.collectAsStateWithLifecycle()
     val s = remember(plays, vm.spoken, vm.period) { vm.summary(plays) }
-    data class Slide(val lead: String, val big: String, val unit: String, val line: String, val note: String)
-    val slides = remember(s) {
-        buildList {
-            val hours = s.minutes / 60
-            add(Slide("You listened for", Replay.number(s.minutes), "minutes", if (hours > 0) "That is $hours hours of sound, ${s.name}." else "A good start.", s.peakHour?.let { "Your favourite hour was ${hourText(it)}." } ?: ""))
-            s.topArtists.firstOrNull()?.let { add(Slide("Your top artist", Replay.number(it.minutes), "minutes", it.name, "${s.artists} artists in all.")) }
-            s.topSongs.firstOrNull()?.let { add(Slide("Your top song", "${it.count}", if (it.count == 1) "play" else "plays", it.play.title, it.play.artist)) }
-            if (s.songsPlayed > 0) add(Slide("You played", Replay.number(s.songsPlayed), "songs", "From ${s.albums} albums.", ""))
-            s.spoken.firstOrNull { !it.podcast }?.let { add(Slide("Your top book", "${(it.sec / 3600).toInt().coerceAtLeast(0)}", "hours", it.title, it.author)) }
-            s.spoken.firstOrNull { it.podcast }?.let { add(Slide("Your top podcast", "${(it.sec / 60).toInt()}", "minutes", it.title, "${s.episodes} episodes in all.")) }
-            add(Slide("That was your", s.name.replaceFirstChar { it.uppercase() }, "", "Thanks for listening with Skald.", "Counted on this phone. Nothing is sent anywhere."))
+    val slides = remember(s, vm.covers) { replaySlides(s, vm.covers) }
+    var index by remember { mutableIntStateOf(0) }
+    val sharer = rememberReplaySharer(s, vm.covers)
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(index) { progress.snapTo(0f) }
+    // Se para mientras se comparte: al volver sigue en la misma pantalla.
+    LaunchedEffect(index, sharer.busy) {
+        if (sharer.busy) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            progress.animateTo(1f, tween((5000 * (1f - progress.value)).toInt(), easing = LinearEasing))
+            if (index < slides.lastIndex) index++
         }
     }
-    var index by remember { mutableIntStateOf(0) }
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(index) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(5000, easing = LinearEasing))
-        if (index < slides.lastIndex) index++
-    }
-    val cover = s.topSongs.firstOrNull()?.play?.cover ?: s.spoken.firstOrNull()?.let { vm.covers[it.itemId] }
-    Box(
-        Modifier.fillMaxSize().background(c.background).pointerInput(slides.size) {
-            detectTapGestures { o -> if (o.x < size.width / 3) { if (index > 0) index-- } else if (index < slides.lastIndex) index++ else onClose() }
-        },
-    ) {
-        if (cover != null) AsyncImage(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(40.dp).graphicsLayer { alpha = 0.55f; scaleX = 1.3f; scaleY = 1.3f })
-        Box(Modifier.fillMaxSize().background(c.background.copy(alpha = 0.45f)))
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                slides.indices.forEach { i ->
-                    val f = when { i < index -> 1f; i == index -> progress.value; else -> 0f }
-                    Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(Color.White))
-                    }
-                }
-            }
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                RdIconButton(Icons.Rounded.Share, "Share", { share(context, s) }, fg = Color.White)
-                Text("Skald Replay · ${s.name.replaceFirstChar { it.uppercase() }}", style = rd(14, 650), color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                RdIconButton(Icons.Rounded.Close, "Close", onClose, fg = Color.White)
-            }
-            AnimatedContent(index, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith fadeOut() }, label = "story", modifier = Modifier.weight(1f)) { i ->
-                val sl = slides[i]
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.padding(top = 96.dp).size(300.dp), contentAlignment = Alignment.Center) {
-                        val turn by animateFloatAsState(if (i % 2 == 0) -8f else 6f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "blob")
-                        Box(Modifier.fillMaxSize().rotate(turn).clip(RoundedCornerShape(120.dp)).background(c.primary))
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(sl.lead, style = rd(16, 700), color = c.onPrimary)
-                            Text(sl.big, style = rd(if (sl.big.length > 6) 64 else 96, 850, if (sl.big.length > 6) 72.sp else 104.sp, (-3).sp), color = c.onPrimary, maxLines = 1)
-                            if (sl.unit.isNotEmpty()) Text(sl.unit, style = rd(22, 700), color = c.onPrimary)
+    val current = slides[index.coerceAtMost(slides.lastIndex)]
+    val cover = current.art ?: s.topSongs.firstOrNull()?.play?.cover ?: s.spoken.firstOrNull()?.let { vm.covers[it.itemId] }
+    // Sin Surface el texto saldría en negro.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides c.onSurface) {
+        Box(
+            Modifier.fillMaxSize().background(c.background).pointerInput(slides.size) {
+                detectTapGestures { o -> if (o.x < size.width / 3) { if (index > 0) index-- } else if (index < slides.lastIndex) index++ else onClose() }
+            },
+        ) {
+            if (cover != null) AsyncImage(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(40.dp).graphicsLayer { alpha = 0.35f; scaleX = 1.3f; scaleY = 1.3f })
+            Box(Modifier.fillMaxSize().background(c.background.copy(alpha = 0.45f)))
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    slides.indices.forEach { i ->
+                        val f = when { i < index -> 1f; i == index -> progress.value; else -> 0f }
+                        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(c.onSurface.copy(alpha = 0.25f))) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(c.onSurface))
                         }
                     }
-                    Text(sl.line, style = rd(26, 750, 32.sp), textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 70.dp))
-                    if (sl.note.isNotEmpty()) Text(sl.note, style = rd(15), color = c.onv, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 12.dp))
+                }
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp))
+                    Text("Skald Replay · ${s.name.replaceFirstChar { it.uppercase() }}", style = rd(14, 650), textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    RdIconButton(Icons.Rounded.Close, "Close", onClose, fg = c.onSurface)
+                }
+                AnimatedContent(index, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith fadeOut() }, label = "story", modifier = Modifier.weight(1f)) { i ->
+                    SlideView(slides[i.coerceAtMost(slides.lastIndex)])
+                }
+                // La última pantalla comparte el resumen entero.
+                val last = index >= slides.lastIndex
+                Surface(
+                    onClick = { sharer.share(if (last) null else current) }, shape = CircleShape, color = c.primary, contentColor = c.onPrimary,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp, bottom = 20.dp).height(52.dp),
+                ) {
+                    Row(Modifier.padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Share, null, Modifier.size(20.dp))
+                        Text(if (last) "Share your Replay" else "Share this", style = rd(16, 700), modifier = Modifier.padding(start = 8.dp))
+                    }
                 }
             }
-            val covers = (s.topSongs.mapNotNull { it.play.cover } + s.spoken.mapNotNull { vm.covers[it.itemId] }).distinct().take(4)
-            Row(Modifier.fillMaxWidth().padding(bottom = 40.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-                covers.forEach { Cover(it, Modifier.size(56.dp), RoundedCornerShape(16.dp)) }
+        }
+    }
+}
+
+/** Crea la imagen y abre el panel de compartir; [busy] mientras tanto, para no lanzar dos. */
+private class ReplaySharer(val busy: Boolean, val share: (ReplaySlide?) -> Unit)
+
+@Composable
+private fun rememberReplaySharer(s: ReplaySummary, covers: Map<String, String>): ReplaySharer {
+    val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    return ReplaySharer(busy) { slide ->
+        if (!busy && !s.isEmpty) {
+            busy = true
+            scope.launch {
+                try {
+                    suspendRunCatching { shareReplay(context, s, covers, c, slide) }
+                        .onFailure { Toast.makeText(context, "Couldn't create the image", Toast.LENGTH_SHORT).show() }
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+}
+
+private fun replaySlides(s: ReplaySummary, covers: Map<String, String>): List<ReplaySlide> = buildList {
+    val hours = s.minutes / 60
+    add(
+        ReplaySlide(
+            "You listened for", Replay.number(s.minutes), "minutes",
+            if (hours > 0) "That is $hours ${if (hours == 1) "hour" else "hours"} of sound, ${s.name}." else "A good start.",
+            s.peakHour?.let { "Your favourite hour was ${hourText(it)}." } ?: "",
+        ),
+    )
+    s.topArtists.firstOrNull()?.let { a ->
+        add(
+            ReplaySlide(
+                "Your top artist", a.name, Replay.number(a.minutes), "minutes together", "${s.artists} ${if (s.artists == 1) "artist" else "artists"} in all.",
+                art = a.cover, round = true,
+                extras = s.topSongs.filter { it.play.artist == a.name }.mapNotNull { it.play.cover }.distinct().filter { it != a.cover }.take(3),
+            ),
+        )
+    }
+    s.topSongs.firstOrNull()?.let { t ->
+        add(ReplaySlide("Your top song", t.play.title, "${t.count}", if (t.count == 1) "play" else "plays", t.play.artist, art = t.play.cover))
+    }
+    if (s.songsPlayed > 0) add(ReplaySlide("You played", Replay.number(s.songsPlayed), if (s.songsPlayed == 1) "song" else "songs", "From ${s.albums} ${if (s.albums == 1) "album" else "albums"}."))
+    s.spoken.firstOrNull { !it.podcast }?.let { b ->
+        val (n, unit) = listened(b.sec)
+        add(ReplaySlide("Your top book", b.title, n, unit, b.author, art = covers[b.itemId], book = true))
+    }
+    s.spoken.firstOrNull { it.podcast }?.let { p ->
+        val (n, unit) = listened(p.sec)
+        add(ReplaySlide("Your top podcast", p.title, n, unit, "${s.episodes} ${if (s.episodes == 1) "episode" else "episodes"} in all.", art = covers[p.itemId], book = true))
+    }
+    add(ReplaySlide("That was your", s.name.replaceFirstChar { it.uppercase() }, "", "Thanks for listening with Skald.", "Counted on this phone. Nothing is sent anywhere."))
+}
+
+private val BlobShape = GenericShape { size, _ ->
+    for (i in 0..360 step 2) {
+        val a = (i * PI / 180).toFloat()
+        val x = size.width / 2 * (1 + blobRadius(a) * cos(a))
+        val y = size.height / 2 * (1 + blobRadius(a) * sin(a))
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+/** El contenido de una pantalla de la historia; la mancha se ajusta al alto que haya (tablet apaisada). */
+@Composable
+private fun SlideView(sl: ReplaySlide) {
+    val c = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val art = minOf(maxWidth * 0.84f, maxHeight * 0.5f, 420.dp)
+        val roomy = maxHeight > 560.dp
+        val fill = if (sl.book) c.tertiaryContainer else c.primary
+        val ink = if (sl.book) c.onTertiaryContainer else c.onPrimary
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(sl.lead, style = rd(24, 800), textAlign = TextAlign.Center)
+            Box(Modifier.padding(vertical = 16.dp).size(art), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().clip(BlobShape).background(fill))
+                if (sl.art != null) {
+                    Cover(sl.art, Modifier.size(art * 0.72f), if (sl.round) CircleShape else RoundedCornerShape(24.dp))
+                } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val long = sl.big.length > 6
+                    Text(sl.big, style = rd(if (long) 52 else 88, 850, if (long) 60.sp else 96.sp, (-2).sp), color = ink, maxLines = 1)
+                    if (sl.unit.isNotEmpty()) Text(sl.unit, style = rd(22, 700), color = ink)
+                }
+            }
+            val side = Modifier.padding(horizontal = 32.dp)
+            if (sl.art != null) {
+                Text(sl.big, style = rd(32, 850, 38.sp), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = side)
+                Text("${sl.unit} ${sl.line}", style = rd(18, 650), color = c.primary, textAlign = TextAlign.Center, modifier = side.padding(top = 4.dp))
+            } else {
+                Text(sl.line, style = rd(24, 750, 30.sp), textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = side)
+            }
+            if (sl.note.isNotEmpty()) Text(sl.note, style = rd(15), color = c.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, modifier = side.padding(top = 8.dp))
+            if (roomy && sl.extras.isNotEmpty()) Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                sl.extras.forEach { Cover(it, Modifier.size(64.dp), RoundedCornerShape(16.dp)) }
             }
         }
     }

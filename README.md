@@ -26,7 +26,7 @@ It runs on phones, tablets and Android TV, and in the car with Android Auto.
   <img src="site/img/tablet-player.webp" width="720" alt="Tablet layout: an album with the player as a side panel, showing translated lyrics">
 </p>
 
-> **Status:** version 0.5.0. All ten planned milestones are done and the app is in daily use;
+> **Status:** version 0.5.1. All ten planned milestones are done and the app is in daily use;
 > 0.4.0 brought a new look on phones and tablets, Replay and a sound console, and 0.4.1 and 0.5.0
 > are about security and privacy: please update from any earlier version.
 > Next: a desktop version. See the [roadmap](#roadmap).
@@ -216,6 +216,9 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Only trusted apps (system, notification access, the car) can browse your library
 - Warnings before using plain HTTP, a switch for TheAudioDB and a notice when there is a new version
 - Faster startup and scrolling
+
+**Version 0.5.1**
+- Replay can be shared as an image, and its story shows covers in large, each one shareable
 
 **Next:** a desktop version for Linux and Windows. Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

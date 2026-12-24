@@ -40,6 +40,7 @@ Para seguir:
 - [x] Dependabot (#4 a #13): aplicadas juntas y agrupadas en `dependabot.yml`
 - [ ] Instalar en tablet y TV (preguntar antes: la firma nueva no tiene vuelta atrás)
 - [x] Publicar la 0.5.0
+- [x] 0.5.1: Replay más visual, con imagen para compartir (diseño aprobado el 2026-12-23)
 
 Visto en los emuladores de demo (2026-12-23): interruptor "Check for new versions", tarjeta y "Download" en móvil
 (abre el navegador) y en TV (foco con el mando y aviso sin navegador), diálogo y aviso de HTTP en móvil.
@@ -56,7 +57,7 @@ Visto en los emuladores de demo (2026-12-23): interruptor "Check for new version
 Pequeñas de la revisión, sin fase: informes de estabilidad de Compose y redibujar menos la barra de progreso;
 icono temático en widget y banner de TV; registrar en el log los errores de caché y progreso (B7).
 
-Series, estadísticas de libros, letras palabra por palabra, Jellyfin y demás ideas de la revisión.
+Series, estadísticas de libros, letras palabra por palabra y demás ideas de la revisión. Jellyfin queda descartado.
 La versión de escritorio, como proyecto aparte.
 
 ## Visto al probar en el Pixel (ya pasaba antes; por decidir)

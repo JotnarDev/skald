@@ -87,6 +87,17 @@
             android:name="com.google.android.gms.car.notification.SmallIcon"
             android:resource="@drawable/ic_stat_player" />
 
+        <!-- Imágenes de Replay: solo las puede leer la app que se elija al compartir. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+
         <!-- Portadas para Android Auto (solo portadas de los servidores conectados). -->
         <provider
             android:name=".playback.ArtworkProvider"

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo único que se puede compartir: las imágenes de Replay. -->
+<paths>
+    <cache-path name="replay" path="replay/" />
+</paths>

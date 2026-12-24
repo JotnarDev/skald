@@ -9,7 +9,7 @@ Nada se escribe en Navidrome/Audiobookshelf sin una acción explícita del usuar
 ### 1. Conectividad y servidores
 | Punto | Estado | Notas |
 |---|---|---|
-| Varios servidores a la vez | 🟡 | Navidrome + Audiobookshelf + música del teléfono. Faltan Jellyfin/Plex, WebDAV/SMB y varias cuentas por tipo |
+| Varios servidores a la vez | 🟡 | Navidrome + Audiobookshelf + música del teléfono. Faltan WebDAV/SMB y varias cuentas por tipo; Jellyfin descartado |
 | Perfiles / filtros de biblioteca | 🟡 | Pestañas Music/Books/Podcasts, chips All/Server/This phone, fuentes on/off. Falta "perfil" de un toque |
 | Red híbrida LAN/VPN | ✅ | Dirección de casa + de fuera con cambio automático (`ServerRoutes`) |
 | Certificados propios, mTLS, cabeceras | ➖ | Descartado (fase 6): con Tailscale no hace falta |
