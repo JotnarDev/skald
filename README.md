@@ -26,9 +26,9 @@ It runs on phones, tablets and Android TV, and in the car with Android Auto.
   <img src="site/img/tablet-player.webp" width="720" alt="Tablet layout: an album with the player as a side panel, showing translated lyrics">
 </p>
 
-> **Status:** version 0.5.1. All ten planned milestones are done and the app is in daily use;
-> 0.4.0 brought a new look on phones and tablets, Replay and a sound console, and 0.4.1 and 0.5.0
-> are about security and privacy: please update from any earlier version.
+> **Status:** version 0.6.0. All ten planned milestones are done and the app is in daily use;
+> 0.6.0 brings Skald in Spanish, a new home and player on TV, better tablet layouts and accessibility.
+> Releases 0.4.1 and 0.5.0 were about security and privacy: please update from anything earlier.
 > Next: a desktop version. See the [roadmap](#roadmap).
 
 ## Download
@@ -219,6 +219,13 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 
 **Version 0.5.1**
 - Replay can be shared as an image, and its story shows covers in large, each one shareable
+
+**Version 0.6.0**
+- Spanish translation; on Android 13+ the language can be chosen just for Skald
+- TV: new home with what's playing, and a new player with lyrics next to the cover
+- Tablet: side player in landscape only, wider mini player in portrait
+- Screen reader support for the seek bar, volume, equalizer, reordering and Replay
+- The cover grows from the mini player, predictive back on Android 13+, haptics
 
 **Next:** a desktop version for Linux and Windows. Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

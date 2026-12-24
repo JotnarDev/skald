@@ -47,14 +47,16 @@ Visto en los emuladores de demo (2026-12-23): interruptor "Check for new version
 
 ## Fase 3 · Cambios visibles (diseño aprobado antes) → 0.6.0
 
-- [x] Textos a `strings.xml` y traducción al español (2026-12-24, sin publicar). El código los pide con `str()` /
+Publicada como 0.6.0 el 2026-12-24.
+
+- [x] Textos a `strings.xml` y traducción al español (2026-12-24). El código los pide con `str()` /
   `plural()` (`l10n/`), también fuera de Compose; un test comprueba que el español tenga las mismas claves y huecos.
   Idioma elegible por app en Android 13+. Las secciones de Ajustes y los nombres de salida de audio siguen en
   inglés por dentro porque son claves
 - [x] Accesibilidad (2026-12-24): barra de posición, volumen y ecualizador como deslizadores; reordenar con
   "Subir"/"Bajar"; historias de Replay; pestañas, chips, encabezados; etiquetas de la barra con letra grande.
   Falta probar con TalkBack en un aparato real
-- [x] B5 (2026-12-24, sin publicar): TV con Inicio y reproductor de música nuevos (propuesta aprobada); tablet con
+- [x] B5 (2026-12-24): TV con Inicio y reproductor de música nuevos (propuesta aprobada); tablet con
   el panel solo en horizontal y barra ancha en vertical; borradas las ramas de móvil/tablet de las pantallas
   antiguas. Álbum, artista, biblioteca, libros, búsqueda y ajustes de TV conservan su diseño. Probado en
   emuladores de demo; falta en la tele y la tablet reales
