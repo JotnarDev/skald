@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 impl App {
     pub fn load_playlists(self: &Rc<Self>) {
+        self.load_songs();
         let Some(client) = self.state.borrow().client.clone() else { return };
         let empty = self.state.borrow().playlists.is_empty();
         self.playlist_names();
@@ -48,7 +49,10 @@ impl App {
                 })
                 .collect()
         };
-        self.set_cards(cards);
+        let filter = self.state.borrow().filter.to_lowercase();
+        let mut all = self.smart_cards(&filter);
+        all.extend(cards);
+        self.set_cards(all);
     }
 
     /// La lista abierta, si lo que se ve es una.

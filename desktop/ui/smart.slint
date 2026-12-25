@@ -1,0 +1,73 @@
+// Editor de una lista inteligente: reglas a la izquierda y, a la derecha, lo que cumple.
+import { ScrollView, ListView, LineEdit, Button, ComboBox } from "std-widgets.slint";
+import { Theme, Icons, IconButton, Label, Track } from "common.slint";
+import { SongRow } from "music.slint";
+
+export struct SmartRule { label: string, value: string, has-value: bool }
+export struct SmartData { name: string, sort: int, limit: int }
+
+export component SmartEditor inherits Rectangle {
+    in property <SmartData> data;
+    in property <[SmartRule]> rules;
+    in property <[string]> kinds;
+    in property <[string]> sorts;
+    in property <[string]> limits;
+    in property <string> found;
+    in property <[Track]> songs;
+    callback renamed(string);
+    callback rule-edited(int, string);
+    callback rule-removed(int);
+    callback rule-added(int);
+    callback sorted(int);
+    callback limited(int);
+    callback done();
+    callback remove();
+    callback play(int);
+    callback song-favourite(int);
+    callback song-menu(int, length, length);
+    property <bool> deleting;
+    // Sin sitio para la vista previa, queda el formulario y cuántas canciones cumplen.
+    property <bool> narrow: self.width < 680px;
+    property <length> form: narrow ? min(400px, self.width - 36px) : 324px;
+    IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.done(); } }
+    ScrollView {
+        x: 24px; y: 72px; width: root.form; height: parent.height - 80px;
+        content-width: root.form - 12px;
+        VerticalLayout {
+            width: root.form - 12px; spacing: 10px; alignment: start;
+            LineEdit { placeholder-text: @tr("List name"); accessible-label: self.placeholder-text; text: root.data.name; edited(text) => { root.renamed(text); } }
+            Label { text: @tr("Rules"); font-size: 16px; font-weight: 700; }
+            for rule[i] in root.rules: Rectangle {
+                height: rule.has-value ? 68px : 36px;
+                border-radius: 12px; background: #ffffff0d;
+                Label { x: 12px; y: 4px; height: 28px; width: parent.width - 52px; text: rule.label; font-size: 13px; font-weight: 600; }
+                IconButton { x: parent.width - 34px; y: 3px; width: 30px; height: 30px; icon-size: 14px; icon: Icons.close; ink: Theme.muted; label: @tr("Delete"); clicked => { root.rule-removed(i); } }
+                if rule.has-value: LineEdit { x: 8px; y: 32px; width: parent.width - 16px; accessible-label: rule.label; text: rule.value; edited(text) => { root.rule-edited(i, text); } }
+            }
+            add := ComboBox {
+                model: root.kinds;
+                selected => { if (self.current-index > 0) { root.rule-added(self.current-index - 1); self.current-index = 0; } }
+            }
+            Label { text: @tr("Order"); color: Theme.muted; }
+            ComboBox { model: root.sorts; current-index: root.data.sort; selected => { root.sorted(self.current-index); } }
+            Label { text: @tr("Limit"); color: Theme.muted; }
+            ComboBox { model: root.limits; current-index: root.data.limit; selected => { root.limited(self.current-index); } }
+            Button { text: @tr("Done"); primary: true; clicked => { root.done(); } }
+            Button {
+                text: root.deleting ? @tr("Press again to delete") : @tr("Delete list");
+                clicked => { if (root.deleting) { root.deleting = false; root.remove(); } else { root.deleting = true; } }
+            }
+        }
+    }
+    Label { x: root.narrow ? 72px : 368px; y: root.narrow ? 24px : 72px; height: 24px; text: root.found; color: Theme.muted; }
+    ListView {
+        visible: !root.narrow;
+        x: 360px; y: 104px; width: parent.width - 376px; height: parent.height - 112px;
+        for track[i] in root.songs: SongRow {
+            track: track; index: i;
+            play => { root.play(i); }
+            favourite => { root.song-favourite(i); }
+            menu(x, y) => { root.song-menu(i, x, y); }
+        }
+    }
+}

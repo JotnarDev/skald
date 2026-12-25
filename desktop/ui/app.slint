@@ -3,7 +3,10 @@ import { ListView, LineEdit, Button, ComboBox, CheckBox, Slider, AboutSlint, Scr
 import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow, LyricLine, Section, Mark, SpokenOptions } from "common.slint";
 import { AlbumCard, SongRow, Stars, SongMenu, ArtistPage, SectionsPage, AlbumPageData, ArtistPageData } from "music.slint";
 import { MiniBar, MiniCover, MiniBook } from "mini.slint";
-export { Theme, Player, MiniBar, MiniCover, MiniBook, Track, Album, AlbumRow, LyricLine, AlbumPageData, ArtistPageData, Section, Mark }
+import { HomePage } from "home.slint";
+import { ReplayPage, ReplayData } from "replay.slint";
+import { SmartEditor, SmartData, SmartRule } from "smart.slint";
+export { Theme, Player, MiniBar, MiniCover, MiniBook, Track, Album, AlbumRow, LyricLine, AlbumPageData, ArtistPageData, Section, Mark, ReplayData, SmartData, SmartRule }
 
 // Formulario de cuenta, para Navidrome/Subsonic o para Audiobookshelf.
 component ConnectForm inherits VerticalLayout {
@@ -204,6 +207,38 @@ export component AppWindow inherits Window {
     in-out property <bool> lrclib;
     in property <bool> tags-saved;
     callback back();
+    // Inicio
+    in property <string> greeting;
+    in property <[Album]> tiles;
+    in property <string> replay-title;
+    in property <string> replay-text;
+    in property <string> home-note;
+    in property <int> home-filter;
+    callback set-home-filter(int);
+    callback play-card(Album);
+    // Replay
+    in property <ReplayData> replay;
+    in property <int> replay-period;
+    in property <[AlbumRow]> replay-artists;
+    in property <[Mark]> replay-spoken;
+    callback set-replay-period(int);
+    // Listas inteligentes
+    in property <SmartData> smart;
+    in property <[SmartRule]> smart-rules;
+    in property <[string]> smart-kinds;
+    in property <[string]> smart-sorts;
+    in property <[string]> smart-limits;
+    in property <string> smart-found;
+    callback smart-edit();
+    callback smart-done();
+    callback smart-remove();
+    callback smart-renamed(string);
+    callback smart-rule-edited(int, string);
+    callback smart-rule-removed(int);
+    callback smart-rule-added(int);
+    callback smart-sorted(int);
+    callback smart-limited(int);
+    callback save-as-playlist();
     callback play-all(bool);
     callback open-artist();
     callback album-favourite();
@@ -279,9 +314,10 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 padding: 12px; spacing: 6px; alignment: start;
                 NavItem { icon: Icons.home; text: @tr("Home"); selected: root.page == "home"; clicked => { root.go("home"); } }
-                NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page == "albums" || root.page == "artists" || root.page == "playlists" || root.page == "favourites" || (root.page == "album" && root.album.kind != "download") || root.page == "artist"; clicked => { root.go("albums"); } }
+                NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page == "albums" || root.page == "artists" || root.page == "playlists" || root.page == "favourites" || (root.page == "album" && root.album.kind != "download") || root.page == "artist" || root.page == "smart-edit"; clicked => { root.go("albums"); } }
                 NavItem { icon: Icons.book; text: @tr("Audiobooks"); selected: root.page == "books" || (root.page == "item" && !root.podcast); clicked => { root.go("books"); } }
                 NavItem { icon: Icons.podcast; text: @tr("Podcasts"); selected: root.page == "podcasts" || (root.page == "item" && root.podcast); clicked => { root.go("podcasts"); } }
+                NavItem { icon: Icons.chart; text: "Replay"; selected: root.page == "replay"; clicked => { root.go("replay"); } }
                 NavItem { icon: Icons.download; text: @tr("Downloads"); selected: root.page == "downloads" || (root.page == "album" && root.album.kind == "download"); clicked => { root.go("downloads"); } }
                 NavItem { icon: Icons.settings; text: @tr("Settings"); selected: root.page == "settings"; clicked => { root.go("settings"); } }
             }
@@ -353,16 +389,32 @@ export component AppWindow inherits Window {
             }
 
             if root.page == "home" || root.page == "search" || root.page == "downloads": Rectangle {
-                if root.page != "search": Label { x: 24px; y: 16px; height: 40px; text: root.page == "home" ? @tr("Home") : @tr("Downloads"); font-size: 30px; font-weight: 700; }
+                if root.page != "search": Label { x: 24px; y: 16px; height: 40px; text: root.page == "home" ? root.greeting : @tr("Downloads"); font-size: 30px; font-weight: 700; }
                 if root.page == "search": IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.back(); } }
                 if root.page != "downloads": LineEdit {
-                    x: parent.width - self.width - 24px; y: 20px; width: 300px;
+                    x: parent.width - self.width - 24px; y: 20px; width: min(300px, parent.width - 280px);
                     placeholder-text: @tr("Search · Enter for everything");
                     accessible-label: self.placeholder-text;
                     text <=> root.query;
                     accepted(text) => { root.search-all(text); }
                 }
-                SectionsPage {
+                if root.page == "home": HomePage {
+                    y: 68px; height: parent.height - 68px;
+                    tiles: root.tiles;
+                    sections: root.sections;
+                    replay-title: root.replay-title;
+                    replay-text: root.replay-text;
+                    chips: root.has-music && root.has-abs;
+                    filter: root.home-filter;
+                    note: root.notice >= 1 && root.notice <= 3 ? @tr("Can't reach the server.") : root.home-note;
+                    cover-generation: root.cover-generation;
+                    art(id, g, px) => { return root.art(id, g, px); }
+                    open(a) => { root.open-album(a); }
+                    play(a) => { root.play-card(a); }
+                    set-filter(i) => { root.set-home-filter(i); }
+                    open-replay => { root.go("replay"); }
+                }
+                if root.page != "home": SectionsPage {
                     y: 68px; height: parent.height - 68px;
                     sections: root.sections;
                     songs: root.page == "search" ? root.tracks : [];
@@ -374,6 +426,46 @@ export component AppWindow inherits Window {
                     song-favourite(i) => { root.song-favourite(i); }
                     song-menu(i, x, y) => { root.menu-x = x; root.menu-y = y; root.open-menu(i); }
                 }
+            }
+
+            if root.page == "replay": Rectangle {
+                Label { x: 24px; y: 16px; height: 40px; text: "Replay"; font-size: 30px; font-weight: 700; }
+                ReplayPage {
+                    y: 68px; height: parent.height - 68px;
+                    data: root.replay;
+                    period: root.replay-period;
+                    songs: root.tracks;
+                    artists: root.replay-artists;
+                    spoken: root.replay-spoken;
+                    cover-generation: root.cover-generation;
+                    art(id, g, px) => { return root.art(id, g, px); }
+                    set-period(i) => { root.set-replay-period(i); }
+                    play(i) => { root.play-track(i); }
+                    song-favourite(i) => { root.song-favourite(i); }
+                    song-menu(i, x, y) => { root.menu-x = x; root.menu-y = y; root.open-menu(i); }
+                    open(a) => { root.open-album(a); }
+                }
+            }
+
+            if root.page == "smart-edit": SmartEditor {
+                data: root.smart;
+                rules: root.smart-rules;
+                kinds: root.smart-kinds;
+                sorts: root.smart-sorts;
+                limits: root.smart-limits;
+                found: root.smart-found;
+                songs: root.tracks;
+                renamed(t) => { root.smart-renamed(t); }
+                rule-edited(i, t) => { root.smart-rule-edited(i, t); }
+                rule-removed(i) => { root.smart-rule-removed(i); }
+                rule-added(i) => { root.smart-rule-added(i); }
+                sorted(i) => { root.smart-sorted(i); }
+                limited(i) => { root.smart-limited(i); }
+                done => { root.smart-done(); }
+                remove => { root.smart-remove(); }
+                play(i) => { root.play-track(i); }
+                song-favourite(i) => { root.song-favourite(i); }
+                song-menu(i, x, y) => { root.menu-x = x; root.menu-y = y; root.open-menu(i); }
             }
 
             if root.page == "artist": ArtistPage {
@@ -455,11 +547,13 @@ export component AppWindow inherits Window {
                             Button { text: @tr("Play"); primary: true; clicked => { root.play-all(false); } }
                             Button { text: @tr("Shuffle"); clicked => { root.play-all(true); } }
                         }
-                        if ((root.page == "album" && root.album.kind != "search" && root.tracks.length > 0) || (root.page == "item" && !root.podcast && !root.busy)): Button {
+                        if ((root.page == "album" && root.album.kind != "search" && root.album.kind != "mix" && root.album.kind != "smart" && root.tracks.length > 0) || (root.page == "item" && !root.podcast && !root.busy)): Button {
                             text: root.download-state == 2 ? @tr("Remove download") : root.download-state == 1 ? @tr("Downloading…") : @tr("Download");
                             enabled: root.download-state != 1;
                             clicked => { root.toggle-download(); }
                         }
+                        if root.page == "album" && root.album.kind == "smart": Button { text: @tr("Edit rules"); clicked => { root.smart-edit(); } }
+                        if root.page == "album" && (root.album.kind == "mix" || root.album.kind == "smart") && root.tracks.length > 0: Button { text: @tr("Save as playlist"); clicked => { root.save-as-playlist(); } }
                         if detail.real-album: HorizontalLayout {
                             alignment: start;
                             IconButton { width: 32px; height: 32px; icon-size: 20px; icon: root.album-page.favourite ? Icons.heart : Icons.heart-outline; ink: root.album-page.favourite ? Theme.accent : Theme.muted; label: @tr("Favourite"); clicked => { root.album-favourite(); } }

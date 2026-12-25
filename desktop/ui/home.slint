@@ -1,0 +1,100 @@
+// Inicio: accesos rápidos, recomendaciones y lo último escuchado.
+import { ScrollView, Button } from "std-widgets.slint";
+import { Theme, Icons, Icon, Label, Album, Section } from "common.slint";
+import { AlbumCard } from "music.slint";
+
+// Acceso rápido: portada pequeña y nombre, con botón de reproducir al pasar por encima.
+component Tile inherits Rectangle {
+    in property <Album> album;
+    in property <image> art;
+    callback clicked();
+    callback play();
+    property <bool> over: touch.has-hover || go.has-hover;
+    height: 56px;
+    border-radius: 14px;
+    clip: true;
+    background: over ? #ffffff1f : Theme.raised;
+    accessible-role: button;
+    accessible-label: album.title;
+    accessible-action-default => { clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Rectangle {
+        x: 0; width: 56px; height: 56px; clip: true; background: album.cover == "" ? Theme.accent.with-alpha(0.24) : Theme.surface;
+        if album.cover == "": Icon { commands: album.kind == "page" ? Icons.heart : Icons.music; color: Theme.accent; }
+        Image { width: 100%; height: 100%; source: art; image-fit: cover; }
+    }
+    Label { x: 68px; width: parent.width - 68px - (root.over && album.kind != "page" ? 52px : 12px); text: album.title; font-size: 14px; font-weight: 700; }
+    Rectangle {
+        visible: album.kind != "page";
+        x: parent.width - 46px; y: 9px; width: 38px; height: 38px; border-radius: 19px;
+        background: Theme.accent;
+        opacity: root.over ? 1.0 : 0.0;
+        accessible-role: button;
+        accessible-label: @tr("Play") + " " + album.title;
+        accessible-action-default => { root.play(); }
+        go := TouchArea { mouse-cursor: pointer; clicked => { root.play(); } }
+        Icon { commands: Icons.play; color: Theme.on-accent; width: 20px; height: 20px; }
+    }
+}
+
+export component HomePage inherits ScrollView {
+    in property <[Album]> tiles;
+    in property <[Section]> sections;
+    in property <string> replay-title;
+    in property <string> replay-text;
+    in property <string> note;
+    in property <bool> chips;
+    in property <int> filter;
+    in property <int> cover-generation;
+    pure callback art(string, int, int) -> image;
+    callback open(Album);
+    callback play(Album);
+    callback set-filter(int);
+    callback open-replay();
+    property <int> per-row: self.visible-width > 900px ? 4 : 2;
+    property <length> tile-width: (self.visible-width - 48px - (per-row - 1) * 12px) / per-row;
+    content-width: self.visible-width;
+    VerticalLayout {
+        padding: 24px; padding-top: 8px; spacing: 16px; alignment: start;
+        if root.chips: HorizontalLayout {
+            spacing: 8px; alignment: start;
+            for name[i] in [@tr("All"), @tr("Music"), @tr("Audiobooks"), @tr("Podcasts")]: Button { text: name; primary: root.filter == i; clicked => { root.set-filter(i); } }
+        }
+        if root.note != "": Label { text: root.note; color: Theme.muted; }
+        if root.tiles.length > 0: Rectangle {
+            height: ceil(root.tiles.length / root.per-row) * 68px - 12px;
+            for tile[i] in root.tiles: Tile {
+                x: mod(i, root.per-row) * (root.tile-width + 12px);
+                y: floor(i / root.per-row) * 68px;
+                width: root.tile-width;
+                album: tile;
+                art: root.art(tile.cover, root.cover-generation, 56px / 1phx);
+                clicked => { root.open(tile); }
+                play => { root.play(tile); }
+            }
+        }
+        if root.replay-title != "": Rectangle {
+            height: 84px; border-radius: 24px; background: Theme.accent.with-alpha(replay.has-hover ? 0.3 : 0.2);
+            accessible-role: button;
+            accessible-label: root.replay-title + " · " + root.replay-text;
+            accessible-action-default => { root.open-replay(); }
+            replay := TouchArea { mouse-cursor: pointer; clicked => { root.open-replay(); } }
+            Label { x: 24px; y: 14px; height: 30px; width: parent.width - 48px; text: root.replay-title; font-size: 22px; font-weight: 800; color: Theme.accent; }
+            Label { x: 24px; y: 46px; height: 22px; width: parent.width - 48px; text: root.replay-text; font-size: 14px; }
+        }
+        for section in root.sections: VerticalLayout {
+            spacing: 12px;
+            if section.title != "": Label { text: section.title; font-size: 22px; font-weight: 700; }
+            HorizontalLayout {
+                spacing: 16px; alignment: start;
+                for album in section.albums: AlbumCard {
+                    album: album;
+                    art: root.art(album.cover, root.cover-generation, 184px / 1phx);
+                    playable: album.kind == "album" || album.kind == "mix" || album.kind == "playlist";
+                    clicked => { root.open(album); }
+                    play => { root.play(album); }
+                }
+            }
+        }
+    }
+}

@@ -88,6 +88,15 @@ impl App {
         self.show(view);
     }
 
+    /// El editor no entra en el historial: se vuelve a lo que había debajo.
+    pub fn finish_smart(self: &Rc<Self>) {
+        let view = self.state.borrow().view.clone();
+        match view {
+            Some(view) => self.show(view),
+            None => self.go("playlists"),
+        }
+    }
+
     pub fn back(self: &Rc<Self>) {
         // Un libro o podcast no entra en el historial: se vuelve a la vista desde la que se abrió.
         if self.main.get_page() == "item" {
@@ -118,7 +127,9 @@ impl App {
     pub fn open_card(self: &Rc<Self>, card: Album) {
         match card.kind.as_str() {
             "artist" => self.visit(View::Artist(card.id.to_string(), card.title.to_string())),
-            "album" | "playlist" | "download" => self.visit(View::Songs(card)),
+            "album" | "playlist" | "download" | "mix" | "smart" => self.visit(View::Songs(card)),
+            "new-smart" => self.new_smart(),
+            "page" => self.go(&card.id),
             "release" => {
                 let _ = open::that_detached(format!("https://musicbrainz.org/release-group/{}", card.id));
             }
@@ -130,6 +141,9 @@ impl App {
     fn open_songs(self: &Rc<Self>, card: Album) {
         if card.kind == "download" {
             return self.open_download(card);
+        }
+        if card.kind == "mix" || card.kind == "smart" {
+            return self.open_computed(card);
         }
         let Some(client) = self.client() else { return };
         let (kind, id) = (card.kind.to_string(), card.id.to_string());
@@ -498,7 +512,8 @@ impl App {
             {
                 let mut state = app.state.borrow_mut();
                 let state = &mut *state;
-                for s in state.album_songs.iter_mut().chain(state.queue.iter_mut()).filter(|s| s.id == id) {
+                let lists = state.album_songs.iter_mut().chain(state.queue.iter_mut()).chain(state.all_songs.iter_mut());
+                for s in lists.filter(|s| s.id == id) {
                     s.starred = if on { "yes".into() } else { String::new() };
                 }
             }
@@ -669,7 +684,9 @@ impl App {
         let song = id.clone();
         self.main.set_menu_rating(rating);
         self.rate(id, rating, move |app| {
-            for s in app.state.borrow_mut().album_songs.iter_mut().filter(|s| s.id == song) {
+            let mut state = app.state.borrow_mut();
+            let state = &mut *state;
+            for s in state.album_songs.iter_mut().chain(state.all_songs.iter_mut()).filter(|s| s.id == song) {
                 s.user_rating = rating.max(0) as u32;
             }
         });

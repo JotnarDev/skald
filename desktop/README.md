@@ -10,7 +10,12 @@ son de [Music Tags](../README.md) (opcional); los logos, de TheAudioDB, y las le
 activan en Ajustes). Tres minirreproductores, teclas multimedia (MPRIS, solo Linux), español e inglés.
 La contraseña de música y la sesión de Audiobookshelf se guardan en el llavero del sistema.
 
-Además: Inicio, un buscador para todo, ecualizador, marcadores, marcar libros como terminados y renombrar, borrar o
+Inicio recomienda lo que casi no has escuchado y encaja con tus gustos (Descubrimiento, mixes diarios por género,
+álbumes por descubrir), con accesos rápidos y reproducción desde la propia tarjeta. Listas inteligentes por reglas
+(dentro de Listas) y Replay de la semana, el mes, el año o todo. Las recomendaciones, las listas y Replay se calculan
+y se guardan en este equipo; Replay solo cuenta lo escuchado aquí (y el tiempo de Audiobookshelf).
+
+Además: un buscador para todo, ecualizador, marcadores, marcar libros como terminados y renombrar, borrar o
 vaciar listas. Descargas de álbumes, listas, libros y episodios para escuchar sin conexión (la posición se envía al
 volver el servidor, salvo que allí haya algo más nuevo); se borran al cerrar sesión.
 
@@ -25,7 +30,7 @@ cargo run --release
 
 ## Pendiente
 
-Del móvil faltan: listas inteligentes, Replay, historial de posiciones, fundido entre canciones, reordenar
+Del móvil faltan: historial de posiciones, fundido entre canciones, reordenar
 listas y ecualizador paramétrico (AutoEq). Del escritorio: barra ondulada del diseño, teclas
 multimedia en Windows y paquetes instalables.
 En Windows compila en CI pero no se ha probado; necesita `libmpv-2.dll` junto al ejecutable.

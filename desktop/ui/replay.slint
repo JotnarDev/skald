@@ -1,0 +1,83 @@
+// Replay: el resumen de lo escuchado en este equipo.
+import { ScrollView, Button } from "std-widgets.slint";
+import { Theme, Label, Track, Album, AlbumRow, Mark } from "common.slint";
+import { AlbumCard, SongRow } from "music.slint";
+
+export struct ReplayData {
+    title: string, minutes: string, change: string, counts: string, peak: string, empty: bool,
+    clock: [float],
+}
+
+component Card inherits Rectangle {
+    border-radius: 24px;
+    background: #ffffff0d;
+}
+
+export component ReplayPage inherits ScrollView {
+    in property <ReplayData> data;
+    in property <int> period;
+    in property <[Track]> songs;
+    in property <[AlbumRow]> artists;
+    in property <[Mark]> spoken;
+    in property <int> cover-generation;
+    pure callback art(string, int, int) -> image;
+    callback set-period(int);
+    callback play(int);
+    callback song-favourite(int);
+    callback song-menu(int, length, length);
+    callback open(Album);
+    content-width: self.visible-width;
+    VerticalLayout {
+        padding: 24px; padding-top: 8px; spacing: 16px; alignment: start;
+        HorizontalLayout {
+            spacing: 8px; alignment: start;
+            for name[i] in [@tr("Week"), @tr("Month"), @tr("Year"), @tr("All time")]: Button { text: name; primary: root.period == i; clicked => { root.set-period(i); } }
+        }
+        Card {
+            background: Theme.accent.with-alpha(0.2);
+            VerticalLayout {
+                padding: 24px; spacing: 4px;
+                Label { text: root.data.title; font-size: 15px; font-weight: 600; }
+                Label { text: root.data.minutes; font-size: 48px; font-weight: 800; color: Theme.accent; }
+                if root.data.change != "": Label { text: root.data.change; font-size: 14px; }
+                if root.data.counts != "": Label { text: root.data.counts; font-size: 14px; color: Theme.muted; }
+            }
+        }
+        if root.data.empty: Label { text: @tr("Play something on this computer and it will show up here."); color: Theme.muted; wrap: word-wrap; }
+        if !root.data.empty: Label { text: root.data.peak; font-size: 22px; font-weight: 700; }
+        if !root.data.empty: Card {
+            height: 132px;
+            for value[hour] in root.data.clock: Rectangle {
+                x: 20px + hour * ((parent.width - 40px) / 24);
+                y: 16px + 80px - self.height;
+                width: (parent.width - 40px) / 24 - 3px;
+                height: max(3px, value * 80px);
+                border-radius: 3px;
+                background: value == 1.0 ? Theme.accent : Theme.accent.with-alpha(0.4);
+            }
+            for hour in [0, 6, 12, 18]: Label { x: 20px + hour * ((parent.width - 40px) / 24); y: 102px; height: 18px; text: hour + " h"; font-size: 11px; color: Theme.muted; }
+        }
+        if root.artists.length > 0: Label { text: @tr("Top artists"); font-size: 22px; font-weight: 700; }
+        for row in root.artists: HorizontalLayout {
+            spacing: 16px; alignment: start;
+            for artist in row.albums: AlbumCard { album: artist; art: root.art(artist.cover, root.cover-generation, 184px / 1phx); clicked => { root.open(artist); } }
+        }
+        if root.songs.length > 0: Label { text: @tr("Your top songs"); font-size: 22px; font-weight: 700; }
+        VerticalLayout {
+            for track[i] in root.songs: SongRow {
+                track: track; index: i;
+                play => { root.play(i); }
+                favourite => { root.song-favourite(i); }
+                menu(x, y) => { root.song-menu(i, x, y); }
+            }
+        }
+        if root.spoken.length > 0: Label { text: @tr("Audiobooks and podcasts"); font-size: 22px; font-weight: 700; }
+        VerticalLayout {
+            for item in root.spoken: Rectangle {
+                height: 48px;
+                Label { x: 8px; y: 3px; height: 22px; width: parent.width - 16px; text: item.title; font-size: 15px; font-weight: 600; }
+                Label { x: 8px; y: 25px; height: 18px; width: parent.width - 16px; text: item.time; font-size: 12px; color: Theme.muted; }
+            }
+        }
+    }
+}

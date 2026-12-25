@@ -48,6 +48,12 @@ pub struct Song {
     pub duration: u32,
     pub starred: String,
     pub user_rating: u32,
+    pub play_count: u32,
+    /// Última escucha y alta en la biblioteca, en ISO 8601.
+    pub played: String,
+    pub created: String,
+    pub year: u32,
+    pub genre: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -183,6 +189,23 @@ impl Client {
             let last = page.len() < 500;
             all.extend(page);
             if last || all.len() >= 100_000 {
+                return Ok(all);
+            }
+        }
+    }
+
+    /// Todas las canciones, para las listas inteligentes y las recomendaciones: la búsqueda vacía de
+    /// OpenSubsonic las devuelve por páginas.
+    pub fn all_songs(&self) -> Result<Vec<Song>, Error> {
+        let mut all = Vec::new();
+        loop {
+            let offset = all.len().to_string();
+            let paging = [("artistCount", "0"), ("albumCount", "0"), ("songCount", "500"), ("songOffset", &offset)];
+            let body = self.call("search3", &[&[("query", "")], &paging[..]].concat())?;
+            let page: Vec<Song> = list(&body["searchResult3"]["song"])?;
+            let last = page.len() < 500;
+            all.extend(page);
+            if last || all.len() >= 200_000 {
                 return Ok(all);
             }
         }

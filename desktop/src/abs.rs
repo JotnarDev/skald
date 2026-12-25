@@ -260,6 +260,33 @@ impl Client {
             .collect())
     }
 
+    /// Las últimas sesiones de escucha (hasta 300), para Replay.
+    pub fn listening_sessions(&self) -> Result<Vec<crate::replay::Spoken>, Error> {
+        let mut all = Vec::new();
+        for page in 0..3 {
+            let body = self.get(&format!("api/me/listening-sessions?itemsPerPage=100&page={page}"))?;
+            let before = all.len();
+            all.extend(each(&body["sessions"]).map(|s| {
+                let updated = number(&s["updatedAt"]);
+                let at = if updated > 0.0 { updated } else { number(&s["startedAt"]) };
+                crate::replay::Spoken {
+                    item: text(&s["libraryItemId"]),
+                    episode: text(&s["episodeId"]),
+                    title: text(&s["displayTitle"]),
+                    author: text(&s["displayAuthor"]),
+                    seconds: number(&s["timeListening"]),
+                    at: (at / 1000.0) as i64,
+                    podcast: s["mediaType"] == "podcast" || s["episodeId"].is_string(),
+                }
+            }));
+            if all.len() - before < 100 || f64::from(page + 1) >= number(&body["numPages"]) {
+                break;
+            }
+        }
+        all.retain(|s| !s.item.is_empty() && s.seconds > 0.0);
+        Ok(all)
+    }
+
     /// Marcadores de un libro, por orden: (segundo, texto).
     pub fn bookmarks(&self, id: &str) -> Result<Vec<(f64, String)>, Error> {
         let me = self.get("api/me")?;

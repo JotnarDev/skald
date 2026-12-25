@@ -354,3 +354,48 @@ msgstr "Descargas"
 
 msgid "Downloading…"
 msgstr "Descargando…"
+
+msgid "All"
+msgstr "Todo"
+
+msgid "Week"
+msgstr "Semana"
+
+msgid "Month"
+msgstr "Mes"
+
+msgid "Year"
+msgstr "Año"
+
+msgid "All time"
+msgstr "Siempre"
+
+msgid "Play something on this computer and it will show up here."
+msgstr "Reproduce algo en este equipo y aparecerá aquí."
+
+msgid "Top artists"
+msgstr "Tus artistas"
+
+msgid "List name"
+msgstr "Nombre de la lista"
+
+msgid "Rules"
+msgstr "Reglas (se cumplen todas)"
+
+msgid "Order"
+msgstr "Orden"
+
+msgid "Limit"
+msgstr "Límite"
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "Delete list"
+msgstr "Borrar lista"
+
+msgid "Edit rules"
+msgstr "Editar reglas"
+
+msgid "Your top songs"
+msgstr "Tus canciones"

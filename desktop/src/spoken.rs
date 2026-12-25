@@ -533,6 +533,7 @@ impl App {
 
     /// Para lo que suene: cierra la sesión de escucha y limpia lo que era solo suyo.
     pub fn stop_playback(&self) {
+        self.commit_play();
         if let Some(mpv) = &self.mpv {
             mpv.command(&["stop"]);
             mpv.set("start", "none");
@@ -768,6 +769,8 @@ impl App {
         }
         let (client, config) = {
             let mut state = self.state.borrow_mut();
+            state.sessions.clear();
+            state.sessions_at = None;
             let config = state.config.clone();
             state.session += 1;
             state.items.clear();

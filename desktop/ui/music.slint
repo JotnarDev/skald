@@ -5,7 +5,10 @@ import { Theme, Icons, Icon, IconButton, Label, Track, Album, AlbumRow, Section 
 export component AlbumCard inherits Rectangle {
     in property <Album> album;
     in property <image> art;
+    // Botón de reproducir sobre la portada, sin tener que abrirla.
+    in property <bool> playable;
     callback clicked();
+    callback play();
     width: 184px;
     height: 244px;
     accessible-role: button;
@@ -20,6 +23,17 @@ export component AlbumCard inherits Rectangle {
     Label { x: 0; y: 190px; width: 184px; height: 24px; text: album.title; font-size: 16px; font-weight: 600; color: album.kind == "release" ? Theme.muted : Theme.text; horizontal-alignment: album.kind == "artist" ? center : left; }
     Label { x: 0; y: 214px; width: 184px; height: 20px; text: album.artist; font-size: 14px; color: Theme.muted; horizontal-alignment: album.kind == "artist" ? center : left; }
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    Rectangle {
+        visible: root.playable;
+        x: 128px; y: 128px; width: 48px; height: 48px; border-radius: 18px;
+        background: Theme.accent;
+        opacity: touch.has-hover || go.has-hover ? 1.0 : 0.0;
+        accessible-role: button;
+        accessible-label: @tr("Play") + " " + album.title;
+        accessible-action-default => { root.play(); }
+        go := TouchArea { mouse-cursor: pointer; clicked => { root.play(); } }
+        Icon { commands: Icons.play; color: Theme.on-accent; }
+    }
 }
 
 export component SongRow inherits Rectangle {

@@ -2,15 +2,19 @@
 
 mod abs;
 mod config;
+mod discover;
 mod downloads;
 mod eq;
 mod extras;
 mod home;
 mod library;
 mod media;
+mod mix;
 mod mpv;
 mod offline;
+mod replay;
 mod shelf;
+mod smart;
 mod spoken;
 mod subsonic;
 mod tags;
@@ -79,6 +83,26 @@ struct State {
     session: u64,
     albums: Vec<subsonic::Album>,
     home: home::Home,
+    home_filter: i32,
+    /// Todas las canciones: listas inteligentes y recomendaciones.
+    all_songs: Vec<Song>,
+    songs_at: Option<std::time::Instant>,
+    songs_loading: bool,
+    mixes: Vec<mix::Mix>,
+    picks: Vec<mix::Pick>,
+    because: Option<(String, Vec<mix::Pick>)>,
+    mixes_day: u64,
+    smart: Vec<smart::SmartList>,
+    /// La lista abierta en el editor.
+    smart_id: String,
+    plays: Vec<replay::Play>,
+    /// Lo que suena y cuándo empezó, para Replay.
+    current_play: Option<(Song, i64)>,
+    sessions: Vec<replay::Spoken>,
+    sessions_at: Option<std::time::Instant>,
+    replay_period: i32,
+    /// Veces escuchada cada canción de la lista de Replay.
+    top_counts: Vec<usize>,
     artists: Vec<subsonic::Artist>,
     tags: tags::Tags,
     view: Option<library::View>,
@@ -308,6 +332,13 @@ impl App {
             state.client = None;
             state.albums.clear();
             state.home = Default::default();
+            state.all_songs.clear();
+            state.songs_at = None;
+            state.songs_loading = false;
+            state.mixes.clear();
+            state.picks.clear();
+            state.because = None;
+            state.mixes_day = 0;
             state.artists.clear();
             state.artist = Default::default();
             state.view = None;
@@ -372,6 +403,7 @@ impl App {
             "home" => self.load_home(),
             "downloads" => self.show_downloads(),
             "books" | "podcasts" => self.retry_library(),
+            "replay" => self.load_sessions(),
             _ => {}
         }
     }
@@ -379,6 +411,7 @@ impl App {
     fn show_grid(&self) {
         match self.main.get_page().as_str() {
             "home" => self.show_home(),
+            "replay" => self.show_replay(),
             "downloads" => self.show_downloads(),
             "albums" => self.show_albums(),
             "artists" => self.show_artists(),
@@ -466,9 +499,16 @@ impl App {
         let tracks: Vec<Track> = state
             .album_songs
             .iter()
-            .map(|s| Track {
+            .enumerate()
+            .map(|(i, s)| Track {
                 title: (&s.title).into(),
-                artist: (&s.artist).into(),
+                artist: match state.top_counts.get(i).filter(|_| self.main.get_page() == "replay") {
+                    Some(&n) => {
+                        let times = if n == 1 { self.say("play", "vez") } else { self.say("plays", "veces") };
+                        format!("{} · {n} {times}", s.artist).into()
+                    }
+                    None => (&s.artist).into(),
+                },
                 length: clock(s.duration as f64).into(),
                 number: if numbered { s.track as i32 } else { 0 },
                 current: current == Some(s.id.as_str()),
@@ -629,6 +669,7 @@ impl App {
         let idle = mpv.get("idle-active").as_deref() == Some("yes");
         let song = position.filter(|_| !idle).and_then(|p| self.state.borrow().queue.get(p).cloned());
         let Some(song) = song else {
+            self.commit_play();
             self.each_player(|player, _| {
                 player.set_active(false);
                 player.set_playing(false);
@@ -645,8 +686,10 @@ impl App {
 
         let changed = self.state.borrow().announced != song.id;
         if changed {
+            self.commit_play();
             {
                 let mut state = self.state.borrow_mut();
+                state.current_play = Some((song.clone(), chrono::Local::now().timestamp()));
                 state.index = position.unwrap_or(0);
                 state.announced = song.id.clone();
                 state.counted = false;
@@ -682,6 +725,11 @@ impl App {
             let due = !state.counted && total > 30.0 && state.listened >= (total / 2.0).min(240.0);
             if due {
                 state.counted = true;
+                // Las listas y recomendaciones ven la escucha sin volver a pedirlo todo.
+                if let Some(known) = state.all_songs.iter_mut().find(|s| s.id == song.id) {
+                    known.play_count += 1;
+                    known.played = chrono::Utc::now().to_rfc3339();
+                }
             }
             state.client.clone().filter(|_| due)
         };
@@ -738,7 +786,7 @@ impl App {
             player.set_chapter("".into());
             player.set_cover(Image::default());
         });
-        if matches!(self.main.get_page().as_str(), "album" | "artist" | "favourites" | "search") {
+        if matches!(self.main.get_page().as_str(), "album" | "artist" | "favourites" | "search" | "replay" | "smart-edit") {
             self.show_tracks();
         }
         if self.main.get_panel() == 1 {
@@ -960,6 +1008,9 @@ fn main() -> Result<(), slint::PlatformError> {
             media: media::Media::new(),
             downloads: downloads::Library::load(),
             reports: Some(reports),
+            smart: discover::load_smart(spanish),
+            plays: replay::load(discover::plays_file().as_deref()),
+            replay_period: 1,
             ..State::default()
         }),
         fetch: cover_workers(),
@@ -990,6 +1041,57 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     ui.on_open_album(|album| with_app(|a| a.open_card(album)));
     ui.on_back(|| with_app(|a| a.back()));
+    ui.on_play_card(|card| with_app(|a| a.play_card(card)));
+    ui.on_set_home_filter(|filter| {
+        with_app(|a| {
+            a.state.borrow_mut().home_filter = filter;
+            a.show_home();
+        })
+    });
+    ui.on_set_replay_period(|period| {
+        with_app(|a| {
+            a.state.borrow_mut().replay_period = period;
+            a.show_replay();
+        })
+    });
+    ui.on_save_as_playlist(|| with_app(|a| a.save_as_playlist()));
+    ui.on_smart_edit(|| with_app(|a| a.edit_smart()));
+    ui.on_smart_done(|| with_app(|a| a.finish_smart()));
+    ui.on_smart_remove(|| with_app(|a| a.delete_smart()));
+    ui.on_smart_renamed(|name| with_app(|a| a.change_smart(false, |l| l.name = name.to_string())));
+    ui.on_smart_rule_edited(|i, value| {
+        with_app(|a| {
+            a.change_smart(false, |l| {
+                if let Some(rule) = l.rules.get_mut(i.max(0) as usize) {
+                    rule.value = value.to_string();
+                }
+            })
+        })
+    });
+    ui.on_smart_rule_removed(|i| {
+        with_app(|a| {
+            a.change_smart(true, |l| {
+                if (i as usize) < l.rules.len() {
+                    l.rules.remove(i as usize);
+                }
+            })
+        })
+    });
+    ui.on_smart_rule_added(|i| {
+        with_app(|a| {
+            a.change_smart(true, |l| {
+                if let Some(kind) = smart::KINDS.get(i.max(0) as usize) {
+                    l.rules.push(smart::Rule::new(*kind));
+                }
+            })
+        })
+    });
+    ui.on_smart_sorted(|i| {
+        with_app(|a| a.change_smart(false, |l| l.sort = smart::SORTS[(i.max(0) as usize).min(smart::SORTS.len() - 1)]))
+    });
+    ui.on_smart_limited(|i| {
+        with_app(|a| a.change_smart(false, |l| l.limit = smart::LIMITS[(i.max(0) as usize).min(smart::LIMITS.len() - 1)]))
+    });
     ui.on_play_all(|shuffle| with_app(|a| a.play_all(shuffle)));
     ui.on_shuffle_all(|| with_app(|a| a.shuffle_all()));
     ui.on_open_artist(|| with_app(|a| a.open_album_artist()));

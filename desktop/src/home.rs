@@ -12,6 +12,16 @@ pub struct Home {
     pub frequent: Vec<subsonic::Album>,
 }
 
+fn item_card(item: &crate::abs::Item) -> Album {
+    Album {
+        kind: "item".into(),
+        id: (&item.id).into(),
+        title: (&item.title).into(),
+        artist: (&item.author).into(),
+        cover: format!("abs:{}", item.id).into(),
+    }
+}
+
 /// Parte las tarjetas en filas; el título solo en la primera.
 fn sections(title: &str, cards: Vec<Album>, columns: usize, rows: usize, into: &mut Vec<Section>) {
     for (i, row) in cards.chunks(columns.max(1)).take(rows).enumerate() {
@@ -25,6 +35,8 @@ fn sections(title: &str, cards: Vec<Album>, columns: usize, rows: usize, into: &
 impl App {
     pub fn load_home(self: &Rc<Self>) {
         self.show_home();
+        self.load_songs();
+        self.load_sessions();
         let Some(client) = self.state.borrow().client.clone() else { return };
         background(
             self,
@@ -42,44 +54,119 @@ impl App {
         );
     }
 
+    /// Libros y podcasts empezados, lo último primero. De un podcast cuenta su episodio más reciente.
+    fn going(&self, filter: i32) -> Vec<Album> {
+        let state = self.state.borrow();
+        let mut going: Vec<(i64, Album)> = state
+            .items
+            .iter()
+            .filter(|item| filter < 2 || item.podcast == (filter == 3))
+            .filter_map(|item| {
+                let prefix = format!("{}/", item.id);
+                let updated = state
+                    .progress
+                    .iter()
+                    .filter(|(key, p)| (**key == item.id || key.starts_with(&prefix)) && !p.finished && p.fraction > 0.0)
+                    .map(|(_, p)| p.updated)
+                    .max()?;
+                Some((updated, item_card(item)))
+            })
+            .collect();
+        going.sort_by_key(|(updated, _)| std::cmp::Reverse(*updated));
+        going.into_iter().map(|g| g.1).collect()
+    }
+
     pub fn show_home(&self) {
+        self.recommend();
+        let (replay_title, replay_text) = self.replay_teaser();
+        let filter = {
+            let state = self.state.borrow();
+            // Las píldoras solo salen con las dos cuentas.
+            if state.client.is_some() && state.abs.is_some() { state.home_filter } else { 0 }
+        };
+        let music = filter < 2;
+        let going = self.going(filter);
+        let mut tiles = Vec::new();
         let mut out = Vec::new();
+        let mut note = "";
         {
             let state = self.state.borrow();
             let columns = state.columns;
-            // Libros y podcasts empezados; de un podcast cuenta su episodio más reciente.
-            let mut going: Vec<(i64, Album)> = state
-                .items
-                .iter()
-                .filter_map(|item| {
-                    let prefix = format!("{}/", item.id);
-                    let updated = state
-                        .progress
-                        .iter()
-                        .filter(|(key, p)| (**key == item.id || key.starts_with(&prefix)) && !p.finished && p.fraction > 0.0)
-                        .map(|(_, p)| p.updated)
-                        .max()?;
-                    let card = Album {
-                        kind: "item".into(),
-                        id: (&item.id).into(),
-                        title: (&item.title).into(),
-                        artist: (&item.author).into(),
-                        cover: format!("abs:{}", item.id).into(),
-                    };
-                    Some((updated, card))
-                })
-                .collect();
-            going.sort_by_key(|(updated, _)| std::cmp::Reverse(*updated));
-            let going = going.into_iter().map(|g| g.1).collect();
+            if music && state.client.is_some() {
+                tiles.push(Album {
+                    kind: "page".into(),
+                    id: "favourites".into(),
+                    title: self.say("Your favourites", "Tus favoritas").into(),
+                    ..Album::default()
+                });
+                // Portadas distintas para que los mixes no parezcan el mismo.
+                let mut used = std::collections::HashSet::new();
+                let mixes: Vec<Album> = state
+                    .mixes
+                    .iter()
+                    .map(|m| {
+                        let fresh = m.songs.iter().map(|s| &s.cover_art).find(|c| !used.contains(*c));
+                        let cover = fresh.or(m.songs.first().map(|s| &s.cover_art)).cloned().unwrap_or_default();
+                        used.insert(cover.clone());
+                        Album {
+                            kind: "mix".into(),
+                            id: (&m.id).into(),
+                            title: (&m.title).into(),
+                            artist: (&m.subtitle).into(),
+                            cover: cover.into(),
+                        }
+                    })
+                    .collect();
+                tiles.extend(mixes.iter().take(1).cloned());
+                let recent = state.home.recent.iter().map(|a| album_card(a, &a.artist));
+                let room = 8usize.saturating_sub(tiles.len() + going.len().min(2));
+                tiles.extend(recent.take(room));
+                tiles.extend(going.iter().take(2).cloned());
+                sections(self.say("Made for you", "Hecho para ti"), mixes, columns, 2, &mut out);
+                let pick = |p: &crate::mix::Pick| Album {
+                    kind: "album".into(),
+                    id: (&p.id).into(),
+                    title: (&p.name).into(),
+                    artist: (&p.artist).into(),
+                    cover: (&p.cover).into(),
+                };
+                let picks = state.picks.iter().map(pick).collect();
+                sections(self.say("Albums to discover", "Álbumes por descubrir"), picks, columns, 1, &mut out);
+                if let Some((artist, albums)) = &state.because {
+                    let title = format!("{} {artist}", self.say("Because you listen to", "Porque escuchas"));
+                    sections(&title, albums.iter().map(pick).collect(), columns, 1, &mut out);
+                }
+                if state.mixes.is_empty() && state.songs_loading {
+                    note = self.say("Preparing your recommendations…", "Preparando tus recomendaciones…");
+                }
+            }
             sections(self.say("Continue listening", "Seguir escuchando"), going, columns, 1, &mut out);
-            for (title, albums) in [
-                (self.say("Recently played", "Escuchado hace poco"), &state.home.recent),
-                (self.say("Recently added", "Añadido hace poco"), &state.home.newest),
-                (self.say("Most played", "Lo que más escuchas"), &state.home.frequent),
-            ] {
-                sections(title, albums.iter().map(|a| album_card(a, &a.artist)).collect(), columns, 1, &mut out);
+            if music {
+                for (title, albums) in [
+                    (self.say("Recently played", "Escuchado hace poco"), &state.home.recent),
+                    (self.say("Recently added", "Añadido hace poco"), &state.home.newest),
+                    (self.say("Most played", "Lo que más escuchas"), &state.home.frequent),
+                ] {
+                    sections(title, albums.iter().map(|a| album_card(a, &a.artist)).collect(), columns, 1, &mut out);
+                }
+            } else {
+                let all = state.items.iter().filter(|i| i.podcast == (filter == 3)).map(item_card).collect();
+                let title = if filter == 3 {
+                    self.say("Your podcasts", "Tus podcasts")
+                } else {
+                    self.say("Your audiobooks", "Tus audiolibros")
+                };
+                sections(title, all, columns, 4, &mut out);
             }
         }
+        self.main.set_greeting(self.greeting().into());
+        self.main.set_home_filter(filter);
+        // Replay es de todo junto: solo sin filtrar.
+        let replay = filter == 0;
+        self.main.set_replay_title(if replay { replay_title.into() } else { Default::default() });
+        self.main.set_replay_text(replay_text.into());
+        self.main.set_home_note(note.into());
+        self.main.set_tiles(ModelRc::new(VecModel::from(tiles)));
         self.main.set_sections_note("".into());
         self.main.set_sections(ModelRc::new(VecModel::from(out)));
     }
@@ -124,13 +211,7 @@ impl App {
                         .items
                         .iter()
                         .filter(|i| i.title.to_lowercase().contains(&needle) || i.author.to_lowercase().contains(&needle))
-                        .map(|i| Album {
-                            kind: "item".into(),
-                            id: (&i.id).into(),
-                            title: (&i.title).into(),
-                            artist: (&i.author).into(),
-                            cover: format!("abs:{}", i.id).into(),
-                        })
+                        .map(item_card)
                         .collect();
                     sections(app.say("Audiobooks and podcasts", "Audiolibros y podcasts"), spoken, columns, 3, &mut out);
                 }
