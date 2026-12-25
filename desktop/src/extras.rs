@@ -1,6 +1,5 @@
 //! Listas, búsqueda de canciones, cola y letra.
 
-use crate::library::View;
 use crate::{Album, App, LyricLine, Track, background, clock, error_code, tags};
 use slint::{Model, ModelRc, VecModel};
 use std::rc::Rc;
@@ -50,21 +49,6 @@ impl App {
                 .collect()
         };
         self.set_cards(cards);
-    }
-
-    /// Canciones que contienen el texto, en la misma vista que un álbum.
-    pub fn search_songs(self: &Rc<Self>, query: String) {
-        if query.trim().is_empty() {
-            return;
-        }
-        let card = Album {
-            kind: "search".into(),
-            id: "search".into(),
-            title: query.trim().into(),
-            artist: "".into(),
-            cover: "".into(),
-        };
-        self.visit(View::Songs(card));
     }
 
     pub fn play_queue(&self, index: usize) {

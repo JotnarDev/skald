@@ -1,9 +1,9 @@
 import "../fonts/google_sans_flex.ttf";
 import { ListView, LineEdit, Button, ComboBox, CheckBox, AboutSlint, ScrollView } from "std-widgets.slint";
-import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow, LyricLine, SpokenOptions } from "common.slint";
-import { AlbumCard, SongRow, Stars, SongMenu, ArtistPage, AlbumPageData, ArtistPageData } from "music.slint";
+import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow, LyricLine, Section, SpokenOptions } from "common.slint";
+import { AlbumCard, SongRow, Stars, SongMenu, ArtistPage, SectionsPage, AlbumPageData, ArtistPageData } from "music.slint";
 import { MiniBar, MiniCover, MiniBook } from "mini.slint";
-export { Theme, Player, MiniBar, MiniCover, MiniBook, Track, Album, AlbumRow, LyricLine, AlbumPageData, ArtistPageData }
+export { Theme, Player, MiniBar, MiniCover, MiniBook, Track, Album, AlbumRow, LyricLine, AlbumPageData, ArtistPageData, Section }
 
 // Formulario de cuenta, para Navidrome/Subsonic o para Audiobookshelf.
 component ConnectForm inherits VerticalLayout {
@@ -162,6 +162,9 @@ export component AppWindow inherits Window {
     in property <int> cover-generation;
     in-out property <int> gain-index;
     out property <int> columns: max(1, floor((self.width - 224px - (self.panel != 0 ? 360px : 0px) - 48px + 16px) / 200px));
+    in property <[Section]> sections;
+    in property <string> sections-note;
+    callback search-all(string);
     in property <AlbumPageData> album-page;
     in property <ArtistPageData> artist-page;
     in property <[AlbumRow]> artist-albums;
@@ -216,7 +219,6 @@ export component AppWindow inherits Window {
     in property <int> lyric-line: -1;
     in property <int> lyrics-state;
     callback load-playlists();
-    callback search-songs(string);
     callback toggle-panel(int);
     callback play-queued(int);
     callback seek-lyric(int);
@@ -260,6 +262,7 @@ export component AppWindow inherits Window {
             x: 0; y: 0; width: 224px; height: parent.height - bar.height; background: Theme.surface;
             VerticalLayout {
                 padding: 12px; spacing: 6px; alignment: start;
+                NavItem { icon: Icons.home; text: @tr("Home"); selected: root.page == "home"; clicked => { root.go("home"); } }
                 NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page == "albums" || root.page == "artists" || root.page == "playlists" || root.page == "favourites" || root.page == "album" || root.page == "artist"; clicked => { root.go("albums"); } }
                 NavItem { icon: Icons.book; text: @tr("Audiobooks"); selected: root.page == "books" || (root.page == "item" && !root.podcast); clicked => { root.go("books"); } }
                 NavItem { icon: Icons.podcast; text: @tr("Podcasts"); selected: root.page == "podcasts" || (root.page == "item" && root.podcast); clicked => { root.go("podcasts"); } }
@@ -282,11 +285,11 @@ export component AppWindow inherits Window {
                 }
                 LineEdit {
                     x: parent.width - self.width - 24px; y: 20px; width: min(260px, parent.width - (parent.music ? 424px : 260px));
-                    placeholder-text: parent.music ? @tr("Search · Enter for songs") : @tr("Search");
+                    placeholder-text: @tr("Search · Enter for everything");
                     accessible-label: self.placeholder-text;
                     text <=> root.query;
                     edited(text) => { root.search(text); }
-                    accepted(text) => { if (parent.music) { root.search-songs(text); } }
+                    accepted(text) => { root.search-all(text); }
                 }
                 if self.music: HorizontalLayout {
                     x: 24px; y: 62px; height: 32px; width: self.preferred-width; spacing: 8px;
@@ -330,6 +333,30 @@ export component AppWindow inherits Window {
             if (root.page == "books" || root.page == "podcasts") && !root.has-abs: ConnectForm {
                 x: 24px; y: 24px; width: 380px; height: self.preferred-height;
                 abs: true; busy: root.busy; notice: root.notice; server <=> root.abs-server; user <=> root.abs-user; password <=> root.abs-password; connect => { root.connect-abs-now(); }
+            }
+
+            if root.page == "home" || root.page == "search": Rectangle {
+                if root.page == "home": Label { x: 24px; y: 16px; height: 40px; text: @tr("Home"); font-size: 30px; font-weight: 700; }
+                if root.page == "search": IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.back(); } }
+                LineEdit {
+                    x: parent.width - self.width - 24px; y: 20px; width: 300px;
+                    placeholder-text: @tr("Search · Enter for everything");
+                    accessible-label: self.placeholder-text;
+                    text <=> root.query;
+                    accepted(text) => { root.search-all(text); }
+                }
+                SectionsPage {
+                    y: 68px; height: parent.height - 68px;
+                    sections: root.sections;
+                    songs: root.page == "search" ? root.tracks : [];
+                    note: root.busy ? @tr("Loading…") : root.notice >= 1 && root.notice <= 3 ? @tr("Can't reach the server.") : root.sections-note;
+                    cover-generation: root.cover-generation;
+                    art(id, g) => { return root.art(id, g); }
+                    open(a) => { root.open-album(a); }
+                    play(i) => { root.play-track(i); }
+                    song-favourite(i) => { root.song-favourite(i); }
+                    song-menu(i, x, y) => { root.menu-x = x; root.menu-y = y; root.open-menu(i); }
+                }
             }
 
             if root.page == "artist": ArtistPage {

@@ -13,6 +13,7 @@ pub enum View {
     /// Álbum, lista de reproducción o búsqueda.
     Songs(Album),
     Artist(String, String),
+    Search(String),
 }
 
 #[derive(Default)]
@@ -34,7 +35,7 @@ pub fn album_card(a: &subsonic::Album, subtitle: &str) -> Album {
     }
 }
 
-fn artist_card(a: &subsonic::Artist, subtitle: String) -> Album {
+pub fn artist_card(a: &subsonic::Artist, subtitle: String) -> Album {
     Album {
         kind: "artist".into(),
         id: (&a.id).into(),
@@ -88,14 +89,18 @@ impl App {
     }
 
     pub fn back(self: &Rc<Self>) {
+        // Un libro o podcast no entra en el historial: se vuelve a la vista desde la que se abrió.
         if self.main.get_page() == "item" {
-            let page = if self.main.get_podcast() { "podcasts" } else { "books" };
-            return self.go(page);
+            let view = self.state.borrow().view.clone();
+            match view {
+                Some(view) => return self.show(view),
+                None => return self.go("home"),
+            }
         }
         let previous = self.state.borrow_mut().history.pop();
         match previous {
             Some(view) => self.show(view),
-            None => self.go("albums"),
+            None => self.go("home"),
         }
     }
 
@@ -106,6 +111,7 @@ impl App {
             View::Grid(page) => self.show_page(&page),
             View::Songs(card) => self.open_songs(card),
             View::Artist(id, name) => self.open_artist(id, name),
+            View::Search(query) => self.open_search(query),
         }
     }
 
@@ -123,7 +129,7 @@ impl App {
     /// Canciones de un álbum, una lista o una búsqueda.
     fn open_songs(self: &Rc<Self>, card: Album) {
         let Some(client) = self.client() else { return };
-        let (kind, id, title) = (card.kind.to_string(), card.id.to_string(), card.title.to_string());
+        let (kind, id) = (card.kind.to_string(), card.id.to_string());
         let ticket = self.new_view();
         self.main.set_album(card);
         self.main.set_album_page(AlbumPageData::default());
@@ -132,7 +138,6 @@ impl App {
             self,
             move || match kind.as_str() {
                 "playlist" => client.playlist_songs(&id).map(|s| (None, s)),
-                "search" => client.search_songs(&title).map(|s| (None, s)),
                 _ => client.album(&id).map(|mut a| {
                     let songs = std::mem::take(&mut a.song);
                     (Some(a), songs)
@@ -157,14 +162,14 @@ impl App {
         );
     }
 
-    fn new_view(&self) -> u64 {
+    pub fn new_view(&self) -> u64 {
         let mut state = self.state.borrow_mut();
         state.view_ticket += 1;
         state.album_songs.clear();
         state.view_ticket
     }
 
-    fn prepare(&self, page: &str) {
+    pub fn prepare(&self, page: &str) {
         self.main.set_tracks(ModelRc::default());
         self.main.set_busy(true);
         self.main.set_notice(if self.mpv.is_some() { 0 } else { 5 });

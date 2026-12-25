@@ -69,6 +69,14 @@ pub struct ArtistInfo {
     pub similar_artist: Vec<Artist>,
 }
 
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default)]
+pub struct Found {
+    pub artist: Vec<Artist>,
+    pub album: Vec<Album>,
+    pub song: Vec<Song>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Starred {
     pub songs: Vec<Song>,
@@ -185,6 +193,17 @@ impl Client {
         one(&self.call("getAlbum", &[("id", id)])?["album"])
     }
 
+    /// Una fila de Inicio: "recent", "newest" o "frequent".
+    pub fn album_list(&self, kind: &str) -> Result<Vec<Album>, Error> {
+        let body = self.call("getAlbumList2", &[("type", kind), ("size", "24")])?;
+        list(&body["albumList2"]["album"])
+    }
+
+    pub fn search(&self, query: &str) -> Result<Found, Error> {
+        let params = [("query", query), ("artistCount", "8"), ("albumCount", "24"), ("songCount", "30")];
+        one(&self.call("search3", &params)?["searchResult3"])
+    }
+
     pub fn artists(&self) -> Result<Vec<Artist>, Error> {
         let body = self.call("getArtists", &[])?;
         let mut all = Vec::new();
@@ -245,11 +264,6 @@ impl Client {
 
     pub fn playlist_songs(&self, id: &str) -> Result<Vec<Song>, Error> {
         list(&self.call("getPlaylist", &[("id", id)])?["playlist"]["entry"])
-    }
-
-    pub fn search_songs(&self, query: &str) -> Result<Vec<Song>, Error> {
-        let params = [("query", query), ("songCount", "200"), ("albumCount", "0"), ("artistCount", "0")];
-        list(&self.call("search3", &params)?["searchResult3"]["song"])
     }
 
     /// Sin la extensión de OpenSubsonic el servidor responde con error: es "sin letra".

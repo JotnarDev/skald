@@ -140,7 +140,7 @@ impl App {
                             },
                         );
                         app.start_abs(tokens);
-                        app.go("books");
+                        app.go("home");
                     }
                     Err(e) => app.main.set_notice(error_code(e)),
                 }
@@ -183,6 +183,9 @@ impl App {
                 }
                 app.show_library();
                 app.show_items();
+                if app.main.get_page() == "home" {
+                    app.show_home();
+                }
             },
         );
     }

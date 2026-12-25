@@ -1,6 +1,6 @@
 // Música: tarjetas, filas de canciones, menú y páginas de álbum y artista.
 import { ScrollView, LineEdit, Button } from "std-widgets.slint";
-import { Theme, Icons, Icon, IconButton, Label, Track, Album, AlbumRow } from "common.slint";
+import { Theme, Icons, Icon, IconButton, Label, Track, Album, AlbumRow, Section } from "common.slint";
 
 export component AlbumCard inherits Rectangle {
     in property <Album> album;
@@ -211,6 +211,41 @@ export component ArtistPage inherits ScrollView {
             for row in root.similar: HorizontalLayout {
                 spacing: 16px; alignment: start; padding-bottom: 16px;
                 for artist in row.albums: AlbumCard { album: artist; art: root.art(artist.cover, root.cover-generation); clicked => { root.open(artist); } }
+            }
+        }
+    }
+}
+
+// Inicio y resultados de búsqueda: filas de tarjetas y, debajo, canciones.
+export component SectionsPage inherits ScrollView {
+    in property <[Section]> sections;
+    in property <[Track]> songs;
+    in property <string> note;
+    in property <int> cover-generation;
+    pure callback art(string, int) -> image;
+    callback play(int);
+    callback song-favourite(int);
+    callback song-menu(int, length, length);
+    callback open(Album);
+    content-width: self.visible-width;
+    VerticalLayout {
+        padding: 24px; padding-top: 8px; spacing: 12px; alignment: start;
+        if root.note != "": Label { text: root.note; color: Theme.muted; }
+        for section in root.sections: VerticalLayout {
+            spacing: 12px;
+            if section.title != "": Label { text: section.title; font-size: 22px; font-weight: 700; }
+            HorizontalLayout {
+                spacing: 16px; alignment: start;
+                for album in section.albums: AlbumCard { album: album; art: root.art(album.cover, root.cover-generation); clicked => { root.open(album); } }
+            }
+        }
+        if root.songs.length > 0: Label { text: @tr("Songs"); font-size: 22px; font-weight: 700; }
+        VerticalLayout {
+            for track[i] in root.songs: SongRow {
+                track: track; index: i;
+                play => { root.play(i); }
+                favourite => { root.song-favourite(i); }
+                menu(x, y) => { root.song-menu(i, x, y); }
             }
         }
     }

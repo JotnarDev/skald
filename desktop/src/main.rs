@@ -3,6 +3,7 @@
 mod abs;
 mod config;
 mod extras;
+mod home;
 mod library;
 mod media;
 mod mpv;
@@ -69,6 +70,7 @@ struct State {
     /// Sube al cambiar de cuenta: descarta respuestas que llegan tarde.
     session: u64,
     albums: Vec<subsonic::Album>,
+    home: home::Home,
     artists: Vec<subsonic::Artist>,
     tags: tags::Tags,
     view: Option<library::View>,
@@ -232,7 +234,7 @@ impl App {
                             },
                         );
                         app.start(client);
-                        app.go("albums");
+                        app.go("home");
                     }
                     Err(e) => app.main.set_notice(error_code(e)),
                 }
@@ -280,6 +282,7 @@ impl App {
             state.session += 1;
             state.client = None;
             state.albums.clear();
+            state.home = Default::default();
             state.artists.clear();
             state.artist = Default::default();
             state.view = None;
@@ -340,12 +343,14 @@ impl App {
             "artists" => self.load_artists(),
             "playlists" => self.load_playlists(),
             "favourites" => self.load_favourites(),
+            "home" => self.load_home(),
             _ => {}
         }
     }
 
     fn show_grid(&self) {
         match self.main.get_page().as_str() {
+            "home" => self.show_home(),
             "albums" => self.show_albums(),
             "artists" => self.show_artists(),
             "playlists" => self.show_playlists(),
@@ -675,7 +680,7 @@ impl App {
             player.set_chapter("".into());
             player.set_cover(Image::default());
         });
-        if matches!(self.main.get_page().as_str(), "album" | "artist" | "favourites") {
+        if matches!(self.main.get_page().as_str(), "album" | "artist" | "favourites" | "search") {
             self.show_tracks();
         }
         if self.main.get_panel() == 1 {
@@ -923,7 +928,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     ui.on_resume(|| with_app(|a| a.play_item(None)));
     ui.on_open_mini(|| with_app(|a| a.open_mini()));
-    ui.on_search_songs(|text| with_app(|a| a.search_songs(text.to_string())));
+    ui.on_search_all(|text| with_app(|a| a.search_all(text.to_string())));
     ui.on_toggle_panel(|panel| with_app(|a| a.toggle_panel(panel)));
     ui.on_play_queued(|i| with_app(|a| a.play_queue(i.max(0) as usize)));
     ui.on_seek_lyric(|i| with_app(|a| a.seek_lyric(i.max(0) as usize)));
@@ -992,7 +997,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     let config = app.state.borrow().config.clone();
                     app.start(Client::new(&config.server, &config.user, &password));
                     if app.main.get_page() == "connect" {
-                        app.go("albums");
+                        app.go("home");
                     }
                 }
             },
@@ -1007,8 +1012,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 if let Some(tokens) = tokens.filter(|_| app.state.borrow().abs.is_none()) {
                     app.start_abs(tokens);
                     if app.main.get_page() == "connect" {
-                        let books_only = app.state.borrow().config.server.is_empty();
-                        app.go(if books_only { "books" } else { "albums" });
+                        app.go("home");
                     }
                 }
             },

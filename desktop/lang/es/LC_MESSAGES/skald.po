@@ -288,3 +288,12 @@ msgstr "Guardar"
 
 msgid "Saved"
 msgstr "Guardado"
+
+msgid "Home"
+msgstr "Inicio"
+
+msgid "Songs"
+msgstr "Canciones"
+
+msgid "Search · Enter for everything"
+msgstr "Buscar · Intro: en todo"
