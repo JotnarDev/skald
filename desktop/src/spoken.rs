@@ -51,6 +51,10 @@ impl Spoken {
         let (client, id) = (self.client.clone(), self.session.id.clone());
         let (position, listened, duration) = (self.position, self.listened, self.session.duration);
         let report = self.confirmed && (listened > 0.0 || self.seeked);
+        // Sin sesión (sin conexión) no hay nada que decirle al servidor.
+        if id.is_empty() {
+            return Box::new(|| {});
+        }
         Box::new(move || {
             if report {
                 let _ = client.sync(&id, position, listened, duration, true);
@@ -59,6 +63,10 @@ impl Spoken {
             }
         })
     }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
 
 fn date(ms: i64) -> String {
@@ -171,6 +179,8 @@ impl App {
                         state.items = items;
                         state.progress = progress;
                         state.library_failed = false;
+                        drop(state);
+                        app.send_pending();
                     }
                     Err(e) => {
                         app.state.borrow_mut().library_failed = true;
@@ -188,6 +198,17 @@ impl App {
                 }
             },
         );
+    }
+
+    /// Si quedó algo por cargar o por enviar (hubo un corte), se intenta otra vez.
+    pub fn retry_library(self: &Rc<Self>) {
+        let due = {
+            let state = self.state.borrow();
+            !state.library_loading && (state.library_failed || !state.downloads.pending.is_empty())
+        };
+        if due {
+            self.load_library();
+        }
     }
 
     /// Cuadrícula de libros (lo empezado primero) o de podcasts.
@@ -248,6 +269,7 @@ impl App {
             self,
             move || client.detail(&asked),
             move |app, result| {
+                let result = result.or_else(|e| app.saved_detail(&id).ok_or(e));
                 if app.state.borrow().item_id != id || app.main.get_page() != "item" {
                     return;
                 }
@@ -258,6 +280,7 @@ impl App {
                         app.main.set_podcast(detail.item.podcast);
                         app.state.borrow_mut().detail = Some(detail);
                         app.show_items();
+                        app.show_download_button();
                         app.load_bookmarks();
                     }
                     Err(e) => app.main.set_notice(error_code(e)),
@@ -289,6 +312,13 @@ impl App {
                         number: (detail.episodes.len() - i) as i32,
                         current: spoken.is_some_and(|s| s.key == key),
                         favourite: false,
+                        download: if state.downloading.contains(&key) {
+                            1
+                        } else if state.downloads.group(&key).is_some() {
+                            2
+                        } else {
+                            0
+                        },
                     }
                 })
                 .collect()
@@ -305,6 +335,7 @@ impl App {
                     number: i as i32 + 1,
                     current: here.is_some_and(|start| (start - c.start).abs() < 0.01),
                     favourite: false,
+                    download: -1,
                 })
                 .collect()
         };
@@ -353,11 +384,53 @@ impl App {
             return;
         }
         let device = self.state.borrow().config.device.clone();
+        let saved = self.state.borrow().downloads.group(&key).cloned();
+        let here = {
+            let state = self.state.borrow();
+            let pending = state.downloads.pending.get(&key).map(|p| p.position);
+            let server = state.progress.get(&key).map(|p| p.fraction);
+            pending.or_else(|| Some(server? * saved.as_ref()?.duration)).unwrap_or(0.0)
+        };
         let request = self.new_request();
         let worker = client.clone();
         background(
             self,
-            move || worker.play(&id, episode.as_deref(), &device),
+            move || {
+                let online = worker.play(&id, episode.as_deref(), &device);
+                let Some(group) = saved else { return online };
+                let local: Vec<abs::Track> = group
+                    .parts
+                    .iter()
+                    .filter_map(|p| {
+                        let url = crate::downloads::path(&p.file)?;
+                        Some(abs::Track { url, offset: p.offset, duration: p.duration })
+                    })
+                    .collect();
+                if local.is_empty() || local.len() != group.parts.len() {
+                    return online;
+                }
+                match online {
+                    Ok(mut session) => {
+                        session.tracks = local;
+                        Ok(session)
+                    }
+                    Err(subsonic::Error::Network) => Ok(abs::Session {
+                        id: String::new(),
+                        item: id,
+                        title: if group.kind == "episode" { group.subtitle.clone() } else { group.title.clone() },
+                        author: group.subtitle,
+                        duration: group.duration,
+                        start: here,
+                        chapters: group
+                            .chapters
+                            .into_iter()
+                            .map(|(start, end, title)| abs::Chapter { start, end, title })
+                            .collect(),
+                        tracks: local,
+                    }),
+                    Err(e) => Err(e),
+                }
+            },
             move |app, result| match result {
                 Ok(session) if app.state.borrow().request == request => app.begin(client, session, key, at),
                 // Mientras llegaba se pidió otra cosa.
@@ -478,7 +551,15 @@ impl App {
     /// Refleja en la biblioteca lo que se va a enviar, sin volver a pedirla.
     fn remember(&self, spoken: &Spoken) {
         if spoken.confirmed && spoken.session.duration > 0.0 {
-            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+            if spoken.session.id.is_empty() && (spoken.listened > 0.0 || spoken.seeked) {
+                let updated = now_ms();
+                let pending =
+                    crate::downloads::Pending { position: spoken.position, duration: spoken.session.duration, updated };
+                let mut state = self.state.borrow_mut();
+                state.downloads.pending.insert(spoken.key.clone(), pending);
+                state.downloads.save();
+            }
+            let now = now_ms();
             let fraction = (spoken.position / spoken.session.duration).clamp(0.0, 1.0);
             self.state
                 .borrow_mut()
@@ -491,7 +572,7 @@ impl App {
         let job: Box<dyn FnOnce() + Send> = {
             let mut state = self.state.borrow_mut();
             let Some(spoken) = state.spoken.as_mut() else { return };
-            if !spoken.confirmed || (spoken.listened <= 0.0 && !spoken.seeked) {
+            if !spoken.confirmed || (spoken.listened <= 0.0 && !spoken.seeked) || spoken.session.id.is_empty() {
                 return;
             }
             let (client, id) = (spoken.client.clone(), spoken.session.id.clone());
@@ -619,8 +700,16 @@ impl App {
             player.set_artist((&author).into());
             player.set_cover(slint::Image::default());
         });
-        let source = Source::Abs(self.state.borrow().abs.clone());
-        self.load_player_cover(source, item, [title, author, String::new()]);
+        let saved = {
+            let state = self.state.borrow();
+            let group = state.downloads.groups.iter().find(|g| g.spoken() && g.item() == item && !g.cover.is_empty());
+            group.map(|g| g.cover.clone())
+        };
+        let meta = [title, author, String::new()];
+        match saved {
+            Some(file) => self.load_player_cover(Source::File, file, meta),
+            None => self.load_player_cover(Source::Abs(self.state.borrow().abs.clone()), item, meta),
+        }
         self.show_items();
     }
 

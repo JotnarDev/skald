@@ -135,6 +135,7 @@ impl App {
                     number: i as i32 + 1,
                     current: i == state.index,
                     favourite: !s.starred.is_empty(),
+                    download: -1,
                 })
                 .collect()
         };

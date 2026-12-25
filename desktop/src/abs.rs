@@ -281,6 +281,13 @@ impl Client {
         self.request("DELETE", &format!("api/me/item/{id}/bookmark/{seconds}"), None).map(|_| ())
     }
 
+    /// La posición de algo escuchado sin conexión.
+    pub fn set_position(&self, key: &str, position: f64, duration: f64) -> Result<(), Error> {
+        let progress = if duration > 0.0 { (position / duration).clamp(0.0, 1.0) } else { 0.0 };
+        let body = json!({ "currentTime": position, "duration": duration, "progress": progress });
+        self.request("PATCH", &format!("api/me/progress/{key}"), Some(&body)).map(|_| ())
+    }
+
     pub fn set_finished(&self, key: &str, finished: bool) -> Result<(), Error> {
         let body = json!({ "isFinished": finished });
         self.request("PATCH", &format!("api/me/progress/{key}"), Some(&body)).map(|_| ())

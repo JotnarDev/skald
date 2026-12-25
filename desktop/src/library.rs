@@ -118,7 +118,7 @@ impl App {
     pub fn open_card(self: &Rc<Self>, card: Album) {
         match card.kind.as_str() {
             "artist" => self.visit(View::Artist(card.id.to_string(), card.title.to_string())),
-            "album" | "playlist" => self.visit(View::Songs(card)),
+            "album" | "playlist" | "download" => self.visit(View::Songs(card)),
             "release" => {
                 let _ = open::that_detached(format!("https://musicbrainz.org/release-group/{}", card.id));
             }
@@ -128,12 +128,16 @@ impl App {
 
     /// Canciones de un álbum, una lista o una búsqueda.
     fn open_songs(self: &Rc<Self>, card: Album) {
+        if card.kind == "download" {
+            return self.open_download(card);
+        }
         let Some(client) = self.client() else { return };
         let (kind, id) = (card.kind.to_string(), card.id.to_string());
         let ticket = self.new_view();
         self.main.set_album(card);
         self.main.set_album_page(AlbumPageData::default());
         self.prepare("album");
+        self.show_download_button();
         background(
             self,
             move || match kind.as_str() {
@@ -599,7 +603,7 @@ impl App {
             return self.play_songs(songs, 0);
         }
         for (k, song) in songs.into_iter().enumerate() {
-            mpv.command(&["loadfile", &client.stream_url(&song.id), "append"]);
+            mpv.command(&["loadfile", &self.source_of(&client, &song.id), "append"]);
             let mut state = self.state.borrow_mut();
             let at = if next { (state.index + 1 + k).min(state.queue.len()) } else { state.queue.len() };
             if at < state.queue.len() {
@@ -748,7 +752,9 @@ impl App {
     /// Fuente de una carátula según su prefijo.
     pub fn cover_source(&self, id: &str) -> Source {
         let state = self.state.borrow();
-        if id.starts_with("abs:") {
+        if id.starts_with("dl:") {
+            Source::File
+        } else if id.starts_with("abs:") {
             Source::Abs(state.abs.clone())
         } else if id.starts_with("url:") {
             Source::Web(state.tags.clone())

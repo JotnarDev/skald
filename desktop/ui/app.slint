@@ -164,6 +164,9 @@ export component AppWindow inherits Window {
     out property <int> columns: max(1, floor((self.width - 224px - (self.panel != 0 ? 360px : 0px) - 48px + 16px) / 200px));
     in property <[Section]> sections;
     in property <[Mark]> marks;
+    in property <int> download-state;
+    callback toggle-download();
+    callback episode-download(int);
     in property <bool> book-finished;
     in property <bool> book-playing;
     in-out property <int> eq-preset;
@@ -276,9 +279,10 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 padding: 12px; spacing: 6px; alignment: start;
                 NavItem { icon: Icons.home; text: @tr("Home"); selected: root.page == "home"; clicked => { root.go("home"); } }
-                NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page == "albums" || root.page == "artists" || root.page == "playlists" || root.page == "favourites" || root.page == "album" || root.page == "artist"; clicked => { root.go("albums"); } }
+                NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page == "albums" || root.page == "artists" || root.page == "playlists" || root.page == "favourites" || (root.page == "album" && root.album.kind != "download") || root.page == "artist"; clicked => { root.go("albums"); } }
                 NavItem { icon: Icons.book; text: @tr("Audiobooks"); selected: root.page == "books" || (root.page == "item" && !root.podcast); clicked => { root.go("books"); } }
                 NavItem { icon: Icons.podcast; text: @tr("Podcasts"); selected: root.page == "podcasts" || (root.page == "item" && root.podcast); clicked => { root.go("podcasts"); } }
+                NavItem { icon: Icons.download; text: @tr("Downloads"); selected: root.page == "downloads" || (root.page == "album" && root.album.kind == "download"); clicked => { root.go("downloads"); } }
                 NavItem { icon: Icons.settings; text: @tr("Settings"); selected: root.page == "settings"; clicked => { root.go("settings"); } }
             }
         }
@@ -348,10 +352,10 @@ export component AppWindow inherits Window {
                 abs: true; busy: root.busy; notice: root.notice; server <=> root.abs-server; user <=> root.abs-user; password <=> root.abs-password; connect => { root.connect-abs-now(); }
             }
 
-            if root.page == "home" || root.page == "search": Rectangle {
-                if root.page == "home": Label { x: 24px; y: 16px; height: 40px; text: @tr("Home"); font-size: 30px; font-weight: 700; }
+            if root.page == "home" || root.page == "search" || root.page == "downloads": Rectangle {
+                if root.page != "search": Label { x: 24px; y: 16px; height: 40px; text: root.page == "home" ? @tr("Home") : @tr("Downloads"); font-size: 30px; font-weight: 700; }
                 if root.page == "search": IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.back(); } }
-                LineEdit {
+                if root.page != "downloads": LineEdit {
                     x: parent.width - self.width - 24px; y: 20px; width: 300px;
                     placeholder-text: @tr("Search · Enter for everything");
                     accessible-label: self.placeholder-text;
@@ -451,6 +455,11 @@ export component AppWindow inherits Window {
                             Button { text: @tr("Play"); primary: true; clicked => { root.play-all(false); } }
                             Button { text: @tr("Shuffle"); clicked => { root.play-all(true); } }
                         }
+                        if ((root.page == "album" && root.album.kind != "search" && root.tracks.length > 0) || (root.page == "item" && !root.podcast && !root.busy)): Button {
+                            text: root.download-state == 2 ? @tr("Remove download") : root.download-state == 1 ? @tr("Downloading…") : @tr("Download");
+                            enabled: root.download-state != 1;
+                            clicked => { root.toggle-download(); }
+                        }
                         if detail.real-album: HorizontalLayout {
                             alignment: start;
                             IconButton { width: 32px; height: 32px; icon-size: 20px; icon: root.album-page.favourite ? Icons.heart : Icons.heart-outline; ink: root.album-page.favourite ? Theme.accent : Theme.muted; label: @tr("Favourite"); clicked => { root.album-favourite(); } }
@@ -469,6 +478,7 @@ export component AppWindow inherits Window {
                     for track[i] in root.tracks: SongRow {
                         track: track; index: i;
                         plain: root.page == "item";
+                        download => { root.episode-download(i); }
                         play => { root.play-track(i); }
                         favourite => { root.song-favourite(i); }
                         menu(x, y) => { if (root.page == "album") { root.menu-x = x; root.menu-y = y; root.open-menu(i); } }

@@ -33,7 +33,7 @@ pub struct Album {
     pub song: Vec<Song>,
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, serde::Serialize, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Song {
     pub id: String,

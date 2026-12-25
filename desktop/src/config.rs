@@ -52,6 +52,10 @@ fn dirs() -> Option<directories::ProjectDirs> {
     directories::ProjectDirs::from("dev", "jotnar", "skald")
 }
 
+pub fn data_dir() -> Option<PathBuf> {
+    dirs().map(|d| d.data_dir().to_path_buf())
+}
+
 pub fn cache_dir() -> Option<PathBuf> {
     dirs().map(|d| d.cache_dir().to_path_buf())
 }

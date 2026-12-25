@@ -2,12 +2,14 @@
 
 mod abs;
 mod config;
+mod downloads;
 mod eq;
 mod extras;
 mod home;
 mod library;
 mod media;
 mod mpv;
+mod offline;
 mod shelf;
 mod spoken;
 mod subsonic;
@@ -51,6 +53,8 @@ enum Source {
     Abs(Option<abs::Client>),
     /// Imágenes sueltas: discografía, logos.
     Web(tags::Tags),
+    /// Portada de una descarga.
+    File,
 }
 
 impl Source {
@@ -59,6 +63,7 @@ impl Source {
             Source::Music(client) => client.as_ref()?.cover(id, size),
             Source::Abs(client) => client.as_ref()?.cover(id, size),
             Source::Web(tags) => tags.image(id),
+            Source::File => std::fs::read(downloads::path(id)?).ok(),
         }
     }
 }
@@ -83,6 +88,8 @@ struct State {
     album_link: String,
     artist: library::ArtistView,
     menu_song: Option<Song>,
+    downloads: downloads::Library,
+    downloading: HashSet<String>,
     /// Segundos de los marcadores que se ven.
     marks: Vec<f64>,
     sort: i32,
@@ -283,6 +290,9 @@ impl App {
         let config = {
             let mut state = self.state.borrow_mut();
             let config = state.config.clone();
+            let account = format!("{}@{}", config.user, config.server);
+            state.downloads.remove(|g| !g.spoken() && g.account == account);
+            state.downloading.clear();
             state.session += 1;
             state.client = None;
             state.albums.clear();
@@ -348,6 +358,8 @@ impl App {
             "playlists" => self.load_playlists(),
             "favourites" => self.load_favourites(),
             "home" => self.load_home(),
+            "downloads" => self.show_downloads(),
+            "books" | "podcasts" => self.retry_library(),
             _ => {}
         }
     }
@@ -355,6 +367,7 @@ impl App {
     fn show_grid(&self) {
         match self.main.get_page().as_str() {
             "home" => self.show_home(),
+            "downloads" => self.show_downloads(),
             "albums" => self.show_albums(),
             "artists" => self.show_artists(),
             "playlists" => self.show_playlists(),
@@ -442,6 +455,7 @@ impl App {
                 number: if numbered { s.track as i32 } else { 0 },
                 current: current == Some(s.id.as_str()),
                 favourite: !s.starred.is_empty(),
+                download: -1,
             })
             .collect();
         drop(state);
@@ -479,7 +493,8 @@ impl App {
             mpv.set("replaygain", &state.config.gain);
             mpv.set("pause", "yes");
             for (i, song) in state.queue.iter().enumerate() {
-                mpv.command(&["loadfile", &client.stream_url(&song.id), if i == 0 { "replace" } else { "append" }]);
+                let source = state.downloads.song_file(&song.id).unwrap_or_else(|| client.stream_url(&song.id));
+                mpv.command(&["loadfile", &source, if i == 0 { "replace" } else { "append" }]);
             }
         }
         mpv.command(&["playlist-play-index", &index.to_string()]);
@@ -487,6 +502,11 @@ impl App {
         if self.main.get_panel() == 1 {
             self.show_queue();
         }
+    }
+
+    /// El archivo descargado si lo hay; si no, el del servidor.
+    fn source_of(&self, client: &Client, id: &str) -> String {
+        self.state.borrow().downloads.song_file(id).unwrap_or_else(|| client.stream_url(id))
     }
 
     fn toggle(&self) {
@@ -712,7 +732,16 @@ impl App {
         let (now, id) = (client.clone(), song.id.clone());
         std::thread::spawn(move || now.scrobble(&id, false));
         let meta = [song.title.clone(), song.artist.clone(), song.album.clone()];
-        self.load_player_cover(Source::Music(Some(client)), song.cover_art.clone(), meta);
+        let saved = {
+            let state = self.state.borrow();
+            let group =
+                state.downloads.groups.iter().find(|g| !g.cover.is_empty() && g.songs.iter().any(|s| s.id == song.id));
+            group.map(|g| g.cover.clone())
+        };
+        match saved {
+            Some(file) => self.load_player_cover(Source::File, file, meta),
+            None => self.load_player_cover(Source::Music(Some(client)), song.cover_art.clone(), meta),
+        }
     }
 
     /// Carátula grande, color de acento y datos para el sistema de lo que empieza a sonar.
@@ -822,7 +851,11 @@ fn cover_workers() -> mpsc::Sender<(u64, Source, String)> {
                 let Some((session, source, id)) = job else {
                     return;
                 };
-                let plain = id.strip_prefix("abs:").or_else(|| id.strip_prefix("url:")).unwrap_or(&id);
+                let plain = id
+                    .strip_prefix("abs:")
+                    .or_else(|| id.strip_prefix("url:"))
+                    .or_else(|| id.strip_prefix("dl:"))
+                    .unwrap_or(&id);
                 let pixels = source.cover(plain, COVER_SIZE).and_then(|b| decode(&b));
                 let _ = slint::invoke_from_event_loop(move || {
                     with_app(|app| {
@@ -893,6 +926,7 @@ fn main() -> Result<(), slint::PlatformError> {
             config: config.clone(),
             columns,
             media: media::Media::new(),
+            downloads: downloads::Library::load(),
             reports: Some(reports),
             ..State::default()
         }),
@@ -916,7 +950,12 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_connect(|| with_app(|a| a.connect()));
     ui.on_disconnect(|| with_app(|a| a.disconnect()));
     ui.on_connect_abs_now(|| with_app(|a| a.connect_abs()));
-    ui.on_disconnect_abs(|| with_app(|a| a.sign_out_abs()));
+    ui.on_disconnect_abs(|| {
+        with_app(|a| {
+            a.forget_spoken_downloads();
+            a.sign_out_abs();
+        })
+    });
     ui.on_open_album(|album| with_app(|a| a.open_card(album)));
     ui.on_back(|| with_app(|a| a.back()));
     ui.on_play_all(|shuffle| with_app(|a| a.play_all(shuffle)));
@@ -935,6 +974,8 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_menu_add_to(|i| with_app(|a| a.menu_add_to(i.max(0) as usize)));
     ui.on_save_queue(|name| with_app(|a| a.save_queue(name.to_string())));
     ui.on_sort_changed(|i| with_app(|a| a.sort_albums(i)));
+    ui.on_toggle_download(|| with_app(|a| a.toggle_download()));
+    ui.on_episode_download(|i| with_app(|a| a.toggle_episode_download(i.max(0) as usize)));
     ui.on_add_bookmark(|| with_app(|a| a.add_bookmark()));
     ui.on_delete_bookmark(|i| with_app(|a| a.delete_bookmark(i.max(0) as usize)));
     ui.on_play_bookmark(|i| with_app(|a| a.play_bookmark(i.max(0) as usize)));
