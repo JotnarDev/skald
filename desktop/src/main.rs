@@ -2,6 +2,7 @@
 
 mod abs;
 mod config;
+mod extras;
 mod media;
 mod mpv;
 mod spoken;
@@ -62,6 +63,9 @@ struct State {
     /// Sube al cambiar de cuenta: descarta respuestas que llegan tarde.
     session: u64,
     albums: Vec<subsonic::Album>,
+    playlists: Vec<subsonic::Playlist>,
+    lyrics_for: String,
+    lyric_times: Vec<u64>,
     filter: String,
     columns: usize,
     album_id: String,
@@ -259,6 +263,9 @@ impl App {
             state.session += 1;
             state.client = None;
             state.albums.clear();
+            state.playlists.clear();
+            state.lyrics_for.clear();
+            state.lyric_times.clear();
             state.albums_loading = false;
             state.covers.clear();
             state.cover_order.clear();
@@ -270,6 +277,7 @@ impl App {
         };
         std::thread::spawn(move || config.forget_password());
         self.main.set_has_music(false);
+        self.main.set_panel(0);
         self.main.set_busy(false);
         self.main.set_notice(0);
         self.after_sign_out();
@@ -300,6 +308,7 @@ impl App {
     fn show_grid(&self) {
         match self.main.get_page().as_str() {
             "albums" => self.show_albums(),
+            "playlists" => self.show_playlists(),
             "books" | "podcasts" => self.show_library(),
             _ => {}
         }
@@ -369,22 +378,35 @@ impl App {
 
     fn open_album(self: &Rc<Self>, album: Album) {
         let id = album.id.to_string();
+        if self.main.get_page() == "playlists" {
+            self.open_songs(album, move |client| client.playlist_songs(&id));
+        } else {
+            self.open_songs(album, move |client| client.album_songs(&id));
+        }
+    }
+
+    /// Lista de canciones de un álbum, una lista de reproducción o una búsqueda.
+    fn open_songs(self: &Rc<Self>, card: Album, fetch: impl FnOnce(Client) -> Result<Vec<Song>, Error> + Send + 'static) {
         let Some(client) = self.state.borrow().client.clone() else {
             return;
         };
+        let id = format!("{}\n{}", card.id, card.title);
+        let from = self.main.get_page();
+        if from != "album" {
+            self.main.set_origin(from);
+        }
         self.state.borrow_mut().album_id = id.clone();
         self.state.borrow_mut().album_songs.clear();
-        self.main.set_album(album);
+        self.main.set_album(card);
         self.main.set_tracks(ModelRc::default());
         self.main.set_busy(true);
         self.main.set_notice(if self.mpv.is_some() { 0 } else { 5 });
         self.main.set_page("album".into());
-        let asked = id.clone();
         background(
             self,
-            move || client.album_songs(&asked),
+            move || fetch(client),
             move |app, result| {
-                if app.state.borrow().album_id != id {
+                if app.state.borrow().album_id != id || app.main.get_page() != "album" {
                     return;
                 }
                 app.main.set_busy(false);
@@ -413,6 +435,7 @@ impl App {
                 current: current == Some(s.id.as_str()),
             })
             .collect();
+        drop(state);
         let model = self.main.get_tracks();
         // Se actualiza en el sitio para no perder el desplazamiento de la lista.
         if model.row_count() == tracks.len() {
@@ -447,6 +470,9 @@ impl App {
         }
         mpv.command(&["playlist-play-index", &index.to_string()]);
         mpv.set("pause", "no");
+        if self.main.get_panel() == 1 {
+            self.show_queue();
+        }
     }
 
     fn toggle(&self) {
@@ -574,6 +600,8 @@ impl App {
             player.set_total(clock(total).into());
         });
 
+        self.follow_lyrics(elapsed);
+
         // Se cuenta como escuchada a la mitad o a los 4 minutos de escucha real.
         let report = {
             let mut state = self.state.borrow_mut();
@@ -634,14 +662,20 @@ impl App {
         }
     }
 
-    fn song_changed(&self, song: &Song) {
+    fn song_changed(self: &Rc<Self>, song: &Song) {
+        self.load_lyrics();
         self.each_player(|player, _| {
             player.set_title((&song.title).into());
             player.set_artist((&song.artist).into());
             player.set_chapter("".into());
             player.set_cover(Image::default());
         });
-        self.show_tracks();
+        if self.main.get_page() == "album" {
+            self.show_tracks();
+        }
+        if self.main.get_panel() == 1 {
+            self.show_queue();
+        }
         let Some(client) = self.state.borrow().client.clone() else {
             return;
         };
@@ -843,7 +877,13 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_connect_abs_now(|| with_app(|a| a.connect_abs()));
     ui.on_disconnect_abs(|| with_app(|a| a.sign_out_abs()));
     ui.on_open_album(|album| {
-        with_app(|a| if a.main.get_page() == "albums" { a.open_album(album) } else { a.open_item(album) })
+        with_app(|a| {
+            if matches!(a.main.get_page().as_str(), "albums" | "playlists") {
+                a.open_album(album)
+            } else {
+                a.open_item(album)
+            }
+        })
     });
     ui.on_play_track(|i| {
         with_app(|a| {
@@ -853,6 +893,11 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     ui.on_resume(|| with_app(|a| a.play_item(None)));
     ui.on_open_mini(|| with_app(|a| a.open_mini()));
+    ui.on_load_playlists(|| with_app(|a| a.load_playlists()));
+    ui.on_search_songs(|text| with_app(|a| a.search_songs(text.to_string())));
+    ui.on_toggle_panel(|panel| with_app(|a| a.toggle_panel(panel)));
+    ui.on_play_queued(|i| with_app(|a| a.play_queue(i.max(0) as usize)));
+    ui.on_seek_lyric(|i| with_app(|a| a.seek_lyric(i.max(0) as usize)));
     ui.on_go(|page| with_app(|a| a.go(&page)));
     ui.on_search(|text| {
         with_app(|a| {

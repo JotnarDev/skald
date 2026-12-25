@@ -1,8 +1,8 @@
 import "../fonts/google_sans_flex.ttf";
 import { ListView, LineEdit, Button, ComboBox, AboutSlint, ScrollView } from "std-widgets.slint";
-import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow, SpokenOptions } from "common.slint";
+import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow, LyricLine, SpokenOptions } from "common.slint";
 import { MiniBar, MiniCover, MiniBook } from "mini.slint";
-export { Theme, Player, MiniBar, MiniCover, MiniBook, Track, Album, AlbumRow }
+export { Theme, Player, MiniBar, MiniCover, MiniBook, Track, Album, AlbumRow, LyricLine }
 
 // Formulario de cuenta, para Navidrome/Subsonic o para Audiobookshelf.
 component ConnectForm inherits VerticalLayout {
@@ -72,6 +72,66 @@ component AlbumCard inherits Rectangle {
     touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
+// Panel lateral con la cola o la letra.
+component SidePanel inherits Rectangle {
+    in property <int> mode;
+    in property <[Track]> queue;
+    in property <[LyricLine]> lyrics;
+    in property <int> line;
+    in property <int> lyrics-state;
+    callback play(int);
+    callback seek(int);
+    callback close();
+    background: Theme.surface;
+    // La línea que suena se queda a un tercio de la altura.
+    changed line => {
+        if (self.line >= 0) {
+            words.content-y = min(0px, max(words.height - words.content-height, words.height / 3 - self.line * 56px));
+        }
+    }
+    TouchArea { }
+    Label { x: 20px; y: 16px; height: 32px; text: root.mode == 1 ? @tr("Queue") : @tr("Lyrics"); font-size: 20px; font-weight: 700; }
+    IconButton { x: parent.width - 48px; y: 12px; icon: Icons.close; icon-size: 18px; label: @tr("Close"); clicked => { root.close(); } }
+    if root.mode == 1: ListView {
+        x: 8px; y: 60px; width: parent.width - 16px; height: parent.height - 68px;
+        for track[i] in root.queue: Rectangle {
+            height: 52px;
+            border-radius: 14px;
+            background: track.current ? Theme.accent.with-alpha(0.16) : item.has-hover ? #ffffff10 : transparent;
+            accessible-role: button;
+            accessible-label: track.title + " · " + track.artist;
+            accessible-action-default => { root.play(i); }
+            item := TouchArea { clicked => { root.play(i); } }
+            Label { x: 12px; y: 6px; height: 22px; width: parent.width - 80px; text: track.title; font-size: 15px; font-weight: 600; color: track.current ? Theme.accent : Theme.text; }
+            Label { x: 12px; y: 28px; height: 18px; width: parent.width - 80px; text: track.artist; font-size: 12px; color: Theme.muted; }
+            Label { x: parent.width - 64px; width: 52px; text: track.length; horizontal-alignment: right; font-size: 12px; color: Theme.muted; }
+        }
+    }
+    words := ListView {
+        x: 12px; y: 60px; width: parent.width - 24px; height: parent.height - 68px;
+        visible: root.mode == 2;
+        for lyric[i] in root.lyrics: Rectangle {
+            height: 56px;
+            TouchArea { enabled: lyric.timed; clicked => { root.seek(i); } }
+            Text {
+                x: 8px; width: parent.width - 16px; height: parent.height;
+                text: lyric.text;
+                wrap: word-wrap;
+                overflow: elide;
+                vertical-alignment: center;
+                font-size: 17px;
+                font-weight: i == root.line ? 700 : 500;
+                color: i == root.line ? Theme.accent : lyric.timed ? Theme.muted : Theme.text;
+            }
+        }
+    }
+    if root.mode == 2 && root.lyrics-state != 0: Label {
+        x: 20px; y: 70px; width: parent.width - 40px;
+        text: root.lyrics-state == 1 ? @tr("Loading…") : @tr("This song has no lyrics.");
+        color: Theme.muted; wrap: word-wrap;
+    }
+}
+
 export component AppWindow inherits Window {
     // "connect", "albums", "album", "books", "podcasts", "item" o "settings"
     in property <string> page: "connect";
@@ -96,13 +156,26 @@ export component AppWindow inherits Window {
     in property <[Track]> tracks;
     in property <int> cover-generation;
     in-out property <int> gain-index;
-    out property <int> columns: max(1, floor((self.width - 224px - 48px + 16px) / 200px));
+    out property <int> columns: max(1, floor((self.width - 224px - (self.panel != 0 ? 360px : 0px) - 48px + 16px) / 200px));
     pure callback art(string, int) -> image;
     callback connect();
     callback disconnect();
     callback connect-abs-now();
     callback disconnect-abs();
     callback resume();
+    // Página desde la que se abrió la lista de canciones.
+    in property <string> origin: "albums";
+    // 0 cerrado, 1 cola, 2 letra
+    in-out property <int> panel;
+    in property <[Track]> queue;
+    in property <[LyricLine]> lyrics;
+    in property <int> lyric-line: -1;
+    in property <int> lyrics-state;
+    callback load-playlists();
+    callback search-songs(string);
+    callback toggle-panel(int);
+    callback play-queued(int);
+    callback seek-lyric(int);
     callback open-album(Album);
     callback go(string);
     callback play-track(int);
@@ -143,7 +216,7 @@ export component AppWindow inherits Window {
             x: 0; y: 0; width: 224px; height: parent.height - bar.height; background: Theme.surface;
             VerticalLayout {
                 padding: 12px; spacing: 6px; alignment: start;
-                NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page == "albums" || root.page == "album"; clicked => { root.go("albums"); } }
+                NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page == "albums" || root.page == "playlists" || root.page == "album"; clicked => { root.go("albums"); } }
                 NavItem { icon: Icons.book; text: @tr("Audiobooks"); selected: root.page == "books" || (root.page == "item" && !root.podcast); clicked => { root.go("books"); } }
                 NavItem { icon: Icons.podcast; text: @tr("Podcasts"); selected: root.page == "podcasts" || (root.page == "item" && root.podcast); clicked => { root.go("podcasts"); } }
                 NavItem { icon: Icons.settings; text: @tr("Settings"); selected: root.page == "settings"; clicked => { root.go("settings"); } }
@@ -151,11 +224,25 @@ export component AppWindow inherits Window {
         }
 
         content := Rectangle {
-            x: 224px; y: 0; width: parent.width - 224px; height: parent.height - bar.height;
+            x: 224px; y: 0; width: parent.width - 224px - (root.panel != 0 ? 360px : 0px); height: parent.height - bar.height;
 
-            if (root.page == "albums" && root.has-music) || ((root.page == "books" || root.page == "podcasts") && root.has-abs): Rectangle {
-                Label { x: 24px; y: 16px; height: 40px; text: root.page == "albums" ? @tr("Albums") : root.page == "books" ? @tr("Audiobooks") : @tr("Podcasts"); font-size: 30px; font-weight: 700; }
-                LineEdit { x: parent.width - self.width - 24px; y: 20px; width: 260px; placeholder-text: @tr("Search"); accessible-label: self.placeholder-text; text <=> root.query; edited(text) => { root.search(text); } }
+            if ((root.page == "albums" || root.page == "playlists") && root.has-music) || ((root.page == "books" || root.page == "podcasts") && root.has-abs): Rectangle {
+                Label { x: 24px; y: 16px; height: 40px; text: root.page == "albums" ? @tr("Albums") : root.page == "playlists" ? @tr("Playlists") : root.page == "books" ? @tr("Audiobooks") : @tr("Podcasts"); font-size: 30px; font-weight: 700; }
+                LineEdit {
+                    x: parent.width - self.width - 24px; y: 20px; width: 260px;
+                    placeholder-text: root.page == "albums" ? @tr("Search · Enter for songs") : @tr("Search");
+                    accessible-label: self.placeholder-text;
+                    text <=> root.query;
+                    edited(text) => { root.search(text); }
+                    accepted(text) => { if (root.page == "albums") { root.search-songs(text); } }
+                }
+                if root.page == "albums" || root.page == "playlists": Button {
+                    x: parent.width - 284px - self.width - 12px; y: 20px;
+                    text: root.page == "albums" ? @tr("Playlists") : @tr("Albums");
+                    clicked => {
+                        if (root.page == "albums") { root.go("playlists"); root.load-playlists(); } else { root.go("albums"); }
+                    }
+                }
                 ListView {
                     x: 24px; y: 72px; width: parent.width - 24px; height: parent.height - 72px;
                     for row in root.rows: Rectangle {
@@ -172,7 +259,7 @@ export component AppWindow inherits Window {
                 if !root.busy && root.notice == 1: Label { x: 24px; y: 90px; text: @tr("Can't reach the server."); color: #ffb4ab; }
             }
 
-            if root.page == "albums" && !root.has-music: ConnectForm {
+            if (root.page == "albums" || root.page == "playlists") && !root.has-music: ConnectForm {
                 x: 24px; y: 24px; width: 380px; height: self.preferred-height;
                 busy: root.busy; notice: root.notice; server <=> root.server; user <=> root.user; password <=> root.password; connect => { root.connect(); }
             }
@@ -182,10 +269,13 @@ export component AppWindow inherits Window {
             }
 
             if root.page == "album" || root.page == "item": Rectangle {
-                IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.go(root.page == "album" ? "albums" : root.podcast ? "podcasts" : "books"); } }
+                IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => {
+                    root.go(root.page == "album" ? root.origin : root.podcast ? "podcasts" : "books");
+                } }
                 Rectangle {
                     x: 24px; y: 72px; width: 232px; height: 232px; border-radius: 24px; clip: true; background: Theme.raised;
                     Image { width: 100%; height: 100%; source: root.art(root.album.cover, root.cover-generation); image-fit: cover; }
+                    if root.album.cover == "": Icon { commands: Icons.music; width: 72px; height: 72px; color: Theme.muted; }
                 }
                 Label { x: 24px; y: 316px; width: 232px; text: root.album.title; font-size: 22px; font-weight: 700; wrap: word-wrap; }
                 Label { x: 24px; y: 376px; width: 232px; text: root.album.artist; font-size: 15px; color: Theme.muted; }
@@ -235,6 +325,19 @@ export component AppWindow inherits Window {
             }
         }
 
+        if root.panel != 0: SidePanel {
+            x: parent.width - self.width; y: 0;
+            width: 360px; height: parent.height - bar.height;
+            mode: root.panel;
+            queue: root.queue;
+            lyrics: root.lyrics;
+            line: root.lyric-line;
+            lyrics-state: root.lyrics-state;
+            play(i) => { root.play-queued(i); }
+            seek(i) => { root.seek-lyric(i); }
+            close => { root.toggle-panel(root.panel); }
+        }
+
         bar := Rectangle {
             y: parent.height - self.height;
             height: 96px;
@@ -263,6 +366,11 @@ export component AppWindow inherits Window {
                 Label { x: parent.side + 4px; y: 66px; width: 44px; height: 20px; text: Player.elapsed; font-size: 12px; color: Theme.muted; }
                 Track-bar { x: parent.side + 52px; y: 68px; width: parent.width - 2 * parent.side - 104px; value: Player.progress; label: @tr("Position"); moved(v) => { Player.seek(v); } }
                 Label { x: parent.width - parent.side - 48px; y: 66px; width: 44px; height: 20px; text: Player.total; font-size: 12px; color: Theme.muted; horizontal-alignment: right; }
+                if !Player.spoken: HorizontalLayout {
+                    x: parent.width - parent.side + 16px; y: 4px; width: parent.side - 88px; height: 32px; alignment: end; spacing: 4px;
+                    IconButton { width: 32px; height: 32px; icon-size: 20px; icon: Icons.lyrics; label: @tr("Lyrics"); ink: root.panel == 2 ? Theme.accent : Theme.muted; clicked => { root.toggle-panel(2); } }
+                    IconButton { width: 32px; height: 32px; icon-size: 20px; icon: Icons.queue; label: @tr("Queue"); ink: root.panel == 1 ? Theme.accent : Theme.muted; clicked => { root.toggle-panel(1); } }
+                }
                 if Player.spoken: SpokenOptions { x: parent.width - parent.side + 16px; y: 4px; width: parent.side - 32px; height: 32px; }
                 Track-bar { x: parent.width - parent.side + 16px; y: 40px; width: parent.side - 88px; value: Player.volume; ink: Theme.text; label: @tr("Volume"); moved(v) => { Player.set-volume(v); } }
                 IconButton { x: parent.width - 56px; y: 28px; icon: Icons.mini; label: @tr("Mini player"); background: #ffffff1a; clicked => { root.open-mini(); } }

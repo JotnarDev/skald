@@ -1,0 +1,160 @@
+//! Listas, búsqueda de canciones, cola y letra.
+
+use crate::{Album, App, LyricLine, Track, background, clock, error_code};
+use slint::{Model, ModelRc, VecModel};
+use std::rc::Rc;
+
+impl App {
+    pub fn load_playlists(self: &Rc<Self>) {
+        let Some(client) = self.state.borrow().client.clone() else { return };
+        self.main.set_busy(true);
+        background(
+            self,
+            move || client.playlists(),
+            |app, result| {
+                if app.main.get_page() == "playlists" {
+                    app.main.set_busy(false);
+                }
+                match result {
+                    Ok(playlists) => {
+                        app.state.borrow_mut().playlists = playlists;
+                        app.show_grid();
+                    }
+                    Err(e) => app.main.set_notice(error_code(e)),
+                }
+            },
+        );
+    }
+
+    pub fn show_playlists(&self) {
+        let cards: Vec<Album> = {
+            let state = self.state.borrow();
+            let filter = state.filter.to_lowercase();
+            state
+                .playlists
+                .iter()
+                .filter(|p| p.name.to_lowercase().contains(&filter))
+                .map(|p| Album {
+                    id: (&p.id).into(),
+                    title: (&p.name).into(),
+                    artist: clock(p.duration as f64).into(),
+                    cover: (&p.cover_art).into(),
+                })
+                .collect()
+        };
+        self.set_cards(cards);
+    }
+
+    /// Canciones que contienen el texto, en la misma vista que un álbum.
+    pub fn search_songs(self: &Rc<Self>, query: String) {
+        if query.trim().is_empty() {
+            return;
+        }
+        let card = Album { id: "search".into(), title: query.as_str().into(), artist: "".into(), cover: "".into() };
+        self.open_songs(card, move |client| client.search_songs(query.trim()));
+    }
+
+    pub fn play_queue(&self, index: usize) {
+        let Some(mpv) = &self.mpv else { return };
+        if index < self.state.borrow().queue.len() {
+            mpv.command(&["playlist-play-index", &index.to_string()]);
+            mpv.set("pause", "no");
+        }
+    }
+
+    pub fn show_queue(&self) {
+        let tracks: Vec<Track> = {
+            let state = self.state.borrow();
+            state
+                .queue
+                .iter()
+                .enumerate()
+                .map(|(i, s)| Track {
+                    title: (&s.title).into(),
+                    artist: (&s.artist).into(),
+                    length: clock(s.duration as f64).into(),
+                    number: i as i32 + 1,
+                    current: i == state.index,
+                })
+                .collect()
+        };
+        let model = self.main.get_queue();
+        if model.row_count() == tracks.len() {
+            for (i, track) in tracks.into_iter().enumerate() {
+                if model.row_data(i).as_ref() != Some(&track) {
+                    model.set_row_data(i, track);
+                }
+            }
+        } else {
+            self.main.set_queue(ModelRc::new(VecModel::from(tracks)));
+        }
+    }
+
+    /// Abre o cierra el panel lateral: 1 cola, 2 letra.
+    pub fn toggle_panel(self: &Rc<Self>, panel: i32) {
+        let next = if self.main.get_panel() == panel { 0 } else { panel };
+        self.main.set_panel(next);
+        match next {
+            1 => self.show_queue(),
+            2 => self.load_lyrics(),
+            _ => {}
+        }
+    }
+
+    pub fn load_lyrics(self: &Rc<Self>) {
+        if self.main.get_panel() != 2 {
+            return;
+        }
+        let (client, id) = {
+            let state = self.state.borrow();
+            (state.client.clone(), state.queue.get(state.index).map(|s| s.id.clone()))
+        };
+        let (Some(client), Some(id)) = (client, id) else { return };
+        if self.state.borrow().lyrics_for == id {
+            return;
+        }
+        {
+            let mut state = self.state.borrow_mut();
+            state.lyrics_for = id.clone();
+            state.lyric_times.clear();
+        }
+        self.main.set_lyrics(ModelRc::default());
+        self.main.set_lyric_line(-1);
+        self.main.set_lyrics_state(1);
+        let asked = id.clone();
+        background(
+            self,
+            move || client.lyrics(&asked),
+            move |app, result| {
+                if app.state.borrow().lyrics_for != id {
+                    return;
+                }
+                let lines = result.unwrap_or_default();
+                app.main.set_lyrics_state(if lines.is_empty() { 2 } else { 0 });
+                app.state.borrow_mut().lyric_times = lines.iter().filter_map(|l| l.start).collect();
+                let shown: Vec<LyricLine> =
+                    lines.iter().map(|l| LyricLine { text: (&l.text).into(), timed: l.start.is_some() }).collect();
+                app.main.set_lyrics(ModelRc::new(VecModel::from(shown)));
+            },
+        );
+    }
+
+    /// Marca la línea que suena.
+    pub fn follow_lyrics(&self, elapsed: f64) {
+        if self.main.get_panel() != 2 {
+            return;
+        }
+        let now = (elapsed * 1000.0) as u64 + 200;
+        let line = self.state.borrow().lyric_times.partition_point(|t| *t <= now) as i32 - 1;
+        if self.main.get_lyric_line() != line {
+            self.main.set_lyric_line(line);
+        }
+    }
+
+    pub fn seek_lyric(&self, index: usize) {
+        let time = self.state.borrow().lyric_times.get(index).copied();
+        if let (Some(mpv), Some(time)) = (&self.mpv, time) {
+            mpv.command(&["seek", &format!("{:.2}", time as f64 / 1000.0), "absolute"]);
+        }
+    }
+}

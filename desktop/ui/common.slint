@@ -1,6 +1,7 @@
 export struct Track { title: string, artist: string, length: string, number: int, current: bool }
 export struct Album { id: string, title: string, artist: string, cover: string }
 export struct AlbumRow { albums: [Album] }
+export struct LyricLine { text: string, timed: bool }
 
 export global Theme {
     in-out property <color> accent: #d4ca74;
@@ -53,6 +54,8 @@ export global Icons {
     out property <string> timer: "M14 3a9 9 0 1 0 7 13A8 8 0 0 1 14 3z";
     out property <string> book: "M3 5c3-1 6-1 8 1v14c-2-2-5-2-8-1zM21 5c-3-1-6-1-8 1v14c2-2 5-2 8-1z";
     out property <string> podcast: "M12 9a3 3 0 0 1 1 5.800V21h-2v-6.200A3 3 0 0 1 12 9zm0-6a9 9 0 0 1 6 15.700l-1.400-1.500a7 7 0 1 0-9.200 0L6 18.700A9 9 0 0 1 12 3z";
+    out property <string> queue: "M3 6h13v2H3zM3 11h13v2H3zM3 16h9v2H3zM16 14l6 3.500-6 3.500z";
+    out property <string> lyrics: "M4 4h16v13H9l-5 4zM7 8v2h10V8zM7 12v2h7v-2z";
     out property <string> swap: "M4 4h16v10H4zM4 17h16v3H4z";
 }
 

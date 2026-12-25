@@ -368,6 +368,7 @@ impl App {
 
     fn begin(&self, client: abs::Client, session: abs::Session, key: String, at: Option<f64>) {
         let Some(mpv) = &self.mpv else { return };
+        self.main.set_panel(0);
         self.stop_playback();
         let mut start = at.unwrap_or(session.start);
         if start >= session.duration - 5.0 {

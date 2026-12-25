@@ -36,6 +36,39 @@ pub struct Song {
     pub duration: u32,
 }
 
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Playlist {
+    pub id: String,
+    pub name: String,
+    pub cover_art: String,
+    pub duration: u32,
+}
+
+pub struct Lyric {
+    /// Milisegundos, si la letra está sincronizada.
+    pub start: Option<u64>,
+    pub text: String,
+}
+
+/// Prefiere la letra sincronizada.
+fn lyric_lines(body: &serde_json::Value) -> Vec<Lyric> {
+    let all = body["lyricsList"]["structuredLyrics"].as_array();
+    let chosen = all.and_then(|a| a.iter().find(|l| l["synced"] == true).or_else(|| a.first()));
+    let Some(chosen) = chosen else { return Vec::new() };
+    let synced = chosen["synced"] == true;
+    let offset = chosen["offset"].as_i64().unwrap_or(0);
+    chosen["line"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|line| Lyric {
+            start: line["start"].as_i64().filter(|_| synced).map(|t| (t - offset).max(0) as u64),
+            text: line["value"].as_str().unwrap_or_default().to_string(),
+        })
+        .collect()
+}
+
 #[derive(Clone)]
 pub struct Client {
     agent: ureq::Agent,
@@ -114,6 +147,24 @@ impl Client {
         list(&body["album"]["song"])
     }
 
+    pub fn playlists(&self) -> Result<Vec<Playlist>, Error> {
+        list(&self.call("getPlaylists", &[])?["playlists"]["playlist"])
+    }
+
+    pub fn playlist_songs(&self, id: &str) -> Result<Vec<Song>, Error> {
+        list(&self.call("getPlaylist", &[("id", id)])?["playlist"]["entry"])
+    }
+
+    pub fn search_songs(&self, query: &str) -> Result<Vec<Song>, Error> {
+        let params = [("query", query), ("songCount", "200"), ("albumCount", "0"), ("artistCount", "0")];
+        list(&self.call("search3", &params)?["searchResult3"]["song"])
+    }
+
+    /// Sin la extensión de OpenSubsonic el servidor responde con error: es "sin letra".
+    pub fn lyrics(&self, id: &str) -> Result<Vec<Lyric>, Error> {
+        Ok(lyric_lines(&self.call("getLyricsBySongId", &[("id", id)])?))
+    }
+
     pub fn scrobble(&self, id: &str, submission: bool) {
         let _ = self.call("scrobble", &[("id", id), ("submission", if submission { "true" } else { "false" })]);
     }
@@ -162,6 +213,17 @@ mod tests {
         assert!(url.starts_with("https://music.example.org/rest/stream?u=a%20b%26c&t="));
         assert!(url.ends_with("&id=x%2F1"));
         assert!(!url.contains("secreto"));
+    }
+
+    #[test]
+    fn lyrics() {
+        let body = serde_json::json!({"lyricsList":{"structuredLyrics":[
+            {"synced":false,"line":[{"value":"plain"}]},
+            {"synced":true,"offset":500,"line":[{"start":1500,"value":"a"},{"start":200,"value":"b"}]}]}});
+        let lines = lyric_lines(&body);
+        assert_eq!((lines[0].start, lines[0].text.as_str()), (Some(1000), "a"));
+        assert_eq!(lines[1].start, Some(0));
+        assert!(lyric_lines(&serde_json::json!({})).is_empty());
     }
 
     #[test]

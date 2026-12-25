@@ -162,3 +162,21 @@ msgstr "{} min"
 msgid "{} min left"
 msgstr "quedan {} min"
 
+msgid "Queue"
+msgstr "Cola"
+
+msgid "Lyrics"
+msgstr "Letra"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "This song has no lyrics."
+msgstr "Esta canción no tiene letra."
+
+msgid "Playlists"
+msgstr "Listas"
+
+msgid "Search · Enter for songs"
+msgstr "Buscar · Intro: canciones"
+
