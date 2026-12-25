@@ -982,6 +982,12 @@ fn main() -> Result<(), slint::PlatformError> {
     main.set_user((&config.user).into());
     main.set_gain_index(GAINS.iter().position(|g| *g == config.gain).unwrap_or(2) as i32);
 
+    // El dibujado por software solo compone transparencia en X11; en Wayland y Windows las esquinas
+    // saldrían negras.
+    let rounded = cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_none_or(|d| d.is_empty());
+    bar.set_rounded(rounded);
+    cover.set_rounded(rounded);
+    book.set_rounded(rounded);
     main.set_tags_server((&config.tags_url).into());
     main.set_logos(config.logos);
     main.set_lrclib(config.lrclib);

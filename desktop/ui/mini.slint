@@ -1,5 +1,21 @@
 import { Theme, Player, Icons, IconButton, Label, Track-bar, SpokenOptions } from "common.slint";
 
+// Fondo de una ventana sin marco. Redondeada, lo que queda fuera es transparente.
+component Card inherits Rectangle {
+    in property <bool> rounded;
+    width: 100%;
+    height: 100%;
+    border-radius: rounded ? 22px : 0px;
+    background: Theme.tint;
+}
+
+// Título en una o dos líneas; lo que no quepa se corta por el final.
+component Title inherits Label {
+    wrap: word-wrap;
+    vertical-alignment: top;
+    font-weight: 700;
+}
+
 // Zona para mover una ventana sin marco.
 component Grip inherits TouchArea {
     callback drag(length, length);
@@ -42,17 +58,22 @@ export component MiniBar inherits Window {
     callback drag(length, length);
     callback restore();
     callback change-style();
+    in property <bool> rounded;
     title: "Skald";
     width: 440px;
     height: 104px;
     no-frame: true;
     always-on-top: true;
-    background: Theme.tint;
+    background: root.rounded ? transparent : Theme.tint;
+    Card { rounded: root.rounded; }
     Grip { drag(x, y) => { root.drag(x, y); } }
     Image { x: 12px; y: 12px; width: 80px; height: 80px; source: Player.cover; image-fit: cover; }
-    Label { x: 106px; y: 14px; width: 190px; text: Player.title; font-size: 16px; font-weight: 700; }
-    Label { x: 106px; y: 38px; width: 190px; text: Player.artist; font-size: 13px; color: Theme.muted; }
-    Track-bar { x: 106px; y: 72px; width: 190px; value: Player.progress; label: @tr("Position"); moved(v) => { Player.seek(v); } }
+    VerticalLayout {
+        x: 106px; y: 4px; width: 228px; height: 66px; alignment: center;
+        Title { text: Player.title; font-size: 14px; height: min(self.preferred-height, 54px); }
+        Label { text: Player.artist; font-size: 13px; color: Theme.muted; }
+    }
+    Track-bar { x: 106px; y: 74px; width: 190px; value: Player.progress; label: @tr("Position"); moved(v) => { Player.seek(v); } }
     Transport { x: 300px; y: 40px; width: 132px; height: 56px; }
     HorizontalLayout {
         x: 340px; y: 6px; width: 92px; height: 28px; alignment: end; spacing: 2px;
@@ -65,17 +86,27 @@ export component MiniCover inherits Window {
     callback drag(length, length);
     callback restore();
     callback change-style();
+    in property <bool> rounded;
     title: "Skald";
     width: 320px;
     height: 472px;
     no-frame: true;
     always-on-top: true;
-    background: Theme.tint;
-    Image { x: 0; y: 0; width: 320px; height: 320px; source: Player.cover; image-fit: cover; }
+    background: root.rounded ? transparent : Theme.tint;
+    Card { rounded: root.rounded; }
+    Rectangle {
+        x: 0; y: 0; width: 320px; height: 320px; clip: true;
+        border-top-left-radius: root.rounded ? 22px : 0px;
+        border-top-right-radius: root.rounded ? 22px : 0px;
+        Image { width: 100%; height: 100%; source: Player.cover; image-fit: cover; }
+    }
     Rectangle { x: 0; y: 170px; width: 320px; height: 150px; background: @linear-gradient(180deg, Theme.tint.with-alpha(0) 0%, Theme.tint 92%); }
     Grip { height: 320px; y: 0; drag(x, y) => { root.drag(x, y); } }
-    Label { x: 20px; y: 310px; width: 280px; text: Player.title; font-size: 20px; font-weight: 700; }
-    Label { x: 20px; y: 340px; width: 280px; text: Player.artist; font-size: 14px; color: Theme.muted; }
+    VerticalLayout {
+        x: 20px; y: 270px; width: 280px; height: 94px; alignment: end; spacing: 2px;
+        Title { text: Player.title; font-size: 19px; height: min(self.preferred-height, 74px); }
+        Label { text: Player.artist; font-size: 14px; color: Theme.muted; }
+    }
     Track-bar { x: 20px; y: 370px; width: 280px; value: Player.progress; label: @tr("Position"); moved(v) => { Player.seek(v); } }
     Transport { x: 0; y: 396px; width: 320px; height: 60px; large: true; }
     Rectangle { x: 232px; y: 10px; width: 78px; height: 34px; border-radius: 17px; background: #00000073; }
@@ -89,17 +120,22 @@ export component MiniCover inherits Window {
 export component MiniBook inherits Window {
     callback drag(length, length);
     callback restore();
+    in property <bool> rounded;
     title: "Skald";
     width: 360px;
     height: 210px;
     no-frame: true;
     always-on-top: true;
-    background: Theme.tint;
+    background: root.rounded ? transparent : Theme.tint;
+    Card { rounded: root.rounded; }
     Grip { drag(x, y) => { root.drag(x, y); } }
     Image { x: 16px; y: 16px; width: 88px; height: 88px; source: Player.cover; image-fit: cover; }
-    Label { x: 118px; y: 18px; width: 190px; text: Player.title; font-size: 17px; font-weight: 700; }
-    Label { x: 118px; y: 44px; width: 226px; text: Player.chapter != "" ? Player.chapter : Player.artist; font-size: 13px; color: Theme.muted; }
-    Label { x: 118px; y: 64px; width: 226px; text: @tr("{} min left", Player.remaining); font-size: 13px; color: Theme.accent; }
+    VerticalLayout {
+        x: 118px; y: 8px; width: 196px; height: 104px; alignment: center; spacing: 2px;
+        Title { text: Player.title; font-size: 16px; height: min(self.preferred-height, 62px); }
+        Label { text: Player.chapter != "" ? Player.chapter : Player.artist; font-size: 13px; color: Theme.muted; }
+        Label { text: @tr("{} min left", Player.remaining); font-size: 13px; color: Theme.accent; }
+    }
     IconButton { x: 320px; y: 10px; width: 30px; height: 30px; icon-size: 16px; icon: Icons.expand; label: @tr("Open main window"); clicked => { root.restore(); } }
     Track-bar { x: 16px; y: 116px; width: 328px; value: Player.progress; label: @tr("Position"); moved(v) => { Player.seek(v); } }
     IconButton { x: 12px; y: 148px; width: 48px; height: 48px; icon: Icons.back-10; label: @tr("Back 10 seconds"); background: #ffffff1a; clicked => { Player.previous(); } }

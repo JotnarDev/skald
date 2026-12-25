@@ -46,6 +46,10 @@ export component SongRow inherits Rectangle {
     callback download();
     // Posición del menú en la ventana.
     callback menu(length, length);
+    // Con poco ancho se quita la duración y se juntan los márgenes: antes el título.
+    property <bool> compact: self.width < 380px;
+    property <length> text-x: compact ? 40px : 52px;
+    property <length> text-width: self.width - text-x - (compact ? (root.plain ? 52px : 92px) : 152px);
     height: 56px;
     border-radius: 16px;
     background: track.current ? Theme.accent.with-alpha(0.16) : touch.has-hover ? #ffffff10 : transparent;
@@ -60,13 +64,13 @@ export component SongRow inherits Rectangle {
             }
         }
     }
-    Label { x: 12px; width: 32px; text: track.number > 0 ? track.number : index + 1; color: Theme.muted; }
-    Label { x: 52px; y: track.artist == "" ? 17px : 8px; height: 22px; width: parent.width - 204px; text: track.title; font-size: 16px; font-weight: 600; color: track.current ? Theme.accent : Theme.text; }
-    Label { x: 52px; y: 30px; height: 18px; width: parent.width - 204px; text: track.artist; font-size: 13px; color: Theme.muted; }
+    Label { x: compact ? 8px : 12px; width: compact ? 28px : 32px; text: track.number > 0 ? track.number : index + 1; color: Theme.muted; }
+    Label { x: root.text-x; y: track.artist == "" ? 17px : 8px; height: 22px; width: root.text-width; text: track.title; font-size: 16px; font-weight: 600; color: track.current ? Theme.accent : Theme.text; }
+    Label { x: root.text-x; y: 30px; height: 18px; width: root.text-width; text: track.artist; font-size: 13px; color: Theme.muted; }
     // Solo los episodios (0 descargar, 1 bajando, 2 descargado).
-    if root.plain && track.download >= 0: IconButton { x: parent.width - 128px; y: 10px; width: 36px; height: 36px; icon-size: 18px; icon: track.download == 2 ? Icons.done : Icons.download; ink: track.download == 0 ? Theme.muted : Theme.accent; opacity: track.download == 1 ? 0.5 : 1.0; label: track.download == 2 ? @tr("Remove download") : @tr("Download"); clicked => { root.download(); } }
-    if !root.plain: IconButton { x: parent.width - 148px; y: 10px; width: 36px; height: 36px; icon-size: 18px; icon: track.favourite ? Icons.heart : Icons.heart-outline; ink: track.favourite ? Theme.accent : Theme.muted; label: @tr("Favourite"); clicked => { root.favourite(); } }
-    Label { x: parent.width - 108px; width: 56px; text: track.length; horizontal-alignment: right; color: Theme.muted; }
+    if root.plain && track.download >= 0: IconButton { x: parent.width - (root.compact ? 44px : 128px); y: 10px; width: 36px; height: 36px; icon-size: 18px; icon: track.download == 2 ? Icons.done : Icons.download; ink: track.download == 0 ? Theme.muted : Theme.accent; opacity: track.download == 1 ? 0.5 : 1.0; label: track.download == 2 ? @tr("Remove download") : @tr("Download"); clicked => { root.download(); } }
+    if !root.plain: IconButton { x: parent.width - (root.compact ? 84px : 148px); y: 10px; width: 36px; height: 36px; icon-size: 18px; icon: track.favourite ? Icons.heart : Icons.heart-outline; ink: track.favourite ? Theme.accent : Theme.muted; label: @tr("Favourite"); clicked => { root.favourite(); } }
+    Label { visible: !root.compact; x: parent.width - 108px; width: 56px; text: track.length; horizontal-alignment: right; color: Theme.muted; }
     if !root.plain: IconButton { x: parent.width - 44px; y: 10px; width: 36px; height: 36px; icon-size: 18px; icon: Icons.more; ink: Theme.muted; label: @tr("More"); clicked => { root.menu(self.absolute-position.x, self.absolute-position.y + self.height); } }
 }
 

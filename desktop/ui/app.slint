@@ -494,15 +494,16 @@ export component AppWindow inherits Window {
                 property <bool> playlist: root.page == "album" && root.album.kind == "playlist";
                 property <bool> renaming;
                 property <bool> deleting;
+                property <length> side: self.width < 640px ? 176px : 232px;
                 IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.back(); } }
                 ScrollView {
-                    x: 24px; y: 72px; width: 244px; height: parent.height - 80px;
-                    content-width: 232px;
+                    x: 24px; y: 72px; width: detail.side + 12px; height: parent.height - 80px;
+                    content-width: detail.side;
                     VerticalLayout {
-                        width: 232px; spacing: 10px; alignment: start;
+                        width: detail.side; spacing: 10px; alignment: start;
                         Rectangle {
-                            width: 232px; height: 232px; border-radius: 24px; clip: true; background: Theme.raised;
-                            Image { width: 100%; height: 100%; source: root.art(root.album.cover, root.cover-generation, 232px / 1phx); image-fit: cover; }
+                            width: detail.side; height: detail.side; border-radius: 24px; clip: true; background: Theme.raised;
+                            Image { width: 100%; height: 100%; source: root.art(root.album.cover, root.cover-generation, detail.side / 1phx); image-fit: cover; }
                             if root.album.cover == "": Icon { commands: Icons.music; width: 72px; height: 72px; color: Theme.muted; }
                         }
                         Text { text: root.album.title; color: Theme.text; font-size: 22px; font-weight: 700; wrap: word-wrap; }
@@ -568,7 +569,7 @@ export component AppWindow inherits Window {
                     }
                 }
                 ListView {
-                    x: 280px; y: 72px; width: parent.width - 296px; height: parent.height - 80px;
+                    x: detail.side + 48px; y: 72px; width: parent.width - self.x - 16px; height: parent.height - 80px;
                     for track[i] in root.tracks: SongRow {
                         track: track; index: i;
                         plain: root.page == "item";
@@ -578,8 +579,8 @@ export component AppWindow inherits Window {
                         menu(x, y) => { if (root.page == "album") { root.menu-x = x; root.menu-y = y; root.open-menu(i); } }
                     }
                 }
-                if root.busy: Label { x: 292px; y: 80px; text: @tr("Loading…"); color: Theme.muted; }
-                if !root.busy && root.notice >= 1 && root.notice <= 3: Label { x: 292px; y: 80px; text: @tr("Can't reach the server."); color: #ffb4ab; }
+                if root.busy: Label { x: detail.side + 60px; y: 80px; text: @tr("Loading…"); color: Theme.muted; }
+                if !root.busy && root.notice >= 1 && root.notice <= 3: Label { x: detail.side + 60px; y: 80px; text: @tr("Can't reach the server."); color: #ffb4ab; }
             }
 
             if root.page == "settings": ScrollView {
@@ -664,13 +665,16 @@ export component AppWindow inherits Window {
             if root.notice == 7 && !Player.active: Label { x: 16px; width: parent.width - 32px; text: @tr("That file could not be played. Your saved position was not changed."); color: #ffb4ab; horizontal-alignment: center; }
             if root.notice != 5 && root.notice != 7 && !Player.active: Label { x: 16px; width: parent.width - 32px; text: @tr("Nothing playing"); color: Theme.muted; horizontal-alignment: center; }
             if root.notice != 5 && Player.active: Rectangle {
-                property <length> side: max(180px, self.width * 0.24);
+                property <length> side: clamp(self.width * 0.26, 240px, 420px);
                 Rectangle {
                     x: 16px; y: 16px; width: 64px; height: 64px; border-radius: 14px; clip: true;
                     Image { width: 100%; height: 100%; source: Player.cover; image-fit: cover; }
                 }
-                Label { x: 92px; y: 24px; height: 24px; width: parent.side - 92px; text: Player.title; font-size: 16px; font-weight: 600; }
-                Label { x: 92px; y: 50px; height: 20px; width: parent.side - 92px; text: Player.spoken && Player.chapter != "" ? Player.chapter : Player.artist; font-size: 13px; color: Theme.muted; }
+                VerticalLayout {
+                    x: 92px; y: 6px; width: parent.side - 92px; height: 84px; alignment: center; spacing: 2px;
+                    Label { text: Player.title; font-size: 15px; font-weight: 600; wrap: word-wrap; vertical-alignment: top; height: min(self.preferred-height, 58px); }
+                    Label { text: Player.spoken && Player.chapter != "" ? Player.chapter : Player.artist; font-size: 13px; color: Theme.muted; }
+                }
                 HorizontalLayout {
                     x: parent.side; y: 8px; width: parent.width - 2 * parent.side; height: 52px; alignment: center; spacing: 16px;
                     IconButton { y: 6px; icon: Player.spoken ? Icons.back-10 : Icons.previous; label: Player.spoken ? @tr("Back 10 seconds") : @tr("Previous"); clicked => { Player.previous(); } }
