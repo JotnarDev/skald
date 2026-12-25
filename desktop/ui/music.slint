@@ -1,0 +1,217 @@
+// Música: tarjetas, filas de canciones, menú y páginas de álbum y artista.
+import { ScrollView, LineEdit, Button } from "std-widgets.slint";
+import { Theme, Icons, Icon, IconButton, Label, Track, Album, AlbumRow } from "common.slint";
+
+export component AlbumCard inherits Rectangle {
+    in property <Album> album;
+    in property <image> art;
+    callback clicked();
+    width: 184px;
+    height: 244px;
+    accessible-role: button;
+    accessible-label: album.title + " · " + album.artist;
+    accessible-action-default => { clicked(); }
+    Rectangle {
+        x: 0; y: 0; width: 184px; height: 184px; border-radius: album.kind == "artist" ? 92px : 18px; clip: true; background: Theme.raised;
+        if album.cover == "": Icon { commands: Icons.music; width: 56px; height: 56px; color: Theme.muted; }
+        Image { width: 100%; height: 100%; source: art; image-fit: cover; opacity: album.kind == "release" ? 0.4 : 1.0; }
+        Rectangle { background: touch.has-hover ? #ffffff14 : transparent; }
+    }
+    Label { x: 0; y: 190px; width: 184px; height: 24px; text: album.title; font-size: 16px; font-weight: 600; color: album.kind == "release" ? Theme.muted : Theme.text; horizontal-alignment: album.kind == "artist" ? center : left; }
+    Label { x: 0; y: 214px; width: 184px; height: 20px; text: album.artist; font-size: 14px; color: Theme.muted; horizontal-alignment: album.kind == "artist" ? center : left; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component SongRow inherits Rectangle {
+    in property <Track> track;
+    in property <int> index;
+    // Capítulos y episodios: sin corazón ni menú.
+    in property <bool> plain;
+    callback play();
+    callback favourite();
+    // Posición del menú en la ventana.
+    callback menu(length, length);
+    height: 56px;
+    border-radius: 16px;
+    background: track.current ? Theme.accent.with-alpha(0.16) : touch.has-hover ? #ffffff10 : transparent;
+    accessible-role: button;
+    accessible-label: track.title + " · " + track.artist;
+    accessible-action-default => { root.play(); }
+    touch := TouchArea {
+        clicked => { root.play(); }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) {
+                root.menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    Label { x: 12px; width: 32px; text: track.number > 0 ? track.number : index + 1; color: Theme.muted; }
+    Label { x: 52px; y: track.artist == "" ? 17px : 8px; height: 22px; width: parent.width - 204px; text: track.title; font-size: 16px; font-weight: 600; color: track.current ? Theme.accent : Theme.text; }
+    Label { x: 52px; y: 30px; height: 18px; width: parent.width - 204px; text: track.artist; font-size: 13px; color: Theme.muted; }
+    if !root.plain: IconButton { x: parent.width - 148px; y: 10px; width: 36px; height: 36px; icon-size: 18px; icon: track.favourite ? Icons.heart : Icons.heart-outline; ink: track.favourite ? Theme.accent : Theme.muted; label: @tr("Favourite"); clicked => { root.favourite(); } }
+    Label { x: parent.width - 108px; width: 56px; text: track.length; horizontal-alignment: right; color: Theme.muted; }
+    if !root.plain: IconButton { x: parent.width - 44px; y: 10px; width: 36px; height: 36px; icon-size: 18px; icon: Icons.more; ink: Theme.muted; label: @tr("More"); clicked => { root.menu(self.absolute-position.x, self.absolute-position.y + self.height); } }
+}
+
+export component Stars inherits HorizontalLayout {
+    in property <int> rating;
+    callback rate(int);
+    alignment: start;
+    for i in 5: IconButton {
+        width: 28px; height: 28px; icon-size: 18px;
+        icon: i < root.rating ? Icons.star : Icons.star-outline;
+        ink: i < root.rating ? Theme.accent : Theme.muted;
+        label: @tr("Rate {}", i + 1);
+        // Pulsar la puntuación actual la quita.
+        clicked => { root.rate(root.rating == i + 1 ? 0 : i + 1); }
+    }
+}
+
+component MenuItem inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: 36px;
+    border-radius: 10px;
+    background: touch.has-hover ? #ffffff14 : transparent;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { clicked(); }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    Label { x: 12px; width: parent.width - 24px; text: root.text; font-size: 14px; }
+}
+
+// Menú de una canción. Ocupa la ventana para cerrarse al pulsar fuera.
+export component SongMenu inherits Rectangle {
+    in property <length> at-x;
+    in property <length> at-y;
+    in property <string> title;
+    in property <int> rating;
+    in property <bool> has-album;
+    in property <bool> has-artist;
+    in property <[string]> playlists;
+    property <bool> choosing;
+    // "next", "queue", "mix", "album", "artist"
+    callback pick(string);
+    callback rate(int);
+    callback add-to(int);
+    callback close();
+    TouchArea { clicked => { root.close(); } }
+    Rectangle {
+        x: clamp(root.at-x - 120px, 8px, root.width - self.width - 8px);
+        y: clamp(root.at-y, 8px, root.height - self.height - 8px);
+        width: 260px;
+        height: box.preferred-height;
+        border-radius: 16px;
+        background: Theme.raised;
+        border-width: 1px;
+        border-color: #ffffff1f;
+        TouchArea { }
+        box := VerticalLayout {
+            padding: 8px; spacing: 2px;
+            Label { height: 28px; text: "  " + root.title; font-weight: 700; }
+            if !root.choosing: MenuItem { text: @tr("Play next"); clicked => { root.pick("next"); } }
+            if !root.choosing: MenuItem { text: @tr("Add to queue"); clicked => { root.pick("queue"); } }
+            if !root.choosing: MenuItem { text: @tr("Start mix"); clicked => { root.pick("mix"); } }
+            if !root.choosing: MenuItem { text: @tr("Add to playlist…"); clicked => { root.choosing = true; } }
+            if !root.choosing && root.has-album: MenuItem { text: @tr("Go to album"); clicked => { root.pick("album"); } }
+            if !root.choosing && root.has-artist: MenuItem { text: @tr("Go to artist"); clicked => { root.pick("artist"); } }
+            if !root.choosing: Stars { rating: root.rating; rate(n) => { root.rate(n); } }
+            if root.choosing && root.playlists.length == 0: Label { height: 36px; text: "  " + @tr("No playlists yet."); color: Theme.muted; }
+            if root.choosing: ScrollView {
+                height: min(root.playlists.length * 38px, 300px);
+                VerticalLayout {
+                    alignment: start; spacing: 2px;
+                    for name[i] in root.playlists: MenuItem { text: name; clicked => { root.add-to(i); } }
+                }
+            }
+        }
+    }
+}
+
+export struct AlbumPageData {
+    artist-id: string, facts: string, favourite: bool, rating: int,
+    fact: string, about: string, has-link: bool,
+}
+
+export struct ArtistPageData {
+    name: string, line: string, genres: string, summary: string, photo: string, logo: string,
+    favourite: bool, discography: string, loading: bool,
+}
+
+export component ArtistPage inherits ScrollView {
+    in property <ArtistPageData> data;
+    in property <[Track]> songs;
+    in property <[AlbumRow]> albums;
+    in property <[AlbumRow]> missing;
+    in property <[AlbumRow]> similar;
+    in property <image> photo;
+    in property <image> logo;
+    in property <int> cover-generation;
+    pure callback art(string, int) -> image;
+    callback play-top(bool);
+    callback mix();
+    callback favourite();
+    callback play(int);
+    callback song-favourite(int);
+    callback song-menu(int, length, length);
+    callback open(Album);
+    content-width: self.visible-width;
+    VerticalLayout {
+        padding: 24px; padding-top: 8px; spacing: 20px; alignment: start;
+        HorizontalLayout {
+            spacing: 24px; alignment: start;
+            Rectangle {
+                width: 200px; height: 200px; border-radius: 100px; clip: true; background: Theme.raised;
+                if root.data.photo == "": Icon { commands: Icons.music; width: 64px; height: 64px; color: Theme.muted; }
+                Image { width: 100%; height: 100%; source: root.photo; image-fit: cover; }
+            }
+            VerticalLayout {
+                width: max(200px, root.visible-width - 272px); alignment: center; spacing: 8px;
+                if root.logo.width > 0: Image { height: 80px; source: root.logo; image-fit: contain; horizontal-alignment: left; }
+                if root.logo.width == 0: Label { text: root.data.name; font-size: 40px; font-weight: 800; }
+                if root.data.line != "": Label { text: root.data.line; color: Theme.muted; }
+                if root.data.genres != "": Label { text: root.data.genres; color: Theme.accent; font-size: 13px; }
+                HorizontalLayout {
+                    spacing: 8px; alignment: start;
+                    Button { text: @tr("Play top songs"); primary: true; enabled: root.songs.length > 0; clicked => { root.play-top(false); } }
+                    Button { text: @tr("Shuffle"); enabled: root.songs.length > 0; clicked => { root.play-top(true); } }
+                    Button { text: @tr("Mix"); clicked => { root.mix(); } }
+                    IconButton { icon: root.data.favourite ? Icons.heart : Icons.heart-outline; ink: root.data.favourite ? Theme.accent : Theme.text; label: @tr("Favourite"); clicked => { root.favourite(); } }
+                }
+            }
+        }
+        if root.data.summary != "": Text { text: root.data.summary; color: Theme.muted; wrap: word-wrap; font-size: 14px; }
+        if root.data.loading: Label { text: @tr("Loading…"); color: Theme.muted; }
+        if root.songs.length > 0: Label { text: @tr("Top songs"); font-size: 22px; font-weight: 700; }
+        if root.songs.length > 0: VerticalLayout {
+            for track[i] in root.songs: SongRow {
+                track: track; index: i;
+                play => { root.play(i); }
+                favourite => { root.song-favourite(i); }
+                menu(x, y) => { root.song-menu(i, x, y); }
+            }
+        }
+        if root.albums.length > 0: Label { text: @tr("Albums"); font-size: 22px; font-weight: 700; }
+        VerticalLayout {
+            for row in root.albums: HorizontalLayout {
+                spacing: 16px; alignment: start; padding-bottom: 16px;
+                for album in row.albums: AlbumCard { album: album; art: root.art(album.cover, root.cover-generation); clicked => { root.open(album); } }
+            }
+        }
+        if root.data.discography != "": Label { text: root.data.discography; font-size: 22px; font-weight: 700; }
+        if root.missing.length > 0: Label { text: @tr("Not in your library. Click one to see it on MusicBrainz."); color: Theme.muted; font-size: 13px; }
+        VerticalLayout {
+            for row in root.missing: HorizontalLayout {
+                spacing: 16px; alignment: start; padding-bottom: 16px;
+                for album in row.albums: AlbumCard { album: album; art: root.art(album.cover, root.cover-generation); clicked => { root.open(album); } }
+            }
+        }
+        if root.similar.length > 0: Label { text: @tr("Fans also like"); font-size: 22px; font-weight: 700; }
+        VerticalLayout {
+            for row in root.similar: HorizontalLayout {
+                spacing: 16px; alignment: start; padding-bottom: 16px;
+                for artist in row.albums: AlbumCard { album: artist; art: root.art(artist.cover, root.cover-generation); clicked => { root.open(artist); } }
+            }
+        }
+    }
+}

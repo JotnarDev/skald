@@ -1,7 +1,7 @@
-export struct Track { title: string, artist: string, length: string, number: int, current: bool }
-export struct Album { id: string, title: string, artist: string, cover: string }
+export struct Track { title: string, artist: string, length: string, number: int, current: bool, favourite: bool }
+export struct Album { kind: string, id: string, title: string, artist: string, cover: string }
 export struct AlbumRow { albums: [Album] }
-export struct LyricLine { text: string, timed: bool }
+export struct LyricLine { text: string, timed: bool, translation: string }
 
 export global Theme {
     in-out property <color> accent: #d4ca74;
@@ -56,6 +56,13 @@ export global Icons {
     out property <string> podcast: "M12 9a3 3 0 0 1 1 5.800V21h-2v-6.200A3 3 0 0 1 12 9zm0-6a9 9 0 0 1 6 15.700l-1.400-1.500a7 7 0 1 0-9.200 0L6 18.700A9 9 0 0 1 12 3z";
     out property <string> queue: "M3 6h13v2H3zM3 11h13v2H3zM3 16h9v2H3zM16 14l6 3.500-6 3.500z";
     out property <string> lyrics: "M4 4h16v13H9l-5 4zM7 8v2h10V8zM7 12v2h7v-2z";
+    out property <string> heart: "M12 21l-7.500-7.300a5 5 0 0 1 7.500-6.600 5 5 0 0 1 7.500 6.600z";
+    out property <string> heart-outline: "M12 21l-7.500-7.300a5 5 0 0 1 7.500-6.600 5 5 0 0 1 7.500 6.600zm0-2.800l6.100-5.900a3 3 0 0 0-4.300-4.200L12 9.900l-1.800-1.800a3 3 0 0 0-4.300 4.200z";
+    out property <string> more: "M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z";
+    out property <string> shuffle: "M15 4h5v5l-1.800-1.800L5.400 20 4 18.600 16.800 5.800zM4 5.400L5.400 4 10 8.600 8.600 10zM15 13.500L18.200 17 20 15v5h-5l1.800-1.800-3.200-3.300z";
+    out property <string> star: "M12 3l2.700 5.800 6.300.7-4.700 4.300 1.300 6.200-5.600-3.200L6.400 20l1.300-6.200L3 9.500l6.300-.7z";
+    out property <string> star-outline: "M12 3l2.700 5.800 6.300.7-4.700 4.300 1.300 6.200-5.600-3.200L6.400 20l1.300-6.200L3 9.500l6.300-.7zm0 4.800l-1.400 3-3.300.4 2.400 2.200-.6 3.200 2.900-1.600 2.900 1.600-.6-3.200 2.400-2.200-3.300-.4z";
+    out property <string> translate: "M3 5h7V3h2v2h3v2h-1.600c-.7 2.200-1.900 4-3.400 5.500l2.500 2.400-.8 1.900-3.200-3.200-3.700 3.600-1.400-1.400 3.800-3.700C6.300 10.800 5.600 9.700 5 8.500h2.200c.4.8.9 1.500 1.500 2.100C9.800 9.500 10.600 8.300 11.200 7H3zM17 10h2l4 11h-2.100l-.9-2.600h-4l-.9 2.600H13zm-.3 6.400h2.6L18 12.7z";
     out property <string> swap: "M4 4h16v10H4zM4 17h16v3H4z";
 }
 

@@ -180,3 +180,111 @@ msgstr "Listas"
 msgid "Search · Enter for songs"
 msgstr "Buscar · Intro: canciones"
 
+
+msgid "Favourite"
+msgstr "Favorita"
+
+msgid "More"
+msgstr "Más"
+
+msgid "Rate {}"
+msgstr "Puntuar {}"
+
+msgid "Play next"
+msgstr "Reproducir a continuación"
+
+msgid "Add to queue"
+msgstr "Añadir a la cola"
+
+msgid "Start mix"
+msgstr "Empezar mezcla"
+
+msgid "Add to playlist…"
+msgstr "Añadir a una lista…"
+
+msgid "Go to album"
+msgstr "Ir al álbum"
+
+msgid "Go to artist"
+msgstr "Ir al artista"
+
+msgid "No playlists yet."
+msgstr "Aún no hay listas."
+
+msgid "Play top songs"
+msgstr "Reproducir populares"
+
+msgid "Shuffle"
+msgstr "Aleatorio"
+
+msgid "Mix"
+msgstr "Mezcla"
+
+msgid "Top songs"
+msgstr "Populares"
+
+msgid "Not in your library. Click one to see it on MusicBrainz."
+msgstr "No están en tu biblioteca. Pulsa uno para verlo en MusicBrainz."
+
+msgid "Fans also like"
+msgstr "A sus oyentes también les gustan"
+
+msgid "Save as playlist"
+msgstr "Guardar como lista"
+
+msgid "Playlist name · Enter to save"
+msgstr "Nombre de la lista · Intro para guardar"
+
+msgid "Translation"
+msgstr "Traducción"
+
+msgid "Artists"
+msgstr "Artistas"
+
+msgid "Favourites"
+msgstr "Favoritas"
+
+msgid "Shuffle all"
+msgstr "Todo aleatorio"
+
+msgid "By name"
+msgstr "Por nombre"
+
+msgid "By artist"
+msgstr "Por artista"
+
+msgid "By year"
+msgstr "Por año"
+
+msgid "Recently added"
+msgstr "Añadidos hace poco"
+
+msgid "About this album"
+msgstr "Sobre este álbum"
+
+msgid "Did you know…"
+msgstr "¿Sabías que…"
+
+msgid "Read more on Wikipedia"
+msgstr "Leer más en Wikipedia"
+
+msgid "Music Tags (optional): artist details, discography and translated lyrics"
+msgstr "Music Tags (opcional): datos del artista, discografía y letras traducidas"
+
+msgid "Address (empty: same host as your music)"
+msgstr "Dirección (vacía: el mismo equipo que tu música)"
+
+msgid "Access token, if it asks for one"
+msgstr "Token de acceso, si lo pide"
+
+msgid "Artist logos from TheAudioDB"
+msgstr "Logos de grupos de TheAudioDB"
+
+msgid "Missing lyrics from LRCLIB"
+msgstr "Letras que falten desde LRCLIB"
+
+msgid "Save"
+msgstr "Guardar"
+
+msgid "Saved"
+msgstr "Guardado"

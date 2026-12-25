@@ -1,13 +1,18 @@
 //! Listas, búsqueda de canciones, cola y letra.
 
-use crate::{Album, App, LyricLine, Track, background, clock, error_code};
+use crate::library::View;
+use crate::{Album, App, LyricLine, Track, background, clock, error_code, tags};
 use slint::{Model, ModelRc, VecModel};
 use std::rc::Rc;
 
 impl App {
     pub fn load_playlists(self: &Rc<Self>) {
         let Some(client) = self.state.borrow().client.clone() else { return };
-        self.main.set_busy(true);
+        let empty = self.state.borrow().playlists.is_empty();
+        self.playlist_names();
+        if self.main.get_page() == "playlists" {
+            self.main.set_busy(empty);
+        }
         background(
             self,
             move || client.playlists(),
@@ -18,6 +23,7 @@ impl App {
                 match result {
                     Ok(playlists) => {
                         app.state.borrow_mut().playlists = playlists;
+                        app.playlist_names();
                         app.show_grid();
                     }
                     Err(e) => app.main.set_notice(error_code(e)),
@@ -35,6 +41,7 @@ impl App {
                 .iter()
                 .filter(|p| p.name.to_lowercase().contains(&filter))
                 .map(|p| Album {
+                    kind: "playlist".into(),
                     id: (&p.id).into(),
                     title: (&p.name).into(),
                     artist: clock(p.duration as f64).into(),
@@ -50,8 +57,14 @@ impl App {
         if query.trim().is_empty() {
             return;
         }
-        let card = Album { id: "search".into(), title: query.as_str().into(), artist: "".into(), cover: "".into() };
-        self.open_songs(card, move |client| client.search_songs(query.trim()));
+        let card = Album {
+            kind: "search".into(),
+            id: "search".into(),
+            title: query.trim().into(),
+            artist: "".into(),
+            cover: "".into(),
+        };
+        self.visit(View::Songs(card));
     }
 
     pub fn play_queue(&self, index: usize) {
@@ -75,6 +88,7 @@ impl App {
                     length: clock(s.duration as f64).into(),
                     number: i as i32 + 1,
                     current: i == state.index,
+                    favourite: !s.starred.is_empty(),
                 })
                 .collect()
         };
@@ -105,14 +119,15 @@ impl App {
         if self.main.get_panel() != 2 {
             return;
         }
-        let (client, id) = {
+        let (client, song, tags, lrclib) = {
             let state = self.state.borrow();
-            (state.client.clone(), state.queue.get(state.index).map(|s| s.id.clone()))
+            (state.client.clone(), state.queue.get(state.index).cloned(), state.tags.clone(), state.config.lrclib)
         };
-        let (Some(client), Some(id)) = (client, id) else { return };
-        if self.state.borrow().lyrics_for == id {
+        let (Some(client), Some(song)) = (client, song) else { return };
+        if self.state.borrow().lyrics_for == song.id {
             return;
         }
+        let id = song.id.clone();
         {
             let mut state = self.state.borrow_mut();
             state.lyrics_for = id.clone();
@@ -120,20 +135,37 @@ impl App {
         }
         self.main.set_lyrics(ModelRc::default());
         self.main.set_lyric_line(-1);
+        self.main.set_can_translate(false);
         self.main.set_lyrics_state(1);
-        let asked = id.clone();
         background(
             self,
-            move || client.lyrics(&asked),
-            move |app, result| {
+            move || {
+                let mut lines: Vec<(Option<u64>, String)> =
+                    client.lyrics(&song.id).unwrap_or_default().into_iter().map(|l| (l.start, l.text)).collect();
+                if lines.is_empty() && lrclib {
+                    lines = tags::lrclib(&song.title, &song.artist, &song.album, song.duration);
+                }
+                let translation =
+                    if lines.is_empty() { None } else { tags.translation(&song.artist, &song.album, &song.title) };
+                let under = translation.map(|t| pair(&lines, &t)).unwrap_or_default();
+                (lines, under)
+            },
+            move |app, (lines, under)| {
                 if app.state.borrow().lyrics_for != id {
                     return;
                 }
-                let lines = result.unwrap_or_default();
                 app.main.set_lyrics_state(if lines.is_empty() { 2 } else { 0 });
-                app.state.borrow_mut().lyric_times = lines.iter().filter_map(|l| l.start).collect();
-                let shown: Vec<LyricLine> =
-                    lines.iter().map(|l| LyricLine { text: (&l.text).into(), timed: l.start.is_some() }).collect();
+                app.main.set_can_translate(under.iter().any(|t| !t.is_empty()));
+                app.state.borrow_mut().lyric_times = lines.iter().filter_map(|l| l.0).collect();
+                let shown: Vec<LyricLine> = lines
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, (start, text))| LyricLine {
+                        text: text.into(),
+                        timed: start.is_some(),
+                        translation: under.get(i).map(String::as_str).unwrap_or_default().into(),
+                    })
+                    .collect();
                 app.main.set_lyrics(ModelRc::new(VecModel::from(shown)));
             },
         );
@@ -157,4 +189,20 @@ impl App {
             mpv.command(&["seek", &format!("{:.2}", time as f64 / 1000.0), "absolute"]);
         }
     }
+}
+
+/// La traducción de cada línea: por su marca de tiempo (con 30 ms de margen).
+fn pair(lines: &[(Option<u64>, String)], translation: &tags::Translation) -> Vec<String> {
+    lines
+        .iter()
+        .map(|(start, text)| {
+            let Some(start) = start.filter(|_| !text.is_empty()) else { return String::new() };
+            translation
+                .lines
+                .iter()
+                .find(|l| (l.start - start as i64).abs() <= 30)
+                .map(|l| l.text.trim().to_string())
+                .unwrap_or_default()
+        })
+        .collect()
 }

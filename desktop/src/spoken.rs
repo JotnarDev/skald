@@ -214,6 +214,7 @@ impl App {
         let cards = items
             .iter()
             .map(|i| crate::Album {
+                kind: "item".into(),
                 id: (&i.id).into(),
                 title: (&i.title).into(),
                 artist: join(&[&i.author, &percent(state.progress.get(&i.id))]).into(),
@@ -281,6 +282,7 @@ impl App {
                         length: clock(e.duration).into(),
                         number: (detail.episodes.len() - i) as i32,
                         current: spoken.is_some_and(|s| s.key == key),
+                        favourite: false,
                     }
                 })
                 .collect()
@@ -296,6 +298,7 @@ impl App {
                     length: clock(c.end - c.start).into(),
                     number: i as i32 + 1,
                     current: here.is_some_and(|start| (start - c.start).abs() < 0.01),
+                    favourite: false,
                 })
                 .collect()
         };

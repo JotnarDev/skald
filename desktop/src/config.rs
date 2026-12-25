@@ -17,6 +17,11 @@ pub struct Config {
     pub device: String,
     /// Velocidad de audiolibros y podcasts.
     pub speed: f32,
+    /// Dirección de Music Tags; vacía = el mismo equipo que la música.
+    pub tags_url: String,
+    pub logos: bool,
+    pub lrclib: bool,
+    pub translate: bool,
 }
 
 impl Default for Config {
@@ -30,6 +35,10 @@ impl Default for Config {
             abs_user: String::new(),
             device: String::new(),
             speed: 1.0,
+            tags_url: String::new(),
+            logos: true,
+            lrclib: false,
+            translate: true,
         }
     }
 }
@@ -76,6 +85,24 @@ impl Config {
     pub fn forget_password(&self) {
         if let Some(entry) = self.entry() {
             let _ = entry.delete_credential();
+        }
+    }
+
+    fn tags_entry() -> Option<keyring::Entry> {
+        keyring::Entry::new("dev.jotnar.skald", "tags").ok()
+    }
+
+    pub fn tags_token(&self) -> String {
+        Self::tags_entry().and_then(|e| e.get_password().ok()).unwrap_or_default()
+    }
+
+    pub fn set_tags_token(&self, token: &str) -> bool {
+        let Some(entry) = Self::tags_entry() else { return token.is_empty() };
+        if token.is_empty() {
+            let _ = entry.delete_credential();
+            true
+        } else {
+            entry.set_password(token).is_ok()
         }
     }
 

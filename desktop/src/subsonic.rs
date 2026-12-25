@@ -20,8 +20,17 @@ pub struct Album {
     pub id: String,
     pub name: String,
     pub artist: String,
+    pub artist_id: String,
     pub cover_art: String,
     pub year: u32,
+    pub genre: String,
+    pub song_count: u32,
+    pub duration: u32,
+    pub created: String,
+    /// Fecha en que se marcó favorito; vacía si no lo es.
+    pub starred: String,
+    pub user_rating: u32,
+    pub song: Vec<Song>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -30,10 +39,39 @@ pub struct Song {
     pub id: String,
     pub title: String,
     pub artist: String,
+    pub artist_id: String,
     pub album: String,
+    pub album_id: String,
     pub cover_art: String,
     pub track: u32,
+    pub disc_number: u32,
     pub duration: u32,
+    pub starred: String,
+    pub user_rating: u32,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Artist {
+    pub id: String,
+    pub name: String,
+    pub cover_art: String,
+    pub album_count: u32,
+    pub starred: String,
+    pub album: Vec<Album>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ArtistInfo {
+    pub biography: String,
+    pub large_image_url: String,
+    pub similar_artist: Vec<Artist>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Starred {
+    pub songs: Vec<Song>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -142,9 +180,63 @@ impl Client {
         }
     }
 
-    pub fn album_songs(&self, id: &str) -> Result<Vec<Song>, Error> {
-        let body = self.call("getAlbum", &[("id", id)])?;
-        list(&body["album"]["song"])
+    /// La ficha del álbum con sus canciones.
+    pub fn album(&self, id: &str) -> Result<Album, Error> {
+        one(&self.call("getAlbum", &[("id", id)])?["album"])
+    }
+
+    pub fn artists(&self) -> Result<Vec<Artist>, Error> {
+        let body = self.call("getArtists", &[])?;
+        let mut all = Vec::new();
+        for index in body["artists"]["index"].as_array().into_iter().flatten() {
+            all.extend(list::<Artist>(&index["artist"])?);
+        }
+        Ok(all)
+    }
+
+    pub fn artist(&self, id: &str) -> Result<Artist, Error> {
+        one(&self.call("getArtist", &[("id", id)])?["artist"])
+    }
+
+    pub fn artist_info(&self, id: &str) -> Result<ArtistInfo, Error> {
+        let body = self.call("getArtistInfo2", &[("id", id), ("count", "12")])?;
+        one(&body["artistInfo2"])
+    }
+
+    pub fn top_songs(&self, artist: &str) -> Result<Vec<Song>, Error> {
+        list(&self.call("getTopSongs", &[("artist", artist), ("count", "10")])?["topSongs"]["song"])
+    }
+
+    pub fn similar_songs(&self, id: &str) -> Result<Vec<Song>, Error> {
+        list(&self.call("getSimilarSongs", &[("id", id), ("count", "60")])?["similarSongs"]["song"])
+    }
+
+    pub fn random_songs(&self) -> Result<Vec<Song>, Error> {
+        list(&self.call("getRandomSongs", &[("size", "200")])?["randomSongs"]["song"])
+    }
+
+    pub fn starred(&self) -> Result<Starred, Error> {
+        let body = self.call("getStarred2", &[])?;
+        Ok(Starred { songs: list(&body["starred2"]["song"])? })
+    }
+
+    /// `param`: "id" (canción), "albumId" o "artistId".
+    pub fn star(&self, param: &str, id: &str, on: bool) -> Result<(), Error> {
+        self.call(if on { "star" } else { "unstar" }, &[(param, id)]).map(|_| ())
+    }
+
+    pub fn set_rating(&self, id: &str, rating: u32) -> Result<(), Error> {
+        self.call("setRating", &[("id", id), ("rating", &rating.min(5).to_string())]).map(|_| ())
+    }
+
+    pub fn add_to_playlist(&self, playlist: &str, song: &str) -> Result<(), Error> {
+        self.call("updatePlaylist", &[("playlistId", playlist), ("songIdToAdd", song)]).map(|_| ())
+    }
+
+    pub fn create_playlist(&self, name: &str, songs: &[String]) -> Result<(), Error> {
+        let mut params = vec![("name", name)];
+        params.extend(songs.iter().map(|id| ("songId", id.as_str())));
+        self.call("createPlaylist", &params).map(|_| ())
     }
 
     pub fn playlists(&self) -> Result<Vec<Playlist>, Error> {
@@ -190,6 +282,10 @@ fn parse(text: &str) -> Result<serde_json::Value, Error> {
             _ => Error::Protocol,
         }),
     }
+}
+
+fn one<T: serde::de::DeserializeOwned>(value: &serde_json::Value) -> Result<T, Error> {
+    serde_json::from_value(value.clone()).map_err(|_| Error::Protocol)
 }
 
 /// Un campo ausente es una lista vacía.

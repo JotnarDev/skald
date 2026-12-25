@@ -3,10 +3,12 @@
 mod abs;
 mod config;
 mod extras;
+mod library;
 mod media;
 mod mpv;
 mod spoken;
 mod subsonic;
+mod tags;
 
 use config::Config;
 use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
@@ -36,6 +38,7 @@ struct App {
     mpv: Option<mpv::Mpv>,
     state: RefCell<State>,
     fetch: mpsc::Sender<(u64, Source, String)>,
+    spanish: bool,
 }
 
 /// De dónde sale una carátula.
@@ -43,6 +46,8 @@ struct App {
 enum Source {
     Music(Option<Client>),
     Abs(Option<abs::Client>),
+    /// Imágenes sueltas: discografía, logos.
+    Web(tags::Tags),
 }
 
 impl Source {
@@ -50,6 +55,7 @@ impl Source {
         match self {
             Source::Music(client) => client.as_ref()?.cover(id, size),
             Source::Abs(client) => client.as_ref()?.cover(id, size),
+            Source::Web(tags) => tags.image(id),
         }
     }
 }
@@ -63,12 +69,22 @@ struct State {
     /// Sube al cambiar de cuenta: descarta respuestas que llegan tarde.
     session: u64,
     albums: Vec<subsonic::Album>,
+    artists: Vec<subsonic::Artist>,
+    tags: tags::Tags,
+    view: Option<library::View>,
+    history: Vec<library::View>,
+    /// Sube al cambiar de vista: descarta lo que llega para la anterior.
+    view_ticket: u64,
+    album: subsonic::Album,
+    album_link: String,
+    artist: library::ArtistView,
+    menu_song: Option<Song>,
+    sort: i32,
     playlists: Vec<subsonic::Playlist>,
     lyrics_for: String,
     lyric_times: Vec<u64>,
     filter: String,
     columns: usize,
-    album_id: String,
     album_songs: Vec<Song>,
     queue: Vec<Song>,
     index: usize,
@@ -231,6 +247,7 @@ impl App {
             state.albums_loading = true;
         }
         self.main.set_has_music(true);
+        self.load_tags();
         background(
             self,
             move || client.albums(),
@@ -263,6 +280,11 @@ impl App {
             state.session += 1;
             state.client = None;
             state.albums.clear();
+            state.artists.clear();
+            state.artist = Default::default();
+            state.view = None;
+            state.history.clear();
+            state.tags = Default::default();
             state.playlists.clear();
             state.lyrics_for.clear();
             state.lyric_times.clear();
@@ -295,7 +317,18 @@ impl App {
         }
     }
 
-    fn go(&self, page: &str) {
+    /// Desde la barra lateral o las pestañas: empieza un historial nuevo.
+    fn go(self: &Rc<Self>, page: &str) {
+        {
+            let mut state = self.state.borrow_mut();
+            state.history.clear();
+            state.view = Some(library::View::Grid(page.into()));
+        }
+        self.main.set_menu_index(-1);
+        self.show_page(page);
+    }
+
+    fn show_page(self: &Rc<Self>, page: &str) {
         self.state.borrow_mut().filter.clear();
         self.main.set_query("".into());
         self.main.set_notice(if self.mpv.is_some() { 0 } else { 5 });
@@ -303,12 +336,20 @@ impl App {
         self.main.set_rows(ModelRc::default());
         self.main.set_page(page.into());
         self.show_grid();
+        match page {
+            "artists" => self.load_artists(),
+            "playlists" => self.load_playlists(),
+            "favourites" => self.load_favourites(),
+            _ => {}
+        }
     }
 
     fn show_grid(&self) {
         match self.main.get_page().as_str() {
             "albums" => self.show_albums(),
+            "artists" => self.show_artists(),
             "playlists" => self.show_playlists(),
+            "artist" => self.show_artist_grids(),
             "books" | "podcasts" => self.show_library(),
             _ => {}
         }
@@ -325,19 +366,21 @@ impl App {
         let cards: Vec<Album> = {
             let state = self.state.borrow();
             let filter = state.filter.to_lowercase();
-            state
+            let mut albums: Vec<&subsonic::Album> = state
                 .albums
                 .iter()
                 .filter(|a| {
                     filter.is_empty() || a.name.to_lowercase().contains(&filter) || a.artist.to_lowercase().contains(&filter)
                 })
-                .map(|a| Album {
-                    id: (&a.id).into(),
-                    title: (&a.name).into(),
-                    artist: (&a.artist).into(),
-                    cover: (&a.cover_art).into(),
-                })
-                .collect()
+                .collect();
+            // El servidor los da por nombre.
+            match state.sort {
+                1 => albums.sort_by_cached_key(|a| (a.artist.to_lowercase(), a.year)),
+                2 => albums.sort_by_key(|a| std::cmp::Reverse(a.year)),
+                3 => albums.sort_by(|a, b| b.created.cmp(&a.created)),
+                _ => {}
+            }
+            albums.into_iter().map(|a| library::album_card(a, &a.artist)).collect()
         };
         self.set_cards(cards);
     }
@@ -347,12 +390,11 @@ impl App {
         if id.is_empty() {
             return Image::default();
         }
-        let mut state = self.state.borrow_mut();
-        if let Some(image) = state.covers.get(id) {
+        if let Some(image) = self.state.borrow().covers.get(id) {
             return image.clone();
         }
-        let source =
-            if id.starts_with("abs:") { Source::Abs(state.abs.clone()) } else { Source::Music(state.client.clone()) };
+        let source = self.cover_source(id);
+        let mut state = self.state.borrow_mut();
         if state.pending.insert(id.to_string()) {
             let _ = self.fetch.send((state.session, source, id.to_string()));
         }
@@ -376,54 +418,11 @@ impl App {
         self.main.set_cover_generation(self.main.get_cover_generation().wrapping_add(1));
     }
 
-    fn open_album(self: &Rc<Self>, album: Album) {
-        let id = album.id.to_string();
-        if self.main.get_page() == "playlists" {
-            self.open_songs(album, move |client| client.playlist_songs(&id));
-        } else {
-            self.open_songs(album, move |client| client.album_songs(&id));
-        }
-    }
-
-    /// Lista de canciones de un álbum, una lista de reproducción o una búsqueda.
-    fn open_songs(self: &Rc<Self>, card: Album, fetch: impl FnOnce(Client) -> Result<Vec<Song>, Error> + Send + 'static) {
-        let Some(client) = self.state.borrow().client.clone() else {
-            return;
-        };
-        let id = format!("{}\n{}", card.id, card.title);
-        let from = self.main.get_page();
-        if from != "album" {
-            self.main.set_origin(from);
-        }
-        self.state.borrow_mut().album_id = id.clone();
-        self.state.borrow_mut().album_songs.clear();
-        self.main.set_album(card);
-        self.main.set_tracks(ModelRc::default());
-        self.main.set_busy(true);
-        self.main.set_notice(if self.mpv.is_some() { 0 } else { 5 });
-        self.main.set_page("album".into());
-        background(
-            self,
-            move || fetch(client),
-            move |app, result| {
-                if app.state.borrow().album_id != id || app.main.get_page() != "album" {
-                    return;
-                }
-                app.main.set_busy(false);
-                match result {
-                    Ok(songs) => {
-                        app.state.borrow_mut().album_songs = songs;
-                        app.show_tracks();
-                    }
-                    Err(e) => app.main.set_notice(error_code(e)),
-                }
-            },
-        );
-    }
-
     fn show_tracks(&self) {
         let state = self.state.borrow();
         let current = state.queue.get(state.index).map(|s| s.id.as_str());
+        // Fuera de un álbum se numera por posición, no por número de pista.
+        let numbered = self.main.get_page() == "album" && self.main.get_album().kind == "album";
         let tracks: Vec<Track> = state
             .album_songs
             .iter()
@@ -431,8 +430,9 @@ impl App {
                 title: (&s.title).into(),
                 artist: (&s.artist).into(),
                 length: clock(s.duration as f64).into(),
-                number: s.track as i32,
+                number: if numbered { s.track as i32 } else { 0 },
                 current: current == Some(s.id.as_str()),
+                favourite: !s.starred.is_empty(),
             })
             .collect();
         drop(state);
@@ -448,18 +448,23 @@ impl App {
     }
 
     fn play_from(&self, index: usize) {
+        let songs = self.state.borrow().album_songs.clone();
+        self.play_songs(songs, index);
+    }
+
+    fn play_songs(&self, songs: Vec<Song>, index: usize) {
         let Some(mpv) = &self.mpv else { return };
         let Some(client) = self.state.borrow().client.clone() else {
             return;
         };
-        if index >= self.state.borrow().album_songs.len() {
+        if index >= songs.len() {
             return;
         }
         self.new_request();
         self.stop_playback();
         {
             let mut state = self.state.borrow_mut();
-            state.queue = state.album_songs.clone();
+            state.queue = songs;
             state.index = index;
             state.announced.clear();
             mpv.set("replaygain", &state.config.gain);
@@ -670,7 +675,7 @@ impl App {
             player.set_chapter("".into());
             player.set_cover(Image::default());
         });
-        if self.main.get_page() == "album" {
+        if matches!(self.main.get_page().as_str(), "album" | "artist" | "favourites") {
             self.show_tracks();
         }
         if self.main.get_panel() == 1 {
@@ -792,7 +797,8 @@ fn cover_workers() -> mpsc::Sender<(u64, Source, String)> {
                 let Some((session, source, id)) = job else {
                     return;
                 };
-                let pixels = source.cover(id.strip_prefix("abs:").unwrap_or(&id), COVER_SIZE).and_then(|b| decode(&b));
+                let plain = id.strip_prefix("abs:").or_else(|| id.strip_prefix("url:")).unwrap_or(&id);
+                let pixels = source.cover(plain, COVER_SIZE).and_then(|b| decode(&b));
                 let _ = slint::invoke_from_event_loop(move || {
                     with_app(|app| {
                         if app.state.borrow().session == session {
@@ -815,7 +821,8 @@ fn main() -> Result<(), slint::PlatformError> {
     let bar = MiniBar::new()?;
     let cover = MiniCover::new()?;
     let book = MiniBook::new()?;
-    if sys_locale::get_locale().is_some_and(|l| l.starts_with("es")) {
+    let spanish = sys_locale::get_locale().is_some_and(|l| l.starts_with("es"));
+    if spanish {
         let _ = slint::select_bundled_translation("es");
     }
 
@@ -837,6 +844,11 @@ fn main() -> Result<(), slint::PlatformError> {
     main.set_user((&config.user).into());
     main.set_gain_index(GAINS.iter().position(|g| *g == config.gain).unwrap_or(2) as i32);
 
+    main.set_tags_server((&config.tags_url).into());
+    main.set_logos(config.logos);
+    main.set_lrclib(config.lrclib);
+    main.set_translate(config.translate);
+
     let mpv = mpv::Mpv::new();
     if let Some(mpv) = &mpv {
         mpv.set("replaygain", &config.gain);
@@ -857,6 +869,7 @@ fn main() -> Result<(), slint::PlatformError> {
             ..State::default()
         }),
         fetch: cover_workers(),
+        spanish,
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
 
@@ -876,13 +889,30 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_disconnect(|| with_app(|a| a.disconnect()));
     ui.on_connect_abs_now(|| with_app(|a| a.connect_abs()));
     ui.on_disconnect_abs(|| with_app(|a| a.sign_out_abs()));
-    ui.on_open_album(|album| {
+    ui.on_open_album(|album| with_app(|a| a.open_card(album)));
+    ui.on_back(|| with_app(|a| a.back()));
+    ui.on_play_all(|shuffle| with_app(|a| a.play_all(shuffle)));
+    ui.on_shuffle_all(|| with_app(|a| a.shuffle_all()));
+    ui.on_open_artist(|| with_app(|a| a.open_album_artist()));
+    ui.on_album_favourite(|| with_app(|a| a.album_favourite()));
+    ui.on_album_rate(|n| with_app(|a| a.album_rate(n)));
+    ui.on_album_queue(|next| with_app(|a| a.album_queue(next)));
+    ui.on_album_link(|| with_app(|a| a.album_link()));
+    ui.on_artist_favourite(|| with_app(|a| a.artist_favourite()));
+    ui.on_artist_mix(|| with_app(|a| a.artist_mix()));
+    ui.on_song_favourite(|i| with_app(|a| a.song_favourite(i.max(0) as usize)));
+    ui.on_open_menu(|i| with_app(|a| a.open_menu(i.max(0) as usize)));
+    ui.on_menu_pick(|what| with_app(|a| a.menu_pick(&what)));
+    ui.on_menu_rate(|n| with_app(|a| a.menu_rate(n)));
+    ui.on_menu_add_to(|i| with_app(|a| a.menu_add_to(i.max(0) as usize)));
+    ui.on_save_queue(|name| with_app(|a| a.save_queue(name.to_string())));
+    ui.on_sort_changed(|i| with_app(|a| a.sort_albums(i)));
+    ui.on_save_options(|| with_app(|a| a.save_options()));
+    ui.on_translate_toggled(|on| {
         with_app(|a| {
-            if matches!(a.main.get_page().as_str(), "albums" | "playlists") {
-                a.open_album(album)
-            } else {
-                a.open_item(album)
-            }
+            let mut state = a.state.borrow_mut();
+            state.config.translate = on;
+            state.config.save();
         })
     });
     ui.on_play_track(|i| {
@@ -893,7 +923,6 @@ fn main() -> Result<(), slint::PlatformError> {
     });
     ui.on_resume(|| with_app(|a| a.play_item(None)));
     ui.on_open_mini(|| with_app(|a| a.open_mini()));
-    ui.on_load_playlists(|| with_app(|a| a.load_playlists()));
     ui.on_search_songs(|text| with_app(|a| a.search_songs(text.to_string())));
     ui.on_toggle_panel(|panel| with_app(|a| a.toggle_panel(panel)));
     ui.on_play_queued(|i| with_app(|a| a.play_queue(i.max(0) as usize)));
