@@ -26,10 +26,11 @@ It runs on phones, tablets and Android TV, and in the car with Android Auto.
   <img src="site/img/tablet-player.webp" width="720" alt="Tablet layout: an album with the player as a side panel, showing translated lyrics">
 </p>
 
-> **Status:** version 0.6.0. All ten planned milestones are done and the app is in daily use;
-> 0.6.0 brings Skald in Spanish, a new home and player on TV, better tablet layouts and accessibility.
+> **Status:** version 0.7.0. All ten planned milestones are done and the app is in daily use;
+> 0.7.0 adds recommendations to the home on phones and tablets.
 > Releases 0.4.1 and 0.5.0 were about security and privacy: please update from anything earlier.
-> Next: a desktop version. See the [roadmap](#roadmap).
+> A desktop version for Linux and Windows is in [`desktop/`](desktop/), built from source for now.
+> See the [roadmap](#roadmap).
 
 ## Download
 
@@ -227,7 +228,11 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Screen reader support for the seek bar, volume, equalizer, reordering and Replay
 - The cover grows from the mini player, predictive back on Android 13+, haptics
 
-**Next:** the desktop version for Linux and Windows, in progress in [`desktop/`](desktop/). Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
+**Version 0.7.0**
+- Phone and tablet home: mixes made for you, albums to discover and "Because you listen to", all worked
+  out on the device from your play counts, favourites and ratings
+
+**Next:** installers for the desktop version, in progress in [`desktop/`](desktop/). Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
