@@ -1,0 +1,125 @@
+export struct Track { title: string, artist: string, length: string, number: int, current: bool }
+export struct Album { id: string, title: string, artist: string, cover: string }
+export struct AlbumRow { albums: [Album] }
+
+export global Theme {
+    in-out property <color> accent: #d4ca74;
+    in-out property <color> on-accent: #343000;
+    in-out property <color> tint: #1e1d17;
+    out property <color> background: #121318;
+    out property <color> surface: #1a1b21;
+    out property <color> raised: #292a2f;
+    out property <color> text: #e3e1e9;
+    out property <color> muted: #c6c5d0;
+}
+
+export global Player {
+    in property <bool> active;
+    in property <bool> playing;
+    in property <string> title;
+    in property <string> artist;
+    in property <image> cover;
+    in property <float> progress;
+    in property <string> elapsed;
+    in property <string> total;
+    in-out property <float> volume;
+    callback toggle();
+    callback previous();
+    callback next();
+    callback seek(float);
+    callback set-volume(float);
+}
+
+export global Icons {
+    out property <string> play: "M8 5v14l11-7z";
+    out property <string> pause: "M7 5h4v14H7zM13 5h4v14h-4z";
+    out property <string> previous: "M6 5h2v14H6zM20 5v14L9 12z";
+    out property <string> next: "M16 5h2v14h-2zM4 5l11 7-11 7z";
+    out property <string> music: "M9 4h11v4h-7v9a3.500 3.500 0 1 1-2-3.200V4z";
+    out property <string> settings: "M4 6h10v2H4zM18 6h2v2h-2zM15 4h2v6h-2zM4 16h2v2H4zM10 16h10v2H10zM7 14h2v6H7z";
+    out property <string> mini: "M3 4h18v16H3zM5 6v12h14V6zM11 11h7v6h-7z";
+    out property <string> close: "M6 4.600L12 10.600l6-6L19.400 6l-6 6 6 6-1.400 1.400-6-6-6 6L4.600 18l6-6-6-6z";
+    out property <string> back: "M11 5l1.400 1.400L7.800 11H20v2H7.800l4.600 4.600L11 19l-7-7z";
+    out property <string> expand: "M4 4h7v2H6v5H4zM20 20h-7v-2h5v-5h2z";
+    out property <string> swap: "M4 4h16v10H4zM4 17h16v3H4z";
+}
+
+export component Icon inherits Path {
+    in property <color> color: Theme.text;
+    width: 24px;
+    height: 24px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: color;
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <color> ink: Theme.text;
+    in property <length> icon-size: 24px;
+    callback clicked();
+    width: 40px;
+    height: 40px;
+    border-radius: min(self.width, self.height) / 2;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Rectangle { border-radius: root.border-radius; background: touch.has-hover ? #ffffff18 : transparent; border-width: focus.has-focus ? 2px : 0; border-color: Theme.accent; }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    Icon { commands: icon; color: ink; width: icon-size; height: icon-size; }
+}
+
+export component Label inherits Text {
+    color: Theme.text;
+    overflow: elide;
+    font-family: "Google Sans Flex";
+    vertical-alignment: center;
+}
+
+// Barra de progreso o volumen; al pulsar o arrastrar pide la posición (0..1).
+export component Track-bar inherits Rectangle {
+    in property <float> value;
+    in property <color> ink: Theme.accent;
+    in property <string> label;
+    callback moved(float);
+    height: 16px;
+    accessible-role: slider;
+    accessible-label: label;
+    accessible-value: round(value * 100);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-action-increment => { moved(min(1.0, value + 0.05)); }
+    accessible-action-decrement => { moved(max(0.0, value - 0.05)); }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.RightArrow) { root.moved(min(1.0, root.value + 0.02)); return accept; }
+            if (event.text == Key.LeftArrow) { root.moved(max(0.0, root.value - 0.02)); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: focus.has-focus ? 10px : 6px;
+        border-radius: self.height / 2;
+        background: #ffffff29;
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp(root.value, 0.0, 1.0);
+            border-radius: parent.border-radius;
+            background: ink;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.moved(clamp(self.mouse-x / self.width, 0.0, 1.0)); }
+        moved => { if (self.pressed) { root.moved(clamp(self.mouse-x / self.width, 0.0, 1.0)); } }
+    }
+}

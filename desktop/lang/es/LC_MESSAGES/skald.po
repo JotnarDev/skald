@@ -1,0 +1,110 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: es\n"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Pause"
+msgstr "Pausa"
+
+msgid "Play"
+msgstr "Reproducir"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "Position"
+msgstr "Posición"
+
+msgid "Large mini player"
+msgstr "Minirreproductor grande"
+
+msgid "Small mini player"
+msgstr "Minirreproductor pequeño"
+
+msgid "Open main window"
+msgstr "Abrir la ventana principal"
+
+msgid "Connect to your Navidrome or Subsonic server"
+msgstr "Conecta con tu servidor Navidrome o Subsonic"
+
+msgid "Server address"
+msgstr "Dirección del servidor"
+
+msgid "User"
+msgstr "Usuario"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Connecting…"
+msgstr "Conectando…"
+
+msgid "Connect anyway"
+msgstr "Conectar igualmente"
+
+msgid "Connect"
+msgstr "Conectar"
+
+msgid "Can't reach the server."
+msgstr "No se puede llegar al servidor."
+
+msgid "Wrong user or password."
+msgstr "Usuario o contraseña incorrectos."
+
+msgid "That address is not a Subsonic server."
+msgstr "Esa dirección no es un servidor Subsonic."
+
+msgid "This address uses HTTP: anyone on the network could read your music requests and reuse your login."
+msgstr "Esta dirección usa HTTP: cualquiera en la red podría leer tus peticiones y reutilizar tu acceso."
+
+msgid "Music"
+msgstr "Música"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Albums"
+msgstr "Álbumes"
+
+msgid "Search albums or artists"
+msgstr "Buscar álbumes o artistas"
+
+msgid "Loading…"
+msgstr "Cargando…"
+
+msgid "Back"
+msgstr "Atrás"
+
+msgid "Volume normalization (ReplayGain)"
+msgstr "Normalizar el volumen (ReplayGain)"
+
+msgid "Off"
+msgstr "No"
+
+msgid "By track"
+msgstr "Por canción"
+
+msgid "By album"
+msgstr "Por álbum"
+
+msgid "The system keyring is not available: the password will be asked again next time."
+msgstr "El llavero del sistema no está disponible: la contraseña se pedirá otra vez."
+
+msgid "Sign out"
+msgstr "Cerrar sesión"
+
+msgid "libmpv is missing: install it to play music."
+msgstr "Falta libmpv: instálalo para reproducir música."
+
+msgid "Nothing playing"
+msgstr "Nada sonando"
+
+msgid "Volume"
+msgstr "Volumen"
+
+msgid "Mini player"
+msgstr "Minirreproductor"
+

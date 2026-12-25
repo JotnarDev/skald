@@ -1,0 +1,221 @@
+import "../fonts/google_sans_flex.ttf";
+import { ListView, LineEdit, Button, ComboBox, AboutSlint, ScrollView } from "std-widgets.slint";
+import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow } from "common.slint";
+import { MiniBar, MiniCover } from "mini.slint";
+export { Theme, Player, MiniBar, MiniCover, Track, Album, AlbumRow }
+
+component NavItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+    height: 42px;
+    border-radius: 21px;
+    background: selected ? #414659 : touch.has-hover ? #ffffff14 : transparent;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { clicked(); }
+    touch := TouchArea { clicked => { root.clicked(); } }
+    Icon { x: 16px; width: 22px; height: 22px; commands: icon; color: selected ? Theme.text : Theme.muted; }
+    Label { x: 52px; width: parent.width - 60px; text: root.text; font-size: 15px; font-weight: 600; color: selected ? Theme.text : Theme.muted; }
+}
+
+component AlbumCard inherits Rectangle {
+    in property <Album> album;
+    in property <image> art;
+    callback clicked();
+    width: 184px;
+    height: 244px;
+    accessible-role: button;
+    accessible-label: album.title + " · " + album.artist;
+    accessible-action-default => { clicked(); }
+    Rectangle {
+        x: 0; y: 0; width: 184px; height: 184px; border-radius: 18px; clip: true; background: Theme.raised;
+        Image { width: 100%; height: 100%; source: art; image-fit: cover; }
+        Rectangle { background: touch.has-hover ? #ffffff14 : transparent; }
+    }
+    Label { x: 0; y: 190px; width: 184px; height: 24px; text: album.title; font-size: 16px; font-weight: 600; }
+    Label { x: 0; y: 214px; width: 184px; height: 20px; text: album.artist; font-size: 14px; color: Theme.muted; }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component AppWindow inherits Window {
+    // "connect", "albums", "album" o "settings"
+    in property <string> page: "connect";
+    in property <bool> busy;
+    // 0 nada, 1 red, 2 credenciales, 3 no es Subsonic, 4 aviso de HTTP, 5 falta libmpv, 6 no se guardó la contraseña
+    in property <int> notice;
+    in-out property <string> server;
+    in-out property <string> user;
+    in-out property <string> password;
+    in property <[AlbumRow]> rows;
+    in property <Album> album;
+    in property <[Track]> tracks;
+    in property <int> cover-generation;
+    in-out property <int> gain-index;
+    out property <int> columns: max(1, floor((self.width - 224px - 48px + 16px) / 200px));
+    pure callback art(string, int) -> image;
+    callback connect();
+    callback disconnect();
+    callback open-album(Album);
+    callback go(string);
+    callback play-track(int);
+    callback search(string);
+    callback open-mini();
+    callback gain-changed(int);
+    changed columns => { columns-changed(self.columns); }
+    callback columns-changed(int);
+
+    title: "Skald";
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 760px;
+    min-height: 520px;
+    background: Theme.background;
+    default-font-family: "Google Sans Flex";
+
+    if page == "connect": Rectangle {
+        VerticalLayout {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.preferred-height) / 2;
+            width: 380px;
+            height: self.preferred-height;
+            spacing: 12px;
+            Label { text: "Skald"; font-size: 40px; font-weight: 800; }
+            Label { text: @tr("Connect to your Navidrome or Subsonic server"); color: Theme.muted; wrap: word-wrap; }
+            LineEdit { placeholder-text: @tr("Server address"); accessible-label: self.placeholder-text; text <=> root.server; accepted => { root.connect(); } }
+            LineEdit { placeholder-text: @tr("User"); accessible-label: self.placeholder-text; text <=> root.user; accepted => { root.connect(); } }
+            LineEdit { placeholder-text: @tr("Password"); accessible-label: self.placeholder-text; input-type: InputType.password; text <=> root.password; accepted => { root.connect(); } }
+            Button {
+                text: root.busy ? @tr("Connecting…") : root.notice == 4 ? @tr("Connect anyway") : @tr("Connect");
+                primary: true;
+                enabled: !root.busy && root.server != "" && root.user != "" && root.password != "";
+                clicked => { root.connect(); }
+            }
+            Label {
+                wrap: word-wrap;
+                color: #ffb4ab;
+                text: root.notice == 1 ? @tr("Can't reach the server.")
+                    : root.notice == 2 ? @tr("Wrong user or password.")
+                    : root.notice == 3 ? @tr("That address is not a Subsonic server.")
+                    : root.notice == 4 ? @tr("This address uses HTTP: anyone on the network could read your music requests and reuse your login.")
+                    : "";
+            }
+        }
+    }
+
+    if page != "connect": Rectangle {
+        sidebar := Rectangle {
+            x: 0; y: 0; width: 224px; height: parent.height - bar.height; background: Theme.surface;
+            VerticalLayout {
+                padding: 12px; spacing: 6px; alignment: start;
+                NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page != "settings"; clicked => { root.go("albums"); } }
+                NavItem { icon: Icons.settings; text: @tr("Settings"); selected: root.page == "settings"; clicked => { root.go("settings"); } }
+            }
+        }
+
+        content := Rectangle {
+            x: 224px; y: 0; width: parent.width - 224px; height: parent.height - bar.height;
+
+            if root.page == "albums": Rectangle {
+                Label { x: 24px; y: 16px; height: 40px; text: @tr("Albums"); font-size: 30px; font-weight: 700; }
+                LineEdit { x: parent.width - self.width - 24px; y: 20px; width: 260px; placeholder-text: @tr("Search albums or artists"); accessible-label: self.placeholder-text; edited(text) => { root.search(text); } }
+                ListView {
+                    x: 24px; y: 72px; width: parent.width - 24px; height: parent.height - 72px;
+                    for row in root.rows: Rectangle {
+                        height: 260px;
+                        for album[i] in row.albums: AlbumCard {
+                            x: i * 200px; y: 0;
+                            album: album;
+                            art: root.art(album.cover, root.cover-generation);
+                            clicked => { root.open-album(album); }
+                        }
+                    }
+                }
+                if root.busy: Label { x: 24px; y: 90px; text: @tr("Loading…"); color: Theme.muted; }
+                if !root.busy && root.notice != 0: Label { x: 24px; y: 90px; text: @tr("Can't reach the server."); color: #ffb4ab; }
+            }
+
+            if root.page == "album": Rectangle {
+                IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.go("albums"); } }
+                Rectangle {
+                    x: 24px; y: 72px; width: 232px; height: 232px; border-radius: 24px; clip: true; background: Theme.raised;
+                    Image { width: 100%; height: 100%; source: root.art(root.album.cover, root.cover-generation); image-fit: cover; }
+                }
+                Label { x: 24px; y: 316px; width: 232px; text: root.album.title; font-size: 22px; font-weight: 700; wrap: word-wrap; }
+                Label { x: 24px; y: 376px; width: 232px; text: root.album.artist; font-size: 15px; color: Theme.muted; }
+                ListView {
+                    x: 280px; y: 72px; width: parent.width - 296px; height: parent.height - 80px;
+                    for track[i] in root.tracks: Rectangle {
+                        height: 56px;
+                        border-radius: 16px;
+                        background: track.current ? Theme.accent.with-alpha(0.16) : touch.has-hover ? #ffffff10 : transparent;
+                        accessible-role: button;
+                        accessible-label: track.title + " · " + track.artist;
+                        accessible-action-default => { root.play-track(i); }
+                        touch := TouchArea { clicked => { root.play-track(i); } }
+                        Label { x: 12px; width: 32px; text: track.number > 0 ? track.number : i + 1; color: Theme.muted; }
+                        Label { x: 52px; y: 8px; height: 22px; width: parent.width - 132px; text: track.title; font-size: 16px; font-weight: 600; color: track.current ? Theme.accent : Theme.text; }
+                        Label { x: 52px; y: 30px; height: 18px; width: parent.width - 132px; text: track.artist; font-size: 13px; color: Theme.muted; }
+                        Label { x: parent.width - 68px; width: 56px; text: track.length; horizontal-alignment: right; color: Theme.muted; }
+                    }
+                }
+                if root.busy: Label { x: 292px; y: 80px; text: @tr("Loading…"); color: Theme.muted; }
+                if !root.busy && root.notice != 0: Label { x: 292px; y: 80px; text: @tr("Can't reach the server."); color: #ffb4ab; }
+            }
+
+            if root.page == "settings": ScrollView {
+                VerticalLayout {
+                    padding: 24px; spacing: 16px; alignment: start;
+                    Label { text: @tr("Settings"); font-size: 30px; font-weight: 700; horizontal-alignment: left; }
+                    Label { text: root.server + " · " + root.user; color: Theme.muted; }
+                    Label { text: @tr("Volume normalization (ReplayGain)"); }
+                    HorizontalLayout {
+                        alignment: start;
+                        ComboBox {
+                            width: 220px;
+                            model: [@tr("Off"), @tr("By track"), @tr("By album")];
+                            current-index <=> root.gain-index;
+                            selected => { root.gain-changed(self.current-index); }
+                        }
+                    }
+                    if root.notice == 6: Label { text: @tr("The system keyring is not available: the password will be asked again next time."); color: #ffb4ab; wrap: word-wrap; }
+                    HorizontalLayout { alignment: start; Button { text: @tr("Sign out"); clicked => { root.disconnect(); } } }
+                    HorizontalLayout { alignment: start; AboutSlint { } }
+                }
+            }
+        }
+
+        bar := Rectangle {
+            y: parent.height - self.height;
+            height: 96px;
+            background: Theme.tint;
+            if root.notice == 5: Label { x: 16px; width: parent.width - 32px; text: @tr("libmpv is missing: install it to play music."); color: #ffb4ab; horizontal-alignment: center; }
+            if root.notice != 5 && !Player.active: Label { x: 16px; width: parent.width - 32px; text: @tr("Nothing playing"); color: Theme.muted; horizontal-alignment: center; }
+            if root.notice != 5 && Player.active: Rectangle {
+                property <length> side: max(180px, self.width * 0.24);
+                Rectangle {
+                    x: 16px; y: 16px; width: 64px; height: 64px; border-radius: 14px; clip: true;
+                    Image { width: 100%; height: 100%; source: Player.cover; image-fit: cover; }
+                }
+                Label { x: 92px; y: 24px; height: 24px; width: parent.side - 92px; text: Player.title; font-size: 16px; font-weight: 600; }
+                Label { x: 92px; y: 50px; height: 20px; width: parent.side - 92px; text: Player.artist; font-size: 13px; color: Theme.muted; }
+                HorizontalLayout {
+                    x: parent.side; y: 8px; width: parent.width - 2 * parent.side; height: 52px; alignment: center; spacing: 16px;
+                    IconButton { y: 6px; icon: Icons.previous; label: @tr("Previous"); clicked => { Player.previous(); } }
+                    IconButton {
+                        y: 2px; width: 72px; height: 48px; border-radius: 18px; background: Theme.accent; ink: Theme.on-accent;
+                        icon: Player.playing ? Icons.pause : Icons.play; label: Player.playing ? @tr("Pause") : @tr("Play");
+                        clicked => { Player.toggle(); }
+                    }
+                    IconButton { y: 6px; icon: Icons.next; label: @tr("Next"); clicked => { Player.next(); } }
+                }
+                Label { x: parent.side + 4px; y: 66px; width: 44px; height: 20px; text: Player.elapsed; font-size: 12px; color: Theme.muted; }
+                Track-bar { x: parent.side + 52px; y: 68px; width: parent.width - 2 * parent.side - 104px; value: Player.progress; label: @tr("Position"); moved(v) => { Player.seek(v); } }
+                Label { x: parent.width - parent.side - 48px; y: 66px; width: 44px; height: 20px; text: Player.total; font-size: 12px; color: Theme.muted; horizontal-alignment: right; }
+                Track-bar { x: parent.width - parent.side + 16px; y: 40px; width: parent.side - 88px; value: Player.volume; ink: Theme.text; label: @tr("Volume"); moved(v) => { Player.set-volume(v); } }
+                IconButton { x: parent.width - 56px; y: 28px; icon: Icons.mini; label: @tr("Mini player"); background: #ffffff1a; clicked => { root.open-mini(); } }
+            }
+        }
+    }
+}

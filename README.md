@@ -227,7 +227,7 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Screen reader support for the seek bar, volume, equalizer, reordering and Replay
 - The cover grows from the mini player, predictive back on Android 13+, haptics
 
-**Next:** a desktop version for Linux and Windows. Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
+**Next:** the desktop version for Linux and Windows, in progress in [`desktop/`](desktop/). Full roadmap (Spanish): [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 Architecture notes (Spanish): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 

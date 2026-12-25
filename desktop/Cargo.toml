@@ -1,0 +1,28 @@
+[package]
+name = "skald"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+directories = "6.0.0"
+image = "0.25.10"
+keyring = "4.2.0"
+libc = "0.2.192"
+libloading = "0.9.1"
+md-5 = "0.11.0"
+rand = "0.10.5"
+serde = "1.0.230"
+serde_json = "1.0.157"
+slint = "1.19.1"
+souvlaki = { version = "0.9.3", default-features = false, features = ["use_zbus"] }
+sys-locale = "0.3.2"
+ureq = "3.6.0"
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
