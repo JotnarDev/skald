@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+// Fuera de Linux todavía no hay quien los emita.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum Event {
     Toggle,
     Play,
