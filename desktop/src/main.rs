@@ -1,8 +1,10 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod abs;
 mod config;
 mod media;
 mod mpv;
+mod spoken;
 mod subsonic;
 
 use config::Config;
@@ -29,10 +31,29 @@ struct App {
     main: AppWindow,
     bar: MiniBar,
     cover: MiniCover,
+    book: MiniBook,
     mpv: Option<mpv::Mpv>,
     state: RefCell<State>,
-    fetch: mpsc::Sender<(u64, Client, String)>,
+    fetch: mpsc::Sender<(u64, Source, String)>,
 }
+
+/// De dónde sale una carátula.
+#[derive(Clone)]
+enum Source {
+    Music(Option<Client>),
+    Abs(Option<abs::Client>),
+}
+
+impl Source {
+    fn cover(&self, id: &str, size: u32) -> Option<Vec<u8>> {
+        match self {
+            Source::Music(client) => client.as_ref()?.cover(id, size),
+            Source::Abs(client) => client.as_ref()?.cover(id, size),
+        }
+    }
+}
+
+type Job = Box<dyn FnOnce() + Send>;
 
 #[derive(Default)]
 struct State {
@@ -57,6 +78,21 @@ struct State {
     http_confirmed: String,
     mini_large: bool,
     media: Option<media::Media>,
+    albums_loading: bool,
+    cover_ticket: u64,
+    abs: Option<abs::Client>,
+    items: Vec<abs::Item>,
+    progress: HashMap<String, abs::Progress>,
+    library_loading: bool,
+    library_failed: bool,
+    item_id: String,
+    detail: Option<abs::Detail>,
+    spoken: Option<spoken::Spoken>,
+    /// Sube con cada orden de reproducir: descarta sesiones que llegan tarde.
+    request: u64,
+    reports: Option<mpsc::Sender<Job>>,
+    sleep_choice: i32,
+    sleep_until: Option<std::time::Instant>,
 }
 
 thread_local! {
@@ -130,6 +166,7 @@ impl App {
         f(self.main.global::<Player>(), self.main.global::<Theme>());
         f(self.bar.global::<Player>(), self.bar.global::<Theme>());
         f(self.cover.global::<Player>(), self.cover.global::<Theme>());
+        f(self.book.global::<Player>(), self.book.global::<Theme>());
     }
 
     fn connect(self: &Rc<Self>) {
@@ -175,6 +212,7 @@ impl App {
                             },
                         );
                         app.start(client);
+                        app.go("albums");
                     }
                     Err(e) => app.main.set_notice(error_code(e)),
                 }
@@ -183,29 +221,37 @@ impl App {
     }
 
     fn start(self: &Rc<Self>, client: Client) {
-        self.state.borrow_mut().client = Some(client.clone());
-        self.main.set_page("albums".into());
-        self.main.set_busy(true);
-        self.main.set_notice(if self.mpv.is_some() { 0 } else { 5 });
+        {
+            let mut state = self.state.borrow_mut();
+            state.client = Some(client.clone());
+            state.albums_loading = true;
+        }
+        self.main.set_has_music(true);
         background(
             self,
             move || client.albums(),
             |app, result| {
-                app.main.set_busy(false);
+                app.state.borrow_mut().albums_loading = false;
+                let visible = app.main.get_page() == "albums";
+                if visible {
+                    app.main.set_busy(false);
+                }
                 match result {
                     Ok(albums) => {
                         app.state.borrow_mut().albums = albums;
-                        app.show_albums();
+                        app.show_grid();
                     }
-                    Err(e) => app.main.set_notice(error_code(e)),
+                    Err(e) if visible => app.main.set_notice(error_code(e)),
+                    Err(_) => {}
                 }
             },
         );
     }
 
     fn disconnect(&self) {
-        if let Some(mpv) = &self.mpv {
-            mpv.command(&["stop"]);
+        if self.state.borrow().spoken.is_none() {
+            self.stop_playback();
+            self.each_player(|player, _| player.set_active(false));
         }
         let config = {
             let mut state = self.state.borrow_mut();
@@ -213,42 +259,78 @@ impl App {
             state.session += 1;
             state.client = None;
             state.albums.clear();
-            state.queue.clear();
+            state.albums_loading = false;
             state.covers.clear();
             state.cover_order.clear();
             state.pending.clear();
-            state.announced.clear();
-            config.save();
+            state.config.server.clear();
+            state.config.user.clear();
+            state.config.save();
             config
         };
         std::thread::spawn(move || config.forget_password());
-        self.each_player(|player, _| player.set_active(false));
+        self.main.set_has_music(false);
         self.main.set_busy(false);
         self.main.set_notice(0);
-        self.main.set_page("connect".into());
+        self.after_sign_out();
+    }
+
+    /// Sin ninguna cuenta, vuelta a la pantalla de conexión.
+    fn after_sign_out(&self) {
+        let none = {
+            let state = self.state.borrow();
+            state.client.is_none() && state.abs.is_none()
+        };
+        self.main.set_rows(ModelRc::default());
+        if none {
+            self.main.set_page("connect".into());
+        }
+    }
+
+    fn go(&self, page: &str) {
+        self.state.borrow_mut().filter.clear();
+        self.main.set_query("".into());
+        self.main.set_notice(if self.mpv.is_some() { 0 } else { 5 });
+        self.main.set_busy(page == "albums" && self.state.borrow().albums_loading);
+        self.main.set_rows(ModelRc::default());
+        self.main.set_page(page.into());
+        self.show_grid();
+    }
+
+    fn show_grid(&self) {
+        match self.main.get_page().as_str() {
+            "albums" => self.show_albums(),
+            "books" | "podcasts" => self.show_library(),
+            _ => {}
+        }
+    }
+
+    fn set_cards(&self, cards: Vec<Album>) {
+        let columns = self.state.borrow().columns.max(1);
+        let rows: Vec<AlbumRow> =
+            cards.chunks(columns).map(|c| AlbumRow { albums: ModelRc::new(VecModel::from(c.to_vec())) }).collect();
+        self.main.set_rows(ModelRc::new(VecModel::from(rows)));
     }
 
     fn show_albums(&self) {
-        let state = self.state.borrow();
-        let filter = state.filter.to_lowercase();
-        let matching: Vec<Album> = state
-            .albums
-            .iter()
-            .filter(|a| {
-                filter.is_empty() || a.name.to_lowercase().contains(&filter) || a.artist.to_lowercase().contains(&filter)
-            })
-            .map(|a| Album {
-                id: (&a.id).into(),
-                title: (&a.name).into(),
-                artist: (&a.artist).into(),
-                cover: (&a.cover_art).into(),
-            })
-            .collect();
-        let rows: Vec<AlbumRow> = matching
-            .chunks(state.columns.max(1))
-            .map(|c| AlbumRow { albums: ModelRc::new(VecModel::from(c.to_vec())) })
-            .collect();
-        self.main.set_rows(ModelRc::new(VecModel::from(rows)));
+        let cards: Vec<Album> = {
+            let state = self.state.borrow();
+            let filter = state.filter.to_lowercase();
+            state
+                .albums
+                .iter()
+                .filter(|a| {
+                    filter.is_empty() || a.name.to_lowercase().contains(&filter) || a.artist.to_lowercase().contains(&filter)
+                })
+                .map(|a| Album {
+                    id: (&a.id).into(),
+                    title: (&a.name).into(),
+                    artist: (&a.artist).into(),
+                    cover: (&a.cover_art).into(),
+                })
+                .collect()
+        };
+        self.set_cards(cards);
     }
 
     /// Carátula desde la caché; si falta, la pide y la vista se repinta al llegar.
@@ -260,10 +342,10 @@ impl App {
         if let Some(image) = state.covers.get(id) {
             return image.clone();
         }
-        if let Some(client) = state.client.clone()
-            && state.pending.insert(id.to_string())
-        {
-            let _ = self.fetch.send((state.session, client, id.to_string()));
+        let source =
+            if id.starts_with("abs:") { Source::Abs(state.abs.clone()) } else { Source::Music(state.client.clone()) };
+        if state.pending.insert(id.to_string()) {
+            let _ = self.fetch.send((state.session, source, id.to_string()));
         }
         Image::default()
     }
@@ -344,17 +426,20 @@ impl App {
 
     fn play_from(&self, index: usize) {
         let Some(mpv) = &self.mpv else { return };
+        let Some(client) = self.state.borrow().client.clone() else {
+            return;
+        };
+        if index >= self.state.borrow().album_songs.len() {
+            return;
+        }
+        self.new_request();
+        self.stop_playback();
         {
             let mut state = self.state.borrow_mut();
-            let Some(client) = state.client.clone() else {
-                return;
-            };
-            if index >= state.album_songs.len() {
-                return;
-            }
             state.queue = state.album_songs.clone();
             state.index = index;
             state.announced.clear();
+            mpv.set("replaygain", &state.config.gain);
             mpv.set("pause", "yes");
             for (i, song) in state.queue.iter().enumerate() {
                 mpv.command(&["loadfile", &client.stream_url(&song.id), if i == 0 { "replace" } else { "append" }]);
@@ -371,6 +456,9 @@ impl App {
     }
 
     fn previous(&self) {
+        if let Some(position) = self.position() {
+            return self.seek_spoken(position - spoken::BACK);
+        }
         if let Some(mpv) = &self.mpv {
             // Como en el móvil: pasados unos segundos, vuelve al principio.
             if mpv.number("time-pos").unwrap_or(0.0) > 3.0 || mpv.number("playlist-pos") == Some(0.0) {
@@ -382,13 +470,23 @@ impl App {
     }
 
     fn next(&self) {
+        if let Some(position) = self.position() {
+            return self.seek_spoken(position + spoken::FORWARD);
+        }
         if let Some(mpv) = &self.mpv {
             mpv.command(&["playlist-next"]);
         }
     }
 
     fn seek(&self, fraction: f32) {
-        if let Some(mpv) = &self.mpv {
+        // En audiolibros la barra abarca el capítulo.
+        let target = self.state.borrow().spoken.as_ref().map(|s| {
+            let (start, end, _) = s.span();
+            start + (end - start) * fraction as f64
+        });
+        if let Some(target) = target {
+            self.seek_spoken(target);
+        } else if let Some(mpv) = &self.mpv {
             mpv.command(&["seek", &format!("{:.2}", fraction * 100.0), "absolute-percent"]);
         }
     }
@@ -406,6 +504,7 @@ impl App {
     fn tick(self: &Rc<Self>) {
         let Some(mpv) = &self.mpv else { return };
         mpv.drain();
+        self.tick_sleep();
         let events = self.state.borrow().media.as_ref().map(media::Media::events).unwrap_or_default();
         for event in events {
             match event {
@@ -414,9 +513,22 @@ impl App {
                 media::Event::Pause => mpv.set("pause", "yes"),
                 media::Event::Next => self.next(),
                 media::Event::Previous => self.previous(),
-                media::Event::SeekTo(seconds) => mpv.command(&["seek", &format!("{seconds:.2}"), "absolute"]),
+                media::Event::SeekTo(seconds) => {
+                    let start = self.state.borrow().spoken.as_ref().map(|s| s.span().0);
+                    match start {
+                        Some(start) => self.seek_spoken(start + seconds),
+                        None => mpv.command(&["seek", &format!("{seconds:.2}"), "absolute"]),
+                    }
+                }
                 media::Event::Raise => self.restore(),
             }
+        }
+
+        if self.state.borrow().spoken.is_some() {
+            if self.tick_spoken(TICK.as_secs_f64()) {
+                self.show_spoken(mpv.get("pause").as_deref() != Some("yes"));
+            }
+            return;
         }
 
         let position = mpv.number("playlist-pos").filter(|p| *p >= 0.0).map(|p| p as usize);
@@ -449,12 +561,13 @@ impl App {
                     media.song(&song.title, &song.artist, &song.album, total, None);
                 }
             }
-            self.song_changed(&song, total);
+            self.song_changed(&song);
         }
 
         let progress = if total > 0.0 { (elapsed / total) as f32 } else { 0.0 };
         self.each_player(|player, _| {
             player.set_active(true);
+            player.set_spoken(false);
             player.set_playing(playing);
             player.set_progress(progress);
             player.set_elapsed(clock(elapsed).into());
@@ -481,26 +594,74 @@ impl App {
         }
     }
 
-    fn song_changed(self: &Rc<Self>, song: &Song, total: f64) {
+    fn show_spoken(&self, playing: bool) {
+        let (title, author, chapter, start, end, position) = {
+            let state = self.state.borrow();
+            let Some(spoken) = &state.spoken else { return };
+            let (start, end, chapter) = spoken.span();
+            let chapter = chapter.unwrap_or("").to_string();
+            (spoken.session.title.clone(), spoken.session.author.clone(), chapter, start, end, spoken.position)
+        };
+        let elapsed = (position - start).max(0.0);
+        let total = (end - start).max(0.0);
+        let changed = {
+            let mut state = self.state.borrow_mut();
+            let mark = format!("{title}\n{chapter}");
+            let changed = state.announced != mark;
+            state.announced = mark;
+            if let Some(media) = state.media.as_mut() {
+                if changed {
+                    let shown = if chapter.is_empty() { &title } else { &chapter };
+                    media.song(shown, &author, &title, total, None);
+                }
+                media.playback(playing, elapsed);
+            }
+            changed
+        };
+        self.each_player(|player, _| {
+            player.set_active(true);
+            player.set_spoken(true);
+            player.set_playing(playing);
+            player.set_artist((&author).into());
+            player.set_chapter((&chapter).into());
+            player.set_remaining(((total - elapsed) / 60.0).ceil() as i32);
+            player.set_progress(if total > 0.0 { (elapsed / total) as f32 } else { 0.0 });
+            player.set_elapsed(clock(elapsed).into());
+            player.set_total(clock(total).into());
+        });
+        if changed {
+            self.show_items();
+        }
+    }
+
+    fn song_changed(&self, song: &Song) {
         self.each_player(|player, _| {
             player.set_title((&song.title).into());
             player.set_artist((&song.artist).into());
+            player.set_chapter("".into());
             player.set_cover(Image::default());
         });
         self.show_tracks();
         let Some(client) = self.state.borrow().client.clone() else {
             return;
         };
-        let song = song.clone();
         let (now, id) = (client.clone(), song.id.clone());
         std::thread::spawn(move || now.scrobble(&id, false));
-        let cover = song.cover_art.clone();
-        background(
-            self,
-            move || {
-                let bytes = client.cover(&cover, PLAYER_COVER_SIZE)?;
+        let meta = [song.title.clone(), song.artist.clone(), song.album.clone()];
+        self.load_player_cover(Source::Music(Some(client)), song.cover_art.clone(), meta);
+    }
+
+    /// Carátula grande, color de acento y datos para el sistema de lo que empieza a sonar.
+    fn load_player_cover(&self, source: Source, cover: String, meta: [String; 3]) {
+        let (ticket, session) = {
+            let mut state = self.state.borrow_mut();
+            state.cover_ticket += 1;
+            (state.cover_ticket, state.session)
+        };
+        std::thread::spawn(move || {
+            let result = source.cover(&cover, PLAYER_COVER_SIZE).and_then(|bytes| {
                 let pixels = decode(&bytes)?;
-                // Para el sistema (MPRIS): un archivo local, nunca la URL con el token.
+                // Para el sistema (MPRIS): un archivo local, nunca la URL del servidor.
                 let file = config::cache_dir().and_then(|dir| {
                     std::fs::create_dir_all(&dir).ok()?;
                     let path = dir.join("now-playing");
@@ -508,32 +669,48 @@ impl App {
                     Some(path)
                 });
                 Some((pixels, file))
-            },
-            move |app, result| {
-                if app.state.borrow().announced != song.id {
-                    return;
-                }
-                let Some((pixels, file)) = result else { return };
-                if let Some(media) = app.state.borrow_mut().media.as_mut() {
-                    media.song(&song.title, &song.artist, &song.album, total, file.as_deref());
-                }
-                let tone = accent(&pixels);
-                let image = Image::from_rgba8(pixels);
-                app.each_player(|player, theme| {
-                    player.set_cover(image.clone());
-                    let (hue, strength) = tone.unwrap_or((55.0, 0.6));
-                    let saturation = 0.25 + 0.3 * strength;
-                    theme.set_accent(slint::Color::from_hsva(hue, saturation, 0.88, 1.0));
-                    theme.set_on_accent(slint::Color::from_hsva(hue, 0.9, 0.2, 1.0));
-                    theme.set_tint(slint::Color::from_hsva(hue, saturation * 0.6, 0.11, 1.0));
-                });
-            },
-        );
+            });
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|app| {
+                    let current = {
+                        let state = app.state.borrow();
+                        state.cover_ticket == ticket && state.session == session
+                    };
+                    let Some((pixels, file)) = result.filter(|_| current) else { return };
+                    if let Some(media) = app.state.borrow_mut().media.as_mut() {
+                        media.song(&meta[0], &meta[1], &meta[2], 0.0, file.as_deref());
+                    }
+                    app.paint(pixels);
+                })
+            });
+        });
+    }
+
+    fn paint(&self, pixels: Pixels) {
+        let tone = accent(&pixels);
+        let image = Image::from_rgba8(pixels);
+        self.each_player(|player, theme| {
+            player.set_cover(image.clone());
+            let (hue, strength) = tone.unwrap_or((55.0, 0.6));
+            let saturation = 0.25 + 0.3 * strength;
+            theme.set_accent(slint::Color::from_hsva(hue, saturation, 0.88, 1.0));
+            theme.set_on_accent(slint::Color::from_hsva(hue, 0.9, 0.2, 1.0));
+            theme.set_tint(slint::Color::from_hsva(hue, saturation * 0.6, 0.11, 1.0));
+        });
     }
 
     fn open_mini(&self) {
-        let large = self.state.borrow().mini_large;
-        let shown = if large { self.cover.show() } else { self.bar.show() };
+        let (spoken, large) = {
+            let state = self.state.borrow();
+            (state.spoken.is_some(), state.mini_large)
+        };
+        let shown = if spoken {
+            self.book.show()
+        } else if large {
+            self.cover.show()
+        } else {
+            self.bar.show()
+        };
         if shown.is_ok() {
             let _ = self.main.hide();
         }
@@ -556,6 +733,7 @@ impl App {
         if self.main.show().is_ok() {
             let _ = self.bar.hide();
             let _ = self.cover.hide();
+            let _ = self.book.hide();
         }
     }
 }
@@ -569,18 +747,18 @@ fn drag(window: &slint::Window, x: f32, y: f32) {
 }
 
 /// Cuatro hilos para carátulas; las más recientes primero son las que se ven.
-fn cover_workers() -> mpsc::Sender<(u64, Client, String)> {
-    let (sender, receiver) = mpsc::channel::<(u64, Client, String)>();
+fn cover_workers() -> mpsc::Sender<(u64, Source, String)> {
+    let (sender, receiver) = mpsc::channel::<(u64, Source, String)>();
     let receiver = Arc::new(Mutex::new(receiver));
     for _ in 0..4 {
         let receiver = receiver.clone();
         std::thread::spawn(move || {
             loop {
                 let job = receiver.lock().ok().and_then(|r| r.recv().ok());
-                let Some((session, client, id)) = job else {
+                let Some((session, source, id)) = job else {
                     return;
                 };
-                let pixels = client.cover(&id, COVER_SIZE).and_then(|b| decode(&b));
+                let pixels = source.cover(id.strip_prefix("abs:").unwrap_or(&id), COVER_SIZE).and_then(|b| decode(&b));
                 let _ = slint::invoke_from_event_loop(move || {
                     with_app(|app| {
                         if app.state.borrow().session == session {
@@ -602,11 +780,25 @@ fn main() -> Result<(), slint::PlatformError> {
     let main = AppWindow::new()?;
     let bar = MiniBar::new()?;
     let cover = MiniCover::new()?;
+    let book = MiniBook::new()?;
     if sys_locale::get_locale().is_some_and(|l| l.starts_with("es")) {
         let _ = slint::select_bundled_translation("es");
     }
 
-    let config = Config::load();
+    let mut config = Config::load();
+    if config.device.is_empty() {
+        config.device = format!("{:016x}", rand::random::<u64>());
+        config.save();
+    }
+    // Un solo hilo para lo que hay que contar al servidor, en orden.
+    let (reports, report_jobs) = mpsc::channel::<Job>();
+    let reporter = std::thread::spawn(move || {
+        for job in report_jobs {
+            job();
+        }
+    });
+    main.set_abs_server((&config.abs_server).into());
+    main.set_abs_user((&config.abs_user).into());
     main.set_server((&config.server).into());
     main.set_user((&config.user).into());
     main.set_gain_index(GAINS.iter().position(|g| *g == config.gain).unwrap_or(2) as i32);
@@ -621,43 +813,57 @@ fn main() -> Result<(), slint::PlatformError> {
         main,
         bar,
         cover,
+        book,
         mpv,
-        state: RefCell::new(State { config: config.clone(), columns, media: media::Media::new(), ..State::default() }),
+        state: RefCell::new(State {
+            config: config.clone(),
+            columns,
+            media: media::Media::new(),
+            reports: Some(reports),
+            ..State::default()
+        }),
         fetch: cover_workers(),
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
 
     app.set_volume(volume);
+    app.each_player(|player, _| player.set_speed(config.speed));
     app.each_player(|player, _| {
         player.on_toggle(|| with_app(|a| a.toggle()));
         player.on_previous(|| with_app(|a| a.previous()));
         player.on_next(|| with_app(|a| a.next()));
         player.on_seek(|v| with_app(|a| a.seek(v)));
         player.on_set_volume(|v| with_app(|a| a.set_volume(v)));
+        player.on_cycle_speed(|| with_app(|a| a.cycle_speed()));
+        player.on_cycle_sleep(|| with_app(|a| a.cycle_sleep()));
     });
     let ui = &app.main;
     ui.on_connect(|| with_app(|a| a.connect()));
     ui.on_disconnect(|| with_app(|a| a.disconnect()));
-    ui.on_open_album(|album| with_app(|a| a.open_album(album)));
-    ui.on_play_track(|i| with_app(|a| a.play_from(i.max(0) as usize)));
-    ui.on_open_mini(|| with_app(|a| a.open_mini()));
-    ui.on_go(|page| {
+    ui.on_connect_abs_now(|| with_app(|a| a.connect_abs()));
+    ui.on_disconnect_abs(|| with_app(|a| a.sign_out_abs()));
+    ui.on_open_album(|album| {
+        with_app(|a| if a.main.get_page() == "albums" { a.open_album(album) } else { a.open_item(album) })
+    });
+    ui.on_play_track(|i| {
         with_app(|a| {
-            a.main.set_busy(false);
-            a.main.set_page(page);
-            a.show_albums();
+            let row = i.max(0) as usize;
+            if a.main.get_page() == "item" { a.play_item(Some(row)) } else { a.play_from(row) }
         })
     });
+    ui.on_resume(|| with_app(|a| a.play_item(None)));
+    ui.on_open_mini(|| with_app(|a| a.open_mini()));
+    ui.on_go(|page| with_app(|a| a.go(&page)));
     ui.on_search(|text| {
         with_app(|a| {
             a.state.borrow_mut().filter = text.to_string();
-            a.show_albums();
+            a.show_grid();
         })
     });
     ui.on_columns_changed(|n| {
         with_app(|a| {
             a.state.borrow_mut().columns = n.max(1) as usize;
-            a.show_albums();
+            a.show_grid();
         })
     });
     ui.on_gain_changed(|i| {
@@ -666,7 +872,9 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut state = a.state.borrow_mut();
             state.config.gain = gain.into();
             state.config.save();
-            if let Some(mpv) = &a.mpv {
+            if let Some(mpv) = &a.mpv
+                && state.spoken.is_none()
+            {
                 mpv.set("replaygain", gain);
             }
         })
@@ -679,12 +887,14 @@ fn main() -> Result<(), slint::PlatformError> {
 
     app.bar.on_drag(|x, y| with_app(|a| drag(a.bar.window(), x, y)));
     app.cover.on_drag(|x, y| with_app(|a| drag(a.cover.window(), x, y)));
+    app.book.on_drag(|x, y| with_app(|a| drag(a.book.window(), x, y)));
+    app.book.on_restore(|| with_app(|a| a.restore()));
     app.bar.on_restore(|| with_app(|a| a.restore()));
     app.cover.on_restore(|| with_app(|a| a.restore()));
     app.bar.on_change_style(|| with_app(|a| a.switch_mini()));
     app.cover.on_change_style(|| with_app(|a| a.switch_mini()));
     // Cerrar desde un minirreproductor (Alt+F4) vuelve a la ventana principal.
-    for window in [app.bar.window(), app.cover.window()] {
+    for window in [app.bar.window(), app.cover.window(), app.book.window()] {
         window.on_close_requested(|| {
             with_app(|a| {
                 let _ = a.main.show();
@@ -697,17 +907,35 @@ fn main() -> Result<(), slint::PlatformError> {
         slint::CloseRequestResponse::HideWindow
     });
 
-    // Sesión guardada. El llavero puede no responder: el formulario no lo espera.
+    // Sesiones guardadas. El llavero puede no responder: el formulario no lo espera.
     if !config.server.is_empty() && !config.user.is_empty() {
         let saved = config.clone();
         background(
             &app,
             move || saved.password(),
             |app, password| {
-                let waiting = app.state.borrow().client.is_none() && !app.main.get_busy();
-                if let Some(password) = password.filter(|_| waiting) {
+                if let Some(password) = password.filter(|_| app.state.borrow().client.is_none()) {
                     let config = app.state.borrow().config.clone();
                     app.start(Client::new(&config.server, &config.user, &password));
+                    if app.main.get_page() == "connect" {
+                        app.go("albums");
+                    }
+                }
+            },
+        );
+    }
+    if !config.abs_server.is_empty() && !config.abs_user.is_empty() {
+        let saved = config.clone();
+        background(
+            &app,
+            move || saved.tokens(),
+            |app, tokens| {
+                if let Some(tokens) = tokens.filter(|_| app.state.borrow().abs.is_none()) {
+                    app.start_abs(tokens);
+                    if app.main.get_page() == "connect" {
+                        let books_only = app.state.borrow().config.server.is_empty();
+                        app.go(if books_only { "books" } else { "albums" });
+                    }
                 }
             },
         );
@@ -719,6 +947,13 @@ fn main() -> Result<(), slint::PlatformError> {
     app.main.show()?;
     slint::run_event_loop_until_quit()?;
     app.state.borrow().config.save();
+    // Guardar por dónde iba antes de salir.
+    app.stop_playback();
+    app.state.borrow_mut().reports = None;
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while !reporter.is_finished() && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
     APP.with(|a| a.borrow_mut().take());
     Ok(())
 }

@@ -1,4 +1,4 @@
-import { Theme, Player, Icons, IconButton, Label, Track-bar } from "common.slint";
+import { Theme, Player, Icons, IconButton, Label, Track-bar, SpokenOptions } from "common.slint";
 
 // Zona para mover una ventana sin marco.
 component Grip inherits TouchArea {
@@ -84,4 +84,30 @@ export component MiniCover inherits Window {
         IconButton { width: 34px; height: 34px; icon-size: 18px; icon: Icons.swap; label: @tr("Small mini player"); clicked => { root.change-style(); } }
         IconButton { width: 34px; height: 34px; icon-size: 18px; icon: Icons.expand; label: @tr("Open main window"); clicked => { root.restore(); } }
     }
+}
+
+export component MiniBook inherits Window {
+    callback drag(length, length);
+    callback restore();
+    title: "Skald";
+    width: 360px;
+    height: 210px;
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.tint;
+    Grip { drag(x, y) => { root.drag(x, y); } }
+    Image { x: 16px; y: 16px; width: 88px; height: 88px; source: Player.cover; image-fit: cover; }
+    Label { x: 118px; y: 18px; width: 190px; text: Player.title; font-size: 17px; font-weight: 700; }
+    Label { x: 118px; y: 44px; width: 226px; text: Player.chapter != "" ? Player.chapter : Player.artist; font-size: 13px; color: Theme.muted; }
+    Label { x: 118px; y: 64px; width: 226px; text: @tr("{} min left", Player.remaining); font-size: 13px; color: Theme.accent; }
+    IconButton { x: 320px; y: 10px; width: 30px; height: 30px; icon-size: 16px; icon: Icons.expand; label: @tr("Open main window"); clicked => { root.restore(); } }
+    Track-bar { x: 16px; y: 116px; width: 328px; value: Player.progress; label: @tr("Position"); moved(v) => { Player.seek(v); } }
+    IconButton { x: 12px; y: 148px; width: 48px; height: 48px; icon: Icons.back-10; label: @tr("Back 10 seconds"); background: #ffffff1a; clicked => { Player.previous(); } }
+    IconButton {
+        x: 68px; y: 144px; width: 84px; height: 56px; border-radius: 20px; background: Theme.accent; ink: Theme.on-accent; icon-size: 28px;
+        icon: Player.playing ? Icons.pause : Icons.play; label: Player.playing ? @tr("Pause") : @tr("Play");
+        clicked => { Player.toggle(); }
+    }
+    IconButton { x: 160px; y: 148px; width: 48px; height: 48px; icon: Icons.forward-30; label: @tr("Forward 30 seconds"); background: #ffffff1a; clicked => { Player.next(); } }
+    SpokenOptions { x: parent.width - self.width - 8px; y: 156px; height: 32px; width: Player.sleep > 0 ? 128px : 84px; }
 }

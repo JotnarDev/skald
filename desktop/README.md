@@ -2,9 +2,10 @@
 
 Reproductor de [Skald](../README.md) para Linux y Windows: Rust, Slint y libmpv.
 
-Primera versión: música desde Navidrome o cualquier servidor Subsonic, sin cortes entre canciones,
-ReplayGain, dos minirreproductores, teclas multimedia (MPRIS, solo Linux), español e inglés.
-La contraseña se guarda en el llavero del sistema.
+Música desde Navidrome o cualquier servidor Subsonic (sin cortes entre canciones y con ReplayGain) y
+audiolibros y podcasts desde Audiobookshelf (capítulos, velocidad, temporizador y progreso sincronizado).
+Tres minirreproductores, teclas multimedia (MPRIS, solo Linux), español e inglés.
+La contraseña de música y la sesión de Audiobookshelf se guardan en el llavero del sistema.
 
 ## Compilar en Linux
 
@@ -17,7 +18,7 @@ cargo run --release
 
 ## Pendiente
 
-Audiolibros y podcasts (Audiobookshelf), inicio, listas, búsqueda de canciones, letras, cola,
+Inicio, listas, búsqueda de canciones, letras, cola,
 descargas, barra ondulada del diseño, teclas multimedia en Windows, paquetes instalables.
 En Windows no se ha compilado ni probado; necesita `libmpv-2.dll` junto al ejecutable.
 En Wayland una ventana no puede fijarse «siempre encima» ni moverse sola.

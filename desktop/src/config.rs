@@ -11,11 +11,26 @@ pub struct Config {
     pub volume: f32,
     /// ReplayGain: "no", "track" o "album".
     pub gain: String,
+    pub abs_server: String,
+    pub abs_user: String,
+    /// Identificador de este equipo para Audiobookshelf.
+    pub device: String,
+    /// Velocidad de audiolibros y podcasts.
+    pub speed: f32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { server: String::new(), user: String::new(), volume: 0.8, gain: "album".into() }
+        Config {
+            server: String::new(),
+            user: String::new(),
+            volume: 0.8,
+            gain: "album".into(),
+            abs_server: String::new(),
+            abs_user: String::new(),
+            device: String::new(),
+            speed: 1.0,
+        }
     }
 }
 
@@ -60,6 +75,26 @@ impl Config {
 
     pub fn forget_password(&self) {
         if let Some(entry) = self.entry() {
+            let _ = entry.delete_credential();
+        }
+    }
+
+    /// De Audiobookshelf no se guarda la contraseña, solo los tokens.
+    fn abs_entry(&self) -> Option<keyring::Entry> {
+        keyring::Entry::new("dev.jotnar.skald", &format!("abs:{}@{}", self.abs_user, self.abs_server)).ok()
+    }
+
+    pub fn tokens(&self) -> Option<crate::abs::Tokens> {
+        serde_json::from_str(&self.abs_entry()?.get_password().ok()?).ok()
+    }
+
+    pub fn set_tokens(&self, tokens: &crate::abs::Tokens) -> bool {
+        let Ok(json) = serde_json::to_string(tokens) else { return false };
+        self.abs_entry().is_some_and(|e| e.set_password(&json).is_ok())
+    }
+
+    pub fn forget_tokens(&self) {
+        if let Some(entry) = self.abs_entry() {
             let _ = entry.delete_credential();
         }
     }

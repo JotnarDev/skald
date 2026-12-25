@@ -108,3 +108,57 @@ msgstr "Volumen"
 msgid "Mini player"
 msgstr "Minirreproductor"
 
+msgid "Connect to your Audiobookshelf server"
+msgstr "Conecta con tu servidor Audiobookshelf"
+
+msgid "That address is not a compatible server."
+msgstr "Esa dirección no es un servidor compatible."
+
+msgid "This address uses HTTP: anyone on the network could read your requests and reuse your login."
+msgstr "Esta dirección usa HTTP: cualquiera en la red podría leer tus peticiones y reutilizar tu acceso."
+
+msgid "The session expired: sign in again."
+msgstr "La sesión caducó: vuelve a entrar."
+
+msgid "Audiobooks and podcasts"
+msgstr "Audiolibros y podcasts"
+
+msgid "Audiobooks"
+msgstr "Audiolibros"
+
+msgid "Podcasts"
+msgstr "Podcasts"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Sign out of music"
+msgstr "Cerrar sesión de música"
+
+msgid "Sign out of Audiobookshelf"
+msgstr "Cerrar sesión de Audiobookshelf"
+
+msgid "The system keyring is not available: you will have to sign in again next time."
+msgstr "El llavero del sistema no está disponible: la próxima vez tendrás que volver a entrar."
+
+msgid "That file could not be played. Your saved position was not changed."
+msgstr "No se pudo reproducir ese archivo. Tu posición guardada no se ha cambiado."
+
+msgid "Back 10 seconds"
+msgstr "Atrás 10 segundos"
+
+msgid "Forward 30 seconds"
+msgstr "Adelante 30 segundos"
+
+msgid "Speed"
+msgstr "Velocidad"
+
+msgid "Sleep timer"
+msgstr "Temporizador"
+
+msgid "{} min"
+msgstr "{} min"
+
+msgid "{} min left"
+msgstr "quedan {} min"
+

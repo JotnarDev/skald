@@ -1,8 +1,41 @@
 import "../fonts/google_sans_flex.ttf";
 import { ListView, LineEdit, Button, ComboBox, AboutSlint, ScrollView } from "std-widgets.slint";
-import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow } from "common.slint";
-import { MiniBar, MiniCover } from "mini.slint";
-export { Theme, Player, MiniBar, MiniCover, Track, Album, AlbumRow }
+import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow, SpokenOptions } from "common.slint";
+import { MiniBar, MiniCover, MiniBook } from "mini.slint";
+export { Theme, Player, MiniBar, MiniCover, MiniBook, Track, Album, AlbumRow }
+
+// Formulario de cuenta, para Navidrome/Subsonic o para Audiobookshelf.
+component ConnectForm inherits VerticalLayout {
+    in property <bool> abs;
+    in property <bool> busy;
+    in property <int> notice;
+    in-out property <string> server;
+    in-out property <string> user;
+    in-out property <string> password;
+    callback connect();
+    spacing: 12px;
+    alignment: start;
+    Label { text: root.abs ? @tr("Connect to your Audiobookshelf server") : @tr("Connect to your Navidrome or Subsonic server"); color: Theme.muted; wrap: word-wrap; }
+    LineEdit { placeholder-text: @tr("Server address"); accessible-label: self.placeholder-text; text <=> root.server; accepted => { root.connect(); } }
+    LineEdit { placeholder-text: @tr("User"); accessible-label: self.placeholder-text; text <=> root.user; accepted => { root.connect(); } }
+    LineEdit { placeholder-text: @tr("Password"); accessible-label: self.placeholder-text; input-type: InputType.password; text <=> root.password; accepted => { root.connect(); } }
+    Button {
+        text: root.busy ? @tr("Connecting…") : root.notice == 4 ? @tr("Connect anyway") : @tr("Connect");
+        primary: true;
+        enabled: !root.busy && root.server != "" && root.user != "" && root.password != "";
+        clicked => { root.connect(); }
+    }
+    Label {
+        wrap: word-wrap;
+        color: #ffb4ab;
+        text: root.notice == 1 ? @tr("Can't reach the server.")
+            : root.notice == 2 ? @tr("Wrong user or password.")
+            : root.notice == 3 ? @tr("That address is not a compatible server.")
+            : root.notice == 4 ? @tr("This address uses HTTP: anyone on the network could read your requests and reuse your login.")
+            : root.notice == 8 ? @tr("The session expired: sign in again.")
+            : "";
+    }
+}
 
 component NavItem inherits Rectangle {
     in property <string> icon;
@@ -40,14 +73,24 @@ component AlbumCard inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    // "connect", "albums", "album" o "settings"
+    // "connect", "albums", "album", "books", "podcasts", "item" o "settings"
     in property <string> page: "connect";
     in property <bool> busy;
-    // 0 nada, 1 red, 2 credenciales, 3 no es Subsonic, 4 aviso de HTTP, 5 falta libmpv, 6 no se guardó la contraseña
+    // 0 nada, 1 red, 2 credenciales, 3 servidor no compatible, 4 aviso de HTTP, 5 falta libmpv,
+    // 6 no se guardó la sesión, 7 no se pudo reproducir, 8 sesión caducada
     in property <int> notice;
     in-out property <string> server;
     in-out property <string> user;
     in-out property <string> password;
+    in-out property <string> abs-server;
+    in-out property <string> abs-user;
+    in-out property <string> abs-password;
+    in property <bool> has-music;
+    in property <bool> has-abs;
+    in-out property <bool> connect-abs;
+    in property <bool> podcast;
+    in property <string> detail-note;
+    in-out property <string> query;
     in property <[AlbumRow]> rows;
     in property <Album> album;
     in property <[Track]> tracks;
@@ -57,6 +100,9 @@ export component AppWindow inherits Window {
     pure callback art(string, int) -> image;
     callback connect();
     callback disconnect();
+    callback connect-abs-now();
+    callback disconnect-abs();
+    callback resume();
     callback open-album(Album);
     callback go(string);
     callback play-track(int);
@@ -82,25 +128,13 @@ export component AppWindow inherits Window {
             height: self.preferred-height;
             spacing: 12px;
             Label { text: "Skald"; font-size: 40px; font-weight: 800; }
-            Label { text: @tr("Connect to your Navidrome or Subsonic server"); color: Theme.muted; wrap: word-wrap; }
-            LineEdit { placeholder-text: @tr("Server address"); accessible-label: self.placeholder-text; text <=> root.server; accepted => { root.connect(); } }
-            LineEdit { placeholder-text: @tr("User"); accessible-label: self.placeholder-text; text <=> root.user; accepted => { root.connect(); } }
-            LineEdit { placeholder-text: @tr("Password"); accessible-label: self.placeholder-text; input-type: InputType.password; text <=> root.password; accepted => { root.connect(); } }
-            Button {
-                text: root.busy ? @tr("Connecting…") : root.notice == 4 ? @tr("Connect anyway") : @tr("Connect");
-                primary: true;
-                enabled: !root.busy && root.server != "" && root.user != "" && root.password != "";
-                clicked => { root.connect(); }
+            HorizontalLayout {
+                spacing: 8px;
+                Button { text: @tr("Music"); primary: !root.connect-abs; clicked => { root.connect-abs = false; } }
+                Button { text: @tr("Audiobooks and podcasts"); primary: root.connect-abs; clicked => { root.connect-abs = true; } }
             }
-            Label {
-                wrap: word-wrap;
-                color: #ffb4ab;
-                text: root.notice == 1 ? @tr("Can't reach the server.")
-                    : root.notice == 2 ? @tr("Wrong user or password.")
-                    : root.notice == 3 ? @tr("That address is not a Subsonic server.")
-                    : root.notice == 4 ? @tr("This address uses HTTP: anyone on the network could read your music requests and reuse your login.")
-                    : "";
-            }
+            if !root.connect-abs: ConnectForm { busy: root.busy; notice: root.notice; server <=> root.server; user <=> root.user; password <=> root.password; connect => { root.connect(); } }
+            if root.connect-abs: ConnectForm { abs: true; busy: root.busy; notice: root.notice; server <=> root.abs-server; user <=> root.abs-user; password <=> root.abs-password; connect => { root.connect-abs-now(); } }
         }
     }
 
@@ -109,7 +143,9 @@ export component AppWindow inherits Window {
             x: 0; y: 0; width: 224px; height: parent.height - bar.height; background: Theme.surface;
             VerticalLayout {
                 padding: 12px; spacing: 6px; alignment: start;
-                NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page != "settings"; clicked => { root.go("albums"); } }
+                NavItem { icon: Icons.music; text: @tr("Music"); selected: root.page == "albums" || root.page == "album"; clicked => { root.go("albums"); } }
+                NavItem { icon: Icons.book; text: @tr("Audiobooks"); selected: root.page == "books" || (root.page == "item" && !root.podcast); clicked => { root.go("books"); } }
+                NavItem { icon: Icons.podcast; text: @tr("Podcasts"); selected: root.page == "podcasts" || (root.page == "item" && root.podcast); clicked => { root.go("podcasts"); } }
                 NavItem { icon: Icons.settings; text: @tr("Settings"); selected: root.page == "settings"; clicked => { root.go("settings"); } }
             }
         }
@@ -117,9 +153,9 @@ export component AppWindow inherits Window {
         content := Rectangle {
             x: 224px; y: 0; width: parent.width - 224px; height: parent.height - bar.height;
 
-            if root.page == "albums": Rectangle {
-                Label { x: 24px; y: 16px; height: 40px; text: @tr("Albums"); font-size: 30px; font-weight: 700; }
-                LineEdit { x: parent.width - self.width - 24px; y: 20px; width: 260px; placeholder-text: @tr("Search albums or artists"); accessible-label: self.placeholder-text; edited(text) => { root.search(text); } }
+            if (root.page == "albums" && root.has-music) || ((root.page == "books" || root.page == "podcasts") && root.has-abs): Rectangle {
+                Label { x: 24px; y: 16px; height: 40px; text: root.page == "albums" ? @tr("Albums") : root.page == "books" ? @tr("Audiobooks") : @tr("Podcasts"); font-size: 30px; font-weight: 700; }
+                LineEdit { x: parent.width - self.width - 24px; y: 20px; width: 260px; placeholder-text: @tr("Search"); accessible-label: self.placeholder-text; text <=> root.query; edited(text) => { root.search(text); } }
                 ListView {
                     x: 24px; y: 72px; width: parent.width - 24px; height: parent.height - 72px;
                     for row in root.rows: Rectangle {
@@ -133,17 +169,28 @@ export component AppWindow inherits Window {
                     }
                 }
                 if root.busy: Label { x: 24px; y: 90px; text: @tr("Loading…"); color: Theme.muted; }
-                if !root.busy && root.notice != 0: Label { x: 24px; y: 90px; text: @tr("Can't reach the server."); color: #ffb4ab; }
+                if !root.busy && root.notice == 1: Label { x: 24px; y: 90px; text: @tr("Can't reach the server."); color: #ffb4ab; }
             }
 
-            if root.page == "album": Rectangle {
-                IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.go("albums"); } }
+            if root.page == "albums" && !root.has-music: ConnectForm {
+                x: 24px; y: 24px; width: 380px; height: self.preferred-height;
+                busy: root.busy; notice: root.notice; server <=> root.server; user <=> root.user; password <=> root.password; connect => { root.connect(); }
+            }
+            if (root.page == "books" || root.page == "podcasts") && !root.has-abs: ConnectForm {
+                x: 24px; y: 24px; width: 380px; height: self.preferred-height;
+                abs: true; busy: root.busy; notice: root.notice; server <=> root.abs-server; user <=> root.abs-user; password <=> root.abs-password; connect => { root.connect-abs-now(); }
+            }
+
+            if root.page == "album" || root.page == "item": Rectangle {
+                IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.go(root.page == "album" ? "albums" : root.podcast ? "podcasts" : "books"); } }
                 Rectangle {
                     x: 24px; y: 72px; width: 232px; height: 232px; border-radius: 24px; clip: true; background: Theme.raised;
                     Image { width: 100%; height: 100%; source: root.art(root.album.cover, root.cover-generation); image-fit: cover; }
                 }
                 Label { x: 24px; y: 316px; width: 232px; text: root.album.title; font-size: 22px; font-weight: 700; wrap: word-wrap; }
                 Label { x: 24px; y: 376px; width: 232px; text: root.album.artist; font-size: 15px; color: Theme.muted; }
+                if root.page == "item": Label { x: 24px; y: 400px; width: 232px; text: root.detail-note; font-size: 13px; color: Theme.muted; }
+                if root.page == "item" && !root.podcast && !root.busy: Button { x: 24px; y: 432px; width: 232px; text: @tr("Play"); primary: true; clicked => { root.resume(); } }
                 ListView {
                     x: 280px; y: 72px; width: parent.width - 296px; height: parent.height - 80px;
                     for track[i] in root.tracks: Rectangle {
@@ -155,20 +202,23 @@ export component AppWindow inherits Window {
                         accessible-action-default => { root.play-track(i); }
                         touch := TouchArea { clicked => { root.play-track(i); } }
                         Label { x: 12px; width: 32px; text: track.number > 0 ? track.number : i + 1; color: Theme.muted; }
-                        Label { x: 52px; y: 8px; height: 22px; width: parent.width - 132px; text: track.title; font-size: 16px; font-weight: 600; color: track.current ? Theme.accent : Theme.text; }
+                        Label { x: 52px; y: track.artist == "" ? 17px : 8px; height: 22px; width: parent.width - 132px; text: track.title; font-size: 16px; font-weight: 600; color: track.current ? Theme.accent : Theme.text; }
                         Label { x: 52px; y: 30px; height: 18px; width: parent.width - 132px; text: track.artist; font-size: 13px; color: Theme.muted; }
                         Label { x: parent.width - 68px; width: 56px; text: track.length; horizontal-alignment: right; color: Theme.muted; }
                     }
                 }
                 if root.busy: Label { x: 292px; y: 80px; text: @tr("Loading…"); color: Theme.muted; }
-                if !root.busy && root.notice != 0: Label { x: 292px; y: 80px; text: @tr("Can't reach the server."); color: #ffb4ab; }
+                if !root.busy && root.notice >= 1 && root.notice <= 3: Label { x: 292px; y: 80px; text: @tr("Can't reach the server."); color: #ffb4ab; }
             }
 
             if root.page == "settings": ScrollView {
                 VerticalLayout {
                     padding: 24px; spacing: 16px; alignment: start;
                     Label { text: @tr("Settings"); font-size: 30px; font-weight: 700; horizontal-alignment: left; }
-                    Label { text: root.server + " · " + root.user; color: Theme.muted; }
+                    if root.has-music: Label { text: "Navidrome · " + root.server + " · " + root.user; color: Theme.muted; }
+                    if root.has-music: HorizontalLayout { alignment: start; Button { text: @tr("Sign out of music"); clicked => { root.disconnect(); } } }
+                    if root.has-abs: Label { text: "Audiobookshelf · " + root.abs-server + " · " + root.abs-user; color: Theme.muted; }
+                    if root.has-abs: HorizontalLayout { alignment: start; Button { text: @tr("Sign out of Audiobookshelf"); clicked => { root.disconnect-abs(); } } }
                     Label { text: @tr("Volume normalization (ReplayGain)"); }
                     HorizontalLayout {
                         alignment: start;
@@ -179,8 +229,7 @@ export component AppWindow inherits Window {
                             selected => { root.gain-changed(self.current-index); }
                         }
                     }
-                    if root.notice == 6: Label { text: @tr("The system keyring is not available: the password will be asked again next time."); color: #ffb4ab; wrap: word-wrap; }
-                    HorizontalLayout { alignment: start; Button { text: @tr("Sign out"); clicked => { root.disconnect(); } } }
+                    if root.notice == 6: Label { text: @tr("The system keyring is not available: you will have to sign in again next time."); color: #ffb4ab; wrap: word-wrap; }
                     HorizontalLayout { alignment: start; AboutSlint { } }
                 }
             }
@@ -191,7 +240,8 @@ export component AppWindow inherits Window {
             height: 96px;
             background: Theme.tint;
             if root.notice == 5: Label { x: 16px; width: parent.width - 32px; text: @tr("libmpv is missing: install it to play music."); color: #ffb4ab; horizontal-alignment: center; }
-            if root.notice != 5 && !Player.active: Label { x: 16px; width: parent.width - 32px; text: @tr("Nothing playing"); color: Theme.muted; horizontal-alignment: center; }
+            if root.notice == 7 && !Player.active: Label { x: 16px; width: parent.width - 32px; text: @tr("That file could not be played. Your saved position was not changed."); color: #ffb4ab; horizontal-alignment: center; }
+            if root.notice != 5 && root.notice != 7 && !Player.active: Label { x: 16px; width: parent.width - 32px; text: @tr("Nothing playing"); color: Theme.muted; horizontal-alignment: center; }
             if root.notice != 5 && Player.active: Rectangle {
                 property <length> side: max(180px, self.width * 0.24);
                 Rectangle {
@@ -199,20 +249,21 @@ export component AppWindow inherits Window {
                     Image { width: 100%; height: 100%; source: Player.cover; image-fit: cover; }
                 }
                 Label { x: 92px; y: 24px; height: 24px; width: parent.side - 92px; text: Player.title; font-size: 16px; font-weight: 600; }
-                Label { x: 92px; y: 50px; height: 20px; width: parent.side - 92px; text: Player.artist; font-size: 13px; color: Theme.muted; }
+                Label { x: 92px; y: 50px; height: 20px; width: parent.side - 92px; text: Player.spoken && Player.chapter != "" ? Player.chapter : Player.artist; font-size: 13px; color: Theme.muted; }
                 HorizontalLayout {
                     x: parent.side; y: 8px; width: parent.width - 2 * parent.side; height: 52px; alignment: center; spacing: 16px;
-                    IconButton { y: 6px; icon: Icons.previous; label: @tr("Previous"); clicked => { Player.previous(); } }
+                    IconButton { y: 6px; icon: Player.spoken ? Icons.back-10 : Icons.previous; label: Player.spoken ? @tr("Back 10 seconds") : @tr("Previous"); clicked => { Player.previous(); } }
                     IconButton {
                         y: 2px; width: 72px; height: 48px; border-radius: 18px; background: Theme.accent; ink: Theme.on-accent;
                         icon: Player.playing ? Icons.pause : Icons.play; label: Player.playing ? @tr("Pause") : @tr("Play");
                         clicked => { Player.toggle(); }
                     }
-                    IconButton { y: 6px; icon: Icons.next; label: @tr("Next"); clicked => { Player.next(); } }
+                    IconButton { y: 6px; icon: Player.spoken ? Icons.forward-30 : Icons.next; label: Player.spoken ? @tr("Forward 30 seconds") : @tr("Next"); clicked => { Player.next(); } }
                 }
                 Label { x: parent.side + 4px; y: 66px; width: 44px; height: 20px; text: Player.elapsed; font-size: 12px; color: Theme.muted; }
                 Track-bar { x: parent.side + 52px; y: 68px; width: parent.width - 2 * parent.side - 104px; value: Player.progress; label: @tr("Position"); moved(v) => { Player.seek(v); } }
                 Label { x: parent.width - parent.side - 48px; y: 66px; width: 44px; height: 20px; text: Player.total; font-size: 12px; color: Theme.muted; horizontal-alignment: right; }
+                if Player.spoken: SpokenOptions { x: parent.width - parent.side + 16px; y: 4px; width: parent.side - 32px; height: 32px; }
                 Track-bar { x: parent.width - parent.side + 16px; y: 40px; width: parent.side - 88px; value: Player.volume; ink: Theme.text; label: @tr("Volume"); moved(v) => { Player.set-volume(v); } }
                 IconButton { x: parent.width - 56px; y: 28px; icon: Icons.mini; label: @tr("Mini player"); background: #ffffff1a; clicked => { root.open-mini(); } }
             }
