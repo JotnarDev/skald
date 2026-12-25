@@ -297,3 +297,48 @@ msgstr "Canciones"
 
 msgid "Search · Enter for everything"
 msgstr "Buscar · Intro: en todo"
+
+msgid "Remove from this playlist"
+msgstr "Quitar de esta lista"
+
+msgid "Mark as not finished"
+msgstr "Marcar como no terminado"
+
+msgid "Mark as finished"
+msgstr "Marcar como terminado"
+
+msgid "Add bookmark here"
+msgstr "Añadir marcador aquí"
+
+msgid "Bookmarks"
+msgstr "Marcadores"
+
+msgid "Delete"
+msgstr "Borrar"
+
+msgid "Rename playlist"
+msgstr "Renombrar lista"
+
+msgid "Press again to delete"
+msgstr "Pulsa otra vez para borrar"
+
+msgid "Delete playlist"
+msgstr "Borrar lista"
+
+msgid "Equalizer"
+msgstr "Ecualizador"
+
+msgid "Flat"
+msgstr "Plano"
+
+msgid "Bass boost"
+msgstr "Más graves"
+
+msgid "Treble"
+msgstr "Agudos"
+
+msgid "Vocal"
+msgstr "Voz"
+
+msgid "Custom"
+msgstr "Personalizado"

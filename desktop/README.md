@@ -10,6 +10,9 @@ son de [Music Tags](../README.md) (opcional); los logos, de TheAudioDB, y las le
 activan en Ajustes). Tres minirreproductores, teclas multimedia (MPRIS, solo Linux), español e inglés.
 La contraseña de música y la sesión de Audiobookshelf se guardan en el llavero del sistema.
 
+Además: Inicio, un buscador para todo, ecualizador, marcadores, marcar libros como terminados y renombrar, borrar o
+vaciar listas.
+
 ## Compilar en Linux
 
 ```sh
@@ -21,8 +24,8 @@ cargo run --release
 
 ## Pendiente
 
-Del móvil faltan: Inicio, buscador único, descargas, ecualizador, listas inteligentes, Replay, marcadores e historial
-de posiciones, fundido entre canciones y ordenar o borrar listas. Del escritorio: barra ondulada del diseño, teclas
+Del móvil faltan: descargas, listas inteligentes, Replay, historial de posiciones, fundido entre canciones, reordenar
+listas y ecualizador paramétrico (AutoEq). Del escritorio: barra ondulada del diseño, teclas
 multimedia en Windows y paquetes instalables.
 En Windows compila en CI pero no se ha probado; necesita `libmpv-2.dll` junto al ejecutable.
 En Wayland una ventana no puede fijarse «siempre encima» ni moverse sola.

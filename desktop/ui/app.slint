@@ -1,9 +1,9 @@
 import "../fonts/google_sans_flex.ttf";
-import { ListView, LineEdit, Button, ComboBox, CheckBox, AboutSlint, ScrollView } from "std-widgets.slint";
-import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow, LyricLine, Section, SpokenOptions } from "common.slint";
+import { ListView, LineEdit, Button, ComboBox, CheckBox, Slider, AboutSlint, ScrollView } from "std-widgets.slint";
+import { Theme, Player, Icons, Icon, IconButton, Label, Track-bar, Track, Album, AlbumRow, LyricLine, Section, Mark, SpokenOptions } from "common.slint";
 import { AlbumCard, SongRow, Stars, SongMenu, ArtistPage, SectionsPage, AlbumPageData, ArtistPageData } from "music.slint";
 import { MiniBar, MiniCover, MiniBook } from "mini.slint";
-export { Theme, Player, MiniBar, MiniCover, MiniBook, Track, Album, AlbumRow, LyricLine, AlbumPageData, ArtistPageData, Section }
+export { Theme, Player, MiniBar, MiniCover, MiniBook, Track, Album, AlbumRow, LyricLine, AlbumPageData, ArtistPageData, Section, Mark }
 
 // Formulario de cuenta, para Navidrome/Subsonic o para Audiobookshelf.
 component ConnectForm inherits VerticalLayout {
@@ -163,6 +163,19 @@ export component AppWindow inherits Window {
     in-out property <int> gain-index;
     out property <int> columns: max(1, floor((self.width - 224px - (self.panel != 0 ? 360px : 0px) - 48px + 16px) / 200px));
     in property <[Section]> sections;
+    in property <[Mark]> marks;
+    in property <bool> book-finished;
+    in property <bool> book-playing;
+    in-out property <int> eq-preset;
+    in property <[float]> eq-gains;
+    callback add-bookmark();
+    callback delete-bookmark(int);
+    callback play-bookmark(int);
+    callback toggle-finished();
+    callback rename-playlist(string);
+    callback delete-playlist();
+    callback eq-changed(int);
+    callback eq-band(int, float);
     in property <string> sections-note;
     callback search-all(string);
     in property <AlbumPageData> album-page;
@@ -382,6 +395,9 @@ export component AppWindow inherits Window {
 
             if root.page == "album" || root.page == "item": detail := Rectangle {
                 property <bool> real-album: root.page == "album" && root.album.kind == "album";
+                property <bool> playlist: root.page == "album" && root.album.kind == "playlist";
+                property <bool> renaming;
+                property <bool> deleting;
                 IconButton { x: 16px; y: 16px; icon: Icons.back; label: @tr("Back"); clicked => { root.back(); } }
                 ScrollView {
                     x: 24px; y: 72px; width: 244px; height: parent.height - 80px;
@@ -403,6 +419,33 @@ export component AppWindow inherits Window {
                         if detail.real-album && root.album-page.facts != "": Text { text: root.album-page.facts; font-size: 13px; color: Theme.muted; wrap: word-wrap; }
                         if root.page == "item": Label { text: root.detail-note; font-size: 13px; color: Theme.muted; }
                         if root.page == "item" && !root.podcast && !root.busy: Button { text: @tr("Play"); primary: true; clicked => { root.resume(); } }
+                        if root.page == "item" && !root.podcast && !root.busy: Button { text: root.book-finished ? @tr("Mark as not finished") : @tr("Mark as finished"); clicked => { root.toggle-finished(); } }
+                        if root.page == "item" && !root.podcast && root.book-playing: Button { text: @tr("Add bookmark here"); clicked => { root.add-bookmark(); } }
+                        if root.page == "item" && root.marks.length > 0: Label { text: @tr("Bookmarks"); font-size: 16px; font-weight: 700; }
+                        if root.page == "item": VerticalLayout {
+                            for mark[i] in root.marks: Rectangle {
+                                height: 44px; border-radius: 10px; background: mark-touch.has-hover ? #ffffff10 : transparent;
+                                accessible-role: button; accessible-label: mark.title + " · " + mark.time;
+                                accessible-action-default => { root.play-bookmark(i); }
+                                mark-touch := TouchArea { clicked => { root.play-bookmark(i); } }
+                                Label { x: 8px; y: 3px; height: 20px; width: parent.width - 48px; text: mark.title; font-size: 13px; font-weight: 600; }
+                                Label { x: 8px; y: 23px; height: 16px; text: mark.time; font-size: 12px; color: Theme.muted; }
+                                IconButton { x: parent.width - 36px; y: 6px; width: 32px; height: 32px; icon-size: 14px; icon: Icons.close; ink: Theme.muted; label: @tr("Delete"); clicked => { root.delete-bookmark(i); } }
+                            }
+                        }
+                        if detail.playlist && !detail.renaming: Button { text: @tr("Rename playlist"); clicked => { detail.renaming = true; } }
+                        if detail.playlist && detail.renaming: LineEdit {
+                            text: root.album.title;
+                            placeholder-text: @tr("Playlist name · Enter to save");
+                            accessible-label: self.placeholder-text;
+                            init => { self.focus(); }
+                            accepted(text) => { root.rename-playlist(text); detail.renaming = false; }
+                        }
+                        // Borrar pide pulsar dos veces.
+                        if detail.playlist: Button {
+                            text: detail.deleting ? @tr("Press again to delete") : @tr("Delete playlist");
+                            clicked => { if (detail.deleting) { detail.deleting = false; root.delete-playlist(); } else { detail.deleting = true; } }
+                        }
                         if root.page == "album" && root.tracks.length > 0: HorizontalLayout {
                             spacing: 8px;
                             Button { text: @tr("Play"); primary: true; clicked => { root.play-all(false); } }
@@ -451,6 +494,29 @@ export component AppWindow inherits Window {
                             model: [@tr("Off"), @tr("By track"), @tr("By album")];
                             current-index <=> root.gain-index;
                             selected => { root.gain-changed(self.current-index); }
+                        }
+                    }
+                    Label { text: @tr("Equalizer"); }
+                    HorizontalLayout {
+                        alignment: start;
+                        ComboBox {
+                            width: 220px;
+                            model: [@tr("Flat"), @tr("Bass boost"), @tr("Treble"), @tr("Vocal"), "Rock", @tr("Custom")];
+                            current-index <=> root.eq-preset;
+                            selected => { root.eq-changed(self.current-index); }
+                        }
+                    }
+                    if root.eq-preset == 5: HorizontalLayout {
+                        alignment: start; spacing: 4px;
+                        for gain[i] in root.eq-gains: VerticalLayout {
+                            width: 44px; spacing: 4px;
+                            Slider {
+                                orientation: vertical; height: 140px;
+                                minimum: -12; maximum: 12; value: gain;
+                                accessible-label: ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"][i] + " Hz";
+                                released(v) => { root.eq-band(i, v); }
+                            }
+                            Label { text: ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"][i]; font-size: 11px; color: Theme.muted; horizontal-alignment: center; }
                         }
                     }
                     Label { text: @tr("Music Tags (optional): artist details, discography and translated lyrics"); wrap: word-wrap; }
@@ -531,6 +597,7 @@ export component AppWindow inherits Window {
             rating: root.menu-rating;
             has-album: root.menu-has-album;
             has-artist: root.menu-has-artist;
+            in-playlist: root.page == "album" && root.album.kind == "playlist";
             playlists: root.playlist-names;
             pick(what) => { root.menu-pick(what); }
             rate(n) => { root.menu-rate(n); }

@@ -51,6 +51,68 @@ impl App {
         self.set_cards(cards);
     }
 
+    /// La lista abierta, si lo que se ve es una.
+    fn open_playlist(&self) -> Option<(crate::subsonic::Client, String)> {
+        let card = self.main.get_album();
+        if self.main.get_page() != "album" || card.kind != "playlist" {
+            return None;
+        }
+        Some((self.state.borrow().client.clone()?, card.id.to_string()))
+    }
+
+    pub fn rename_playlist(self: &Rc<Self>, name: String) {
+        let Some((client, id)) = self.open_playlist() else { return };
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        let new = name.clone();
+        background(
+            self,
+            move || client.rename_playlist(&id, &new),
+            move |app, result| match result {
+                Ok(()) => {
+                    let mut card = app.main.get_album();
+                    card.title = name.into();
+                    app.main.set_album(card);
+                    app.load_playlists();
+                }
+                Err(e) => app.main.set_notice(error_code(e)),
+            },
+        );
+    }
+
+    pub fn delete_playlist(self: &Rc<Self>) {
+        let Some((client, id)) = self.open_playlist() else { return };
+        background(
+            self,
+            move || client.delete_playlist(&id),
+            |app, result| match result {
+                Ok(()) => app.go("playlists"),
+                Err(e) => app.main.set_notice(error_code(e)),
+            },
+        );
+    }
+
+    pub fn remove_from_playlist(self: &Rc<Self>, index: usize) {
+        let Some((client, id)) = self.open_playlist() else { return };
+        background(
+            self,
+            move || client.remove_from_playlist(&id, index),
+            move |app, result| match result {
+                Ok(()) => {
+                    let mut state = app.state.borrow_mut();
+                    if index < state.album_songs.len() {
+                        state.album_songs.remove(index);
+                    }
+                    drop(state);
+                    app.show_tracks();
+                }
+                Err(e) => app.main.set_notice(error_code(e)),
+            },
+        );
+    }
+
     pub fn play_queue(&self, index: usize) {
         let Some(mpv) = &self.mpv else { return };
         if index < self.state.borrow().queue.len() {

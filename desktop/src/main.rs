@@ -2,11 +2,13 @@
 
 mod abs;
 mod config;
+mod eq;
 mod extras;
 mod home;
 mod library;
 mod media;
 mod mpv;
+mod shelf;
 mod spoken;
 mod subsonic;
 mod tags;
@@ -81,6 +83,8 @@ struct State {
     album_link: String,
     artist: library::ArtistView,
     menu_song: Option<Song>,
+    /// Segundos de los marcadores que se ven.
+    marks: Vec<f64>,
     sort: i32,
     playlists: Vec<subsonic::Playlist>,
     lyrics_for: String,
@@ -527,6 +531,22 @@ impl App {
         }
     }
 
+    fn set_eq(&self, preset: i32, band: Option<(usize, f32)>) {
+        let filter = {
+            let mut state = self.state.borrow_mut();
+            if let Some((band, gain)) = band.filter(|(b, _)| *b < eq::BANDS.len()) {
+                state.config.eq_gains[band] = gain;
+            }
+            state.config.eq = preset;
+            state.config.save();
+            eq::filter(preset, &state.config.eq_gains)
+        };
+        self.main.set_eq_preset(preset);
+        if let Some(mpv) = &self.mpv {
+            mpv.set("af", &filter);
+        }
+    }
+
     fn set_volume(&self, volume: f32) {
         let volume = volume.clamp(0.0, 1.0);
         self.state.borrow_mut().config.volume = volume;
@@ -853,10 +873,13 @@ fn main() -> Result<(), slint::PlatformError> {
     main.set_logos(config.logos);
     main.set_lrclib(config.lrclib);
     main.set_translate(config.translate);
+    main.set_eq_preset(config.eq);
+    main.set_eq_gains(ModelRc::new(VecModel::from(config.eq_gains.to_vec())));
 
     let mpv = mpv::Mpv::new();
     if let Some(mpv) = &mpv {
         mpv.set("replaygain", &config.gain);
+        mpv.set("af", &eq::filter(config.eq, &config.eq_gains));
     }
     let volume = config.volume;
     let columns = main.get_columns() as usize;
@@ -912,6 +935,14 @@ fn main() -> Result<(), slint::PlatformError> {
     ui.on_menu_add_to(|i| with_app(|a| a.menu_add_to(i.max(0) as usize)));
     ui.on_save_queue(|name| with_app(|a| a.save_queue(name.to_string())));
     ui.on_sort_changed(|i| with_app(|a| a.sort_albums(i)));
+    ui.on_add_bookmark(|| with_app(|a| a.add_bookmark()));
+    ui.on_delete_bookmark(|i| with_app(|a| a.delete_bookmark(i.max(0) as usize)));
+    ui.on_play_bookmark(|i| with_app(|a| a.play_bookmark(i.max(0) as usize)));
+    ui.on_toggle_finished(|| with_app(|a| a.toggle_finished()));
+    ui.on_rename_playlist(|name| with_app(|a| a.rename_playlist(name.to_string())));
+    ui.on_delete_playlist(|| with_app(|a| a.delete_playlist()));
+    ui.on_eq_changed(|preset| with_app(|a| a.set_eq(preset, None)));
+    ui.on_eq_band(|band, gain| with_app(|a| a.set_eq(eq::CUSTOM, Some((band.max(0) as usize, gain)))));
     ui.on_save_options(|| with_app(|a| a.save_options()));
     ui.on_translate_toggled(|on| {
         with_app(|a| {

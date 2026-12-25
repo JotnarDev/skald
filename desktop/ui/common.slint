@@ -3,6 +3,7 @@ export struct Album { kind: string, id: string, title: string, artist: string, c
 export struct AlbumRow { albums: [Album] }
 // Fila con título de Inicio y de la búsqueda; sin título, continúa la anterior.
 export struct Section { title: string, albums: [Album] }
+export struct Mark { title: string, time: string }
 export struct LyricLine { text: string, timed: bool, translation: string }
 
 export global Theme {

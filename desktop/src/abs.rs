@@ -197,6 +197,7 @@ impl Client {
             let bearer = format!("Bearer {access}");
             let result = match (method, body) {
                 ("GET", _) => self.agent.get(&url).header("authorization", &bearer).call(),
+                ("DELETE", _) => self.agent.delete(&url).header("authorization", &bearer).call(),
                 ("PATCH", Some(b)) => {
                     let request = self.agent.patch(&url).header("authorization", &bearer);
                     request.header("content-type", "application/json").send(b.to_string())
@@ -257,6 +258,32 @@ impl Client {
                 (key, progress)
             })
             .collect())
+    }
+
+    /// Marcadores de un libro, por orden: (segundo, texto).
+    pub fn bookmarks(&self, id: &str) -> Result<Vec<(f64, String)>, Error> {
+        let me = self.get("api/me")?;
+        let mut all: Vec<(f64, String)> = each(&me["bookmarks"])
+            .filter(|b| b["libraryItemId"] == id)
+            .map(|b| (number(&b["time"]), text(&b["title"])))
+            .collect();
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        Ok(all)
+    }
+
+    pub fn add_bookmark(&self, id: &str, seconds: u64, title: &str) -> Result<(), Error> {
+        let body = json!({ "time": seconds, "title": title });
+        self.request("POST", &format!("api/me/item/{id}/bookmark"), Some(&body)).map(|_| ())
+    }
+
+    /// El servidor identifica el marcador por su segundo: "125", no "125.0".
+    pub fn delete_bookmark(&self, id: &str, seconds: f64) -> Result<(), Error> {
+        self.request("DELETE", &format!("api/me/item/{id}/bookmark/{seconds}"), None).map(|_| ())
+    }
+
+    pub fn set_finished(&self, key: &str, finished: bool) -> Result<(), Error> {
+        let body = json!({ "isFinished": finished });
+        self.request("PATCH", &format!("api/me/progress/{key}"), Some(&body)).map(|_| ())
     }
 
     pub fn detail(&self, id: &str) -> Result<Detail, Error> {

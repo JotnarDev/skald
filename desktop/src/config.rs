@@ -22,6 +22,9 @@ pub struct Config {
     pub logos: bool,
     pub lrclib: bool,
     pub translate: bool,
+    /// Ajuste del ecualizador (0 = plano) y las bandas del personalizado.
+    pub eq: i32,
+    pub eq_gains: [f32; 10],
 }
 
 impl Default for Config {
@@ -39,6 +42,8 @@ impl Default for Config {
             logos: true,
             lrclib: false,
             translate: true,
+            eq: 0,
+            eq_gains: [0.0; 10],
         }
     }
 }

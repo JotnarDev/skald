@@ -239,6 +239,7 @@ impl App {
         self.main.set_album(card);
         self.main.set_tracks(ModelRc::default());
         self.main.set_detail_note("".into());
+        self.main.set_marks(ModelRc::default());
         self.main.set_busy(true);
         self.main.set_notice(0);
         self.main.set_page("item".into());
@@ -257,6 +258,7 @@ impl App {
                         app.main.set_podcast(detail.item.podcast);
                         app.state.borrow_mut().detail = Some(detail);
                         app.show_items();
+                        app.load_bookmarks();
                     }
                     Err(e) => app.main.set_notice(error_code(e)),
                 }
@@ -269,6 +271,7 @@ impl App {
         if self.main.get_page() != "item" {
             return;
         }
+        self.show_book_state();
         let state = self.state.borrow();
         let Some(detail) = &state.detail else { return };
         let spoken = state.spoken.as_ref();
@@ -330,6 +333,11 @@ impl App {
                 (detail.item.id.clone(), None, row.and_then(|i| detail.chapters.get(i)).map(|c| c.start))
             }
         };
+        self.play_at(id, episode, at);
+    }
+
+    /// Reproduce un libro o episodio; `at` salta a ese segundo en vez de seguir donde iba.
+    pub fn play_at(self: &Rc<Self>, id: String, episode: Option<String>, at: Option<f64>) {
         let key = episode.as_ref().map_or_else(|| id.clone(), |e| format!("{id}/{e}"));
         if self.state.borrow().spoken.as_ref().is_some_and(|s| s.key == key) {
             if let Some(at) = at {

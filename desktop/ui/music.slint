@@ -88,6 +88,7 @@ export component SongMenu inherits Rectangle {
     in property <int> rating;
     in property <bool> has-album;
     in property <bool> has-artist;
+    in property <bool> in-playlist;
     in property <[string]> playlists;
     property <bool> choosing;
     // "next", "queue", "mix", "album", "artist"
@@ -115,6 +116,7 @@ export component SongMenu inherits Rectangle {
             if !root.choosing: MenuItem { text: @tr("Add to playlist…"); clicked => { root.choosing = true; } }
             if !root.choosing && root.has-album: MenuItem { text: @tr("Go to album"); clicked => { root.pick("album"); } }
             if !root.choosing && root.has-artist: MenuItem { text: @tr("Go to artist"); clicked => { root.pick("artist"); } }
+            if !root.choosing && root.in-playlist: MenuItem { text: @tr("Remove from this playlist"); clicked => { root.pick("remove"); } }
             if !root.choosing: Stars { rating: root.rating; rate(n) => { root.rate(n); } }
             if root.choosing && root.playlists.length == 0: Label { height: 36px; text: "  " + @tr("No playlists yet."); color: Theme.muted; }
             if root.choosing: ScrollView {

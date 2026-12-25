@@ -632,11 +632,13 @@ impl App {
     }
 
     pub fn menu_pick(self: &Rc<Self>, what: &str) {
+        let index = self.main.get_menu_index();
         self.main.set_menu_index(-1);
         let Some(song) = self.state.borrow().menu_song.clone() else { return };
         match what {
             "next" => self.enqueue(vec![song], true),
             "queue" => self.enqueue(vec![song], false),
+            "remove" => self.remove_from_playlist(index.max(0) as usize),
             "mix" => self.mix(song.id.clone(), Some(song)),
             "album" => {
                 let card = Album {

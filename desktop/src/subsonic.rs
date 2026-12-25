@@ -252,6 +252,18 @@ impl Client {
         self.call("updatePlaylist", &[("playlistId", playlist), ("songIdToAdd", song)]).map(|_| ())
     }
 
+    pub fn rename_playlist(&self, id: &str, name: &str) -> Result<(), Error> {
+        self.call("updatePlaylist", &[("playlistId", id), ("name", name)]).map(|_| ())
+    }
+
+    pub fn delete_playlist(&self, id: &str) -> Result<(), Error> {
+        self.call("deletePlaylist", &[("id", id)]).map(|_| ())
+    }
+
+    pub fn remove_from_playlist(&self, id: &str, index: usize) -> Result<(), Error> {
+        self.call("updatePlaylist", &[("playlistId", id), ("songIndexToRemove", &index.to_string())]).map(|_| ())
+    }
+
     pub fn create_playlist(&self, name: &str, songs: &[String]) -> Result<(), Error> {
         let mut params = vec![("name", name)];
         params.extend(songs.iter().map(|id| ("songId", id.as_str())));
