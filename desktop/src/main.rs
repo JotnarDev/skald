@@ -885,7 +885,7 @@ fn cover_workers() -> mpsc::Sender<(u64, Source, String)> {
                     .strip_prefix("abs:")
                     .or_else(|| id.strip_prefix("url:"))
                     .or_else(|| id.strip_prefix("dl:"))
-                    .unwrap_or(&id);
+                    .unwrap_or(id);
                 let asked = side.unsigned_abs().max(COVER_SIZE);
                 let image = source.cover(plain, asked).and_then(|b| image::load_from_memory(&b).ok());
                 let pixels = image.map(|i| scaled(&i, side));
