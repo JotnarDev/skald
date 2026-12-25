@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.playlists
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import dev.jotnar.skald.ui.components.a11yReorder
@@ -233,10 +234,10 @@ private fun PlaylistContent(d: PlaylistDetail, padding: PaddingValues, onAlbum: 
                     modifier = Modifier.padding(top = 4.dp).rise(rest.value, px),
                 )
                 Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { player.play(d.tracks) }, enabled = d.tracks.isNotEmpty(), modifier = Modifier.height(52.dp).width(150.dp)) {
+                    Button(onClick = { player.play(d.tracks) }, enabled = d.tracks.isNotEmpty(), modifier = Modifier.height(52.dp).widthIn(min = 150.dp)) {
                         Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(str(R.string.play))
                     }
-                    FilledTonalButton(onClick = { player.play(d.tracks, shuffled = true) }, enabled = d.tracks.isNotEmpty(), modifier = Modifier.height(52.dp).width(150.dp)) {
+                    FilledTonalButton(onClick = { player.play(d.tracks, shuffled = true) }, enabled = d.tracks.isNotEmpty(), modifier = Modifier.height(52.dp).widthIn(min = 150.dp)) {
                         Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(str(R.string.shuffle))
                     }
                 }

@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import dev.jotnar.skald.data.music.AlbumPick
+import dev.jotnar.skald.data.music.HomeMix
+import dev.jotnar.skald.data.music.MixKind
+import dev.jotnar.skald.data.music.Suggestions
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -109,11 +114,12 @@ fun RdHome(
     onMusicTab: () -> Unit,
     onSettings: () -> Unit,
     onReplay: () -> Unit,
+    onMix: (MixCard) -> Unit,
     contentPadding: PaddingValues,
     update: Update? = null,
     onDismissUpdate: () -> Unit = {},
 ) {
-    LaunchedEffect(sources) { vm.show(sources) }
+    LaunchedEffect(sources) { vm.show(sources, withSuggestions = true) }
     val player = LocalPlayer.current
     val c = MaterialTheme.colorScheme
     val list = rememberLazyListState()
@@ -155,6 +161,7 @@ fun RdHome(
                     // Tablet: la tarjeta no pasa de 520 dp (a todo el ancho era un bloque enorme).
                     ReplayCard(replay, onReplay, Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).then(if (rdWide()) Modifier.widthIn(max = 520.dp) else Modifier).rdEnter(2))
                 }
+                if (shows(ContinueKind.Music)) suggestions(vm.suggestions, onMix, onAlbum)
                 if (shows(ContinueKind.Music) && vm.recentlyAdded.isNotEmpty()) item(key = "added") {
                     Column(Modifier.padding(top = 28.dp)) {
                         RdH2(str(R.string.recently_added), action = str(R.string.see_all), onAction = onMusicTab)
@@ -203,12 +210,60 @@ fun RdHome(
                         }
                     }
                 }
-                if (!vm.loading && rows.isEmpty() && vm.recentlyAdded.isEmpty() && vm.yourBooks.isEmpty() && vm.newEpisodes.isEmpty()) item(key = "empty") {
+                if (!vm.loading && rows.isEmpty() && vm.suggestions.mixes.isEmpty() && vm.recentlyAdded.isEmpty() && vm.yourBooks.isEmpty() && vm.newEpisodes.isEmpty()) item(key = "empty") {
                     EmptyNote(str(R.string.play_something_and_it_will_show))
                 }
             }
         }
         vm.playError?.let { ErrorSnack(it) { vm.playError = null } }
+    }
+}
+
+/** Un mix tal como se enseña: lo que necesita su pantalla. */
+data class MixCard(val id: String, val title: String, val subtitle: String, val cover: String?)
+
+private fun cards(mixes: List<HomeMix>): List<MixCard> {
+    // Portadas distintas para que los mixes no parezcan el mismo.
+    val used = HashSet<String?>()
+    return mixes.map { m ->
+        val cover = m.songs.firstOrNull { it.track.cover !in used }?.track?.cover ?: m.songs.firstOrNull()?.track?.cover
+        used += cover
+        val artists = m.songs.map { it.track.artist }.distinct().take(3).joinToString(", ")
+        val (title, subtitle) = when (m.kind) {
+            MixKind.Discover -> str(R.string.mix_discover) to str(R.string.mix_discover_sub)
+            MixKind.Daily -> str(R.string.mix_daily, m.number) to "${m.genre} · $artists"
+            MixKind.Unheard -> str(R.string.mix_unheard) to str(R.string.mix_unheard_sub)
+            MixKind.Forgotten -> str(R.string.forgotten_favourites) to str(R.string.mix_forgotten_sub)
+            MixKind.Repeat -> str(R.string.on_repeat) to str(R.string.mix_repeat_sub)
+        }
+        MixCard(m.id, title, subtitle, cover)
+    }
+}
+
+/** "Made for you", "Albums to discover" y "Because you listen to…". */
+private fun LazyListScope.suggestions(s: Suggestions, onMix: (MixCard) -> Unit, onAlbum: (String) -> Unit) {
+    if (s.mixes.isNotEmpty()) item(key = "mixes") {
+        val cards = remember(s.mixes) { cards(s.mixes) }
+        TileRow(str(R.string.made_for_you)) {
+            items(cards, key = { it.id }) { m -> RdTile(m.cover, m.title, m.subtitle, { onMix(m) }, 156.dp, radius = 20.dp, placeholder = Icons.Rounded.MusicNote) }
+        }
+    }
+    fun albums(key: String, title: String, picks: List<AlbumPick>) {
+        if (picks.isNotEmpty()) item(key = key) {
+            TileRow(title) {
+                items(picks, key = { it.id }) { a -> RdTile(a.cover, a.title, a.artist, { onAlbum(a.id) }, 156.dp, radius = 20.dp, placeholder = Icons.Rounded.Album) }
+            }
+        }
+    }
+    albums("discover", str(R.string.albums_to_discover), s.albums)
+    s.because?.let { albums("because", str(R.string.because_you_listen, it.artist), it.albums) }
+}
+
+@Composable
+private fun TileRow(title: String, tiles: LazyListScope.() -> Unit) {
+    Column(Modifier.padding(top = 28.dp)) {
+        RdH2(title)
+        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp), content = tiles)
     }
 }
 

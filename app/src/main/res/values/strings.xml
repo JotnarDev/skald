@@ -945,4 +945,14 @@
     <string name="next_card">Next card</string>
     <string name="back_to_player">Back to player</string>
     <string name="open_item">Open</string>
+    <string name="made_for_you">Made for you</string>
+    <string name="albums_to_discover">Albums to discover</string>
+    <string name="because_you_listen">Because you listen to %1$s</string>
+    <string name="mix_discover">Discover</string>
+    <string name="mix_discover_sub">Barely played songs</string>
+    <string name="mix_daily">Daily mix %1$d</string>
+    <string name="mix_unheard">Still unplayed</string>
+    <string name="mix_unheard_sub">Waiting for a first listen</string>
+    <string name="mix_forgotten_sub">You loved them once</string>
+    <string name="mix_repeat_sub">What you keep playing</string>
 </resources>

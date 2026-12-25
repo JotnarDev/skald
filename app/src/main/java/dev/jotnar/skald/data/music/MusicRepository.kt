@@ -257,7 +257,8 @@ class MusicRepository(
     // --- Índice de canciones para las listas inteligentes ---
 
     private val songsMutex = Mutex()
-    private var songs: Pair<Long, List<SongMeta>>? = null
+    /** De qué servidor, cuándo se pidió y las canciones. */
+    private var songs: Triple<String, Long, List<SongMeta>>? = null
 
     /**
      * Todas las canciones del servidor con reproducciones, fechas y estrellas. Se piden de nuevo si la
@@ -265,15 +266,16 @@ class MusicRepository(
      */
     suspend fun songIndex(maxAgeMs: Long = 10 * 60_000L): List<SongMeta> = songsMutex.withLock {
         val s = server() ?: return@withLock emptyList()
-        songs?.takeIf { System.currentTimeMillis() - it.first < maxAgeMs }?.let { return@withLock it.second }
-        val list = disk.fetch(SOURCE, key(s, "songindex"), kotlinx.serialization.builtins.ListSerializer(SongMeta.serializer())) { s.allSongs() }
-        songs = System.currentTimeMillis() to list
+        val from = key(s, "songindex")
+        songs?.takeIf { it.first == from && System.currentTimeMillis() - it.second < maxAgeMs }?.let { return@withLock it.third }
+        val list = disk.fetch(SOURCE, from, kotlinx.serialization.builtins.ListSerializer(SongMeta.serializer())) { s.allSongs() }
+        songs = Triple(from, System.currentTimeMillis(), list)
         list
     }
 
     /** Lo que el usuario acaba de cambiar (favorita, estrellas) se ve ya en las listas, sin esperar al índice. */
     private suspend fun touchSong(trackId: String, f: (SongMeta) -> SongMeta) = songsMutex.withLock {
-        songs = songs?.let { (t, l) -> t to l.map { if (it.track.id == trackId) f(it) else it } }
+        songs = songs?.let { (from, t, l) -> Triple(from, t, l.map { if (it.track.id == trackId) f(it) else it }) }
     }
 
     /** Artista favorito (solo del servidor). */

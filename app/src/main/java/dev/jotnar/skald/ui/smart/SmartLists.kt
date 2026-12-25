@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.smart
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import dev.jotnar.skald.l10n.plural
@@ -118,7 +119,13 @@ fun NewSmartSheet(onDismiss: () -> Unit, onPick: (SmartList) -> Unit) {
 
 // ---------- Lista ----------
 
-class SmartListViewModel(private val repo: MusicRepository, private val store: SmartListStore, val id: String, private val preset: SmartList? = null) : ViewModel() {
+class SmartListViewModel(
+    private val repo: MusicRepository, private val store: SmartListStore, val id: String, private val preset: SmartList? = null,
+    /** Canciones que no salen de reglas (los mixes de Inicio); `fresh` pide el índice de nuevo. */
+    private val fixed: (suspend (fresh: Boolean) -> List<Track>)? = null,
+    /** En lugar del resumen de las reglas. */
+    val subtitle: String? = null,
+) : ViewModel() {
     /** Lista fija de la pestaña Música del teléfono (Songs, Most played…): no se edita ni se borra. */
     val isPreset get() = preset != null
     var list by mutableStateOf(preset ?: store.get(id))
@@ -138,7 +145,7 @@ class SmartListViewModel(private val repo: MusicRepository, private val store: S
     fun load(fresh: Boolean = false) = viewModelScope.launch {
         val l = list ?: return@launch
         if (state !is Loadable.Ready) state = Loadable.Loading
-        state = suspendRunCatching { Loadable.Ready(Smart.evaluate(l, repo.songIndex(if (fresh) 0 else 10 * 60_000L))) }
+        state = suspendRunCatching { Loadable.Ready(fixed?.invoke(fresh) ?: Smart.evaluate(l, repo.songIndex(if (fresh) 0 else 10 * 60_000L))) }
             .getOrElse { Loadable.Failed(str(R.string.couldnt_read_your_library)) }
     }
 
@@ -190,17 +197,17 @@ fun SmartListScreen(
                     else SmartTile(Modifier.size(180.dp).rise(head.value, px), 32.dp, 72.dp)
                     Spacer(Modifier.height(20.dp))
                     Text(l.name, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, modifier = Modifier.rise(rest.value, px))
-                    Text(summary(l), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(vm.subtitle ?: summary(l), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp).rise(rest.value, px))
                     if (tracks != null) Text(
                         listOfNotNull(songs(tracks.size), formatLong((tracks.sumOf { it.durationMs } / 1000).toInt()).takeIf { tracks.isNotEmpty() }).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
                     )
                     Row(Modifier.padding(vertical = 20.dp).rise(rest.value, px), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { tracks?.let { player.play(it) } }, enabled = !tracks.isNullOrEmpty(), modifier = Modifier.height(52.dp).width(150.dp)) {
+                        Button(onClick = { tracks?.let { player.play(it) } }, enabled = !tracks.isNullOrEmpty(), modifier = Modifier.height(52.dp).widthIn(min = 150.dp)) {
                             Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(str(R.string.play))
                         }
-                        FilledTonalButton(onClick = { tracks?.let { player.play(it, shuffled = true) } }, enabled = !tracks.isNullOrEmpty(), modifier = Modifier.height(52.dp).width(150.dp)) {
+                        FilledTonalButton(onClick = { tracks?.let { player.play(it, shuffled = true) } }, enabled = !tracks.isNullOrEmpty(), modifier = Modifier.height(52.dp).widthIn(min = 150.dp)) {
                             Icon(Icons.Rounded.Shuffle, contentDescription = null); Spacer(Modifier.width(8.dp)); Text(str(R.string.shuffle))
                         }
                     }

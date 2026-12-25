@@ -1,5 +1,11 @@
 package dev.jotnar.skald.ui.home
 
+import dev.jotnar.skald.data.music.Suggestions
+import dev.jotnar.skald.data.music.suggest
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.R
 import dev.jotnar.skald.core.suspendRunCatching
@@ -55,6 +61,9 @@ class HomeViewModel(
     var recentlyPlayed by mutableStateOf<List<Album>>(emptyList()); private set
     var recentlyAdded by mutableStateOf<List<Album>>(emptyList()); private set
     var newEpisodes by mutableStateOf<List<InProgress>>(emptyList()); private set
+    /** Mixes y álbumes por descubrir (teléfono y tablet). */
+    var suggestions by mutableStateOf(Suggestions()); private set
+    private var suggest = false
     /** Libros a medias (rediseño del teléfono: "Your books"). */
     var yourBooks by mutableStateOf<List<dev.jotnar.skald.data.books.Book>>(emptyList()); private set
     /** true hasta la primera carga completa (para no enseñar "nada aún" mientras llega). */
@@ -65,7 +74,8 @@ class HomeViewModel(
     private var lastLoad = 0L
 
     /** Al entrar en Inicio: primera carga, o recarga silenciosa si han pasado 20 s (el progreso cambia al escuchar). */
-    fun show(s: HomeSources) {
+    fun show(s: HomeSources, withSuggestions: Boolean = false) {
+        suggest = withSuggestions
         val changed = s != sources
         sources = s
         if (changed || System.currentTimeMillis() - lastLoad > 20_000) load()
@@ -76,6 +86,7 @@ class HomeViewModel(
     private fun load() = viewModelScope.launch {
         val s = sources ?: return@launch
         lastLoad = System.currentTimeMillis()
+        if (suggest) loadSuggestions(s.server)
         val cont = async { if (s.abs) suspendRunCatching { books.continueListening() }.getOrDefault(emptyList()) else emptyList() }
         val last = async { history.load() }
         val played = async { if (s.server) suspendRunCatching { music.recentlyPlayed() }.getOrDefault(emptyList()) else emptyList() }
@@ -97,6 +108,18 @@ class HomeViewModel(
         warmUp(s)
     }
 
+    private var suggesting: Job? = null
+
+    /** Aparte de lo demás: con una biblioteca grande, pedir todas las canciones tarda. */
+    private fun loadSuggestions(server: Boolean) {
+        suggesting?.cancel()
+        if (!server) { suggestions = Suggestions(); return }
+        suggesting = viewModelScope.launch {
+            val songs = suspendRunCatching { music.songIndex(SUGGESTIONS_AGE) }.getOrNull() ?: return@launch
+            suggestions = withContext(Dispatchers.Default) { suggest(songs, System.currentTimeMillis(), LocalDate.now().toEpochDay()) }
+        }
+    }
+
     /**
      * Una vez por arranque, en segundo plano: pide las bibliotecas completas para que la copia sin
      * conexión esté al día aunque no se haya abierto cada pestaña.
@@ -112,3 +135,6 @@ class HomeViewModel(
 
     private companion object { var warmed = false }
 }
+
+/** Cada cuánto se vuelven a pedir las canciones para las recomendaciones. */
+const val SUGGESTIONS_AGE = 60 * 60_000L

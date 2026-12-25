@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui
 
+import androidx.compose.foundation.layout.size
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
@@ -103,6 +104,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object DownloadsKey : NavKey
 @Serializable data class PlaylistKey(val id: String) : NavKey
 @Serializable data class SmartListKey(val id: String) : NavKey
+/** Un mix de Inicio: sus canciones se vuelven a calcular en su pantalla. */
+@Serializable data class MixKey(val id: String, val title: String, val subtitle: String, val cover: String?) : NavKey
 @Serializable data object ReplayKey : NavKey
 @Serializable data object ReplayStoryKey : NavKey
 /** Teléfono: una fila de la pestaña Música (Artists, Albums, Songs…). */
@@ -240,6 +243,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                                 onAlbum = { open(AlbumKey(it)) }, onBook = { open(BookKey(it)) }, onPodcast = { open(PodcastKey(it)) },
                                 onBooksTab = { selectTab(2) }, onMusicTab = { selectTab(1) },
                                 onSettings = { backStack.add(SettingsKey) }, onReplay = { backStack.add(ReplayKey) },
+                                onMix = { open(MixKey(it.id, it.title, it.subtitle, it.cover)) },
                                 contentPadding = padding,
                                 update = update, onDismissUpdate = dismissUpdate,
                             )
@@ -318,6 +322,30 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                 val vm = viewModel(key = "smart" + key.id) { dev.jotnar.skald.ui.smart.SmartListViewModel(graph.music, graph.smart, key.id) }
                 dev.jotnar.skald.ui.smart.SmartListScreen(vm, onBack = back, onEdit = { open(SmartEditKey(it, isNew = false)) },
                     onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini)
+            }
+            entry<MixKey> { key ->
+                val day = java.time.LocalDate.now().toEpochDay()
+                val vm = viewModel(key = "mix" + key.id + day) {
+                    dev.jotnar.skald.ui.smart.SmartListViewModel(
+                        graph.music, graph.smart, key.id,
+                        preset = dev.jotnar.skald.data.smart.SmartList(id = key.id, name = key.title),
+                        fixed = { fresh ->
+                            val songs = graph.music.songIndex(if (fresh) 0 else dev.jotnar.skald.ui.home.SUGGESTIONS_AGE)
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                dev.jotnar.skald.data.music.suggest(songs, System.currentTimeMillis(), day).mixes.firstOrNull { it.id == key.id }?.tracks.orEmpty()
+                            }
+                        },
+                        subtitle = key.subtitle,
+                    )
+                }
+                dev.jotnar.skald.ui.smart.SmartListScreen(
+                    vm, onBack = back, onEdit = {}, onAlbum = { open(AlbumKey(it)) }, onArtist = { open(ArtistKey(it)) }, bottomBar = mini,
+                    header = { m ->
+                        androidx.compose.foundation.layout.Box(m, contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            dev.jotnar.skald.ui.components.Cover(key.cover, androidx.compose.ui.Modifier.size(180.dp), androidx.compose.foundation.shape.RoundedCornerShape(32.dp))
+                        }
+                    },
+                )
             }
             entry<SmartEditKey> { key ->
                 dev.jotnar.skald.ui.smart.SmartEditScreen(key.list, key.isNew, onClose = back) { id ->

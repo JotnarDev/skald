@@ -943,4 +943,14 @@
     <string name="next_card">Tarjeta siguiente</string>
     <string name="back_to_player">Volver al reproductor</string>
     <string name="open_item">Abrir</string>
+    <string name="made_for_you">Hecho para ti</string>
+    <string name="albums_to_discover">Álbumes por descubrir</string>
+    <string name="because_you_listen">Porque escuchas %1$s</string>
+    <string name="mix_discover">Descubrimiento</string>
+    <string name="mix_discover_sub">Casi sin escuchar</string>
+    <string name="mix_daily">Mix diario %1$d</string>
+    <string name="mix_unheard">Sin estrenar</string>
+    <string name="mix_unheard_sub">Esperan su primera escucha</string>
+    <string name="mix_forgotten_sub">Te encantaban</string>
+    <string name="mix_repeat_sub">Lo que no paras de poner</string>
 </resources>
