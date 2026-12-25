@@ -28,9 +28,10 @@ use subsonic::{Client, Error, Song};
 slint::include_modules!();
 
 const GAINS: [&str; 3] = ["no", "track", "album"];
-/// Carátulas decodificadas que se guardan en memoria (256 px: unos 32 MB).
-const COVER_LIMIT: usize = 128;
-const COVER_SIZE: u32 = 256;
+/// Memoria para imágenes ya reducidas a su tamaño en pantalla.
+const COVER_BUDGET: usize = 96 * 1024 * 1024;
+/// Lo mínimo que se pide al servidor, aunque se vaya a ver más pequeño.
+const COVER_SIZE: u32 = 300;
 const PLAYER_COVER_SIZE: u32 = 640;
 
 type Pixels = SharedPixelBuffer<Rgba8Pixel>;
@@ -107,6 +108,7 @@ struct State {
     listened: f64,
     covers: HashMap<String, Image>,
     cover_order: VecDeque<String>,
+    cover_bytes: usize,
     pending: HashSet<String>,
     http_confirmed: String,
     mini_large: bool,
@@ -157,9 +159,18 @@ fn background<T: Send + 'static>(
     });
 }
 
-fn decode(bytes: &[u8]) -> Option<Pixels> {
-    let image = image::load_from_memory(bytes).ok()?.into_rgba8();
-    Some(Pixels::clone_from_slice(image.as_raw(), image.width(), image.height()))
+fn pixels(image: &image::RgbaImage) -> Pixels {
+    Pixels::clone_from_slice(image.as_raw(), image.width(), image.height())
+}
+
+/// El dibujado por software reduce saltándose píxeles: cada imagen se remuestrea antes, con un buen
+/// filtro, al tamaño exacto en que se verá. `side` > 0 la recorta en cuadrado; < 0 es una altura y
+/// conserva la proporción (logos).
+fn scaled(image: &image::DynamicImage, side: i32) -> Pixels {
+    use image::imageops::FilterType::Lanczos3;
+    let size = side.unsigned_abs().clamp(16, 1600);
+    let resized = if side < 0 { image.resize(size * 6, size, Lanczos3) } else { image.resize_to_fill(size, size, Lanczos3) };
+    pixels(&resized.into_rgba8())
 }
 
 /// Color de acento a partir de la carátula: la media de sus píxeles, pesando más los saturados.
@@ -308,6 +319,7 @@ impl App {
             state.albums_loading = false;
             state.covers.clear();
             state.cover_order.clear();
+            state.cover_bytes = 0;
             state.pending.clear();
             state.config.server.clear();
             state.config.user.clear();
@@ -408,33 +420,39 @@ impl App {
     }
 
     /// Carátula desde la caché; si falta, la pide y la vista se repinta al llegar.
-    fn art(&self, id: &str) -> Image {
+    fn art(&self, id: &str, side: i32) -> Image {
         if id.is_empty() {
             return Image::default();
         }
-        if let Some(image) = self.state.borrow().covers.get(id) {
+        let key = format!("{side}|{id}");
+        if let Some(image) = self.state.borrow().covers.get(&key) {
             return image.clone();
         }
         let source = self.cover_source(id);
         let mut state = self.state.borrow_mut();
-        if state.pending.insert(id.to_string()) {
-            let _ = self.fetch.send((state.session, source, id.to_string()));
+        if state.pending.insert(key.clone()) {
+            let _ = self.fetch.send((state.session, source, key));
         }
         Image::default()
     }
 
-    fn store_cover(&self, id: String, pixels: Option<Pixels>) {
+    fn store_cover(&self, key: String, pixels: Option<Pixels>) {
         {
             let mut state = self.state.borrow_mut();
             // Si falló, se queda una imagen vacía para no pedirla sin parar.
+            let size = |i: &Image| (i.size().width * i.size().height * 4) as usize;
             let image = pixels.map(Image::from_rgba8).unwrap_or_default();
-            state.covers.insert(id.clone(), image);
-            state.cover_order.push_back(id);
-            while state.cover_order.len() > COVER_LIMIT {
-                if let Some(old) = state.cover_order.pop_front() {
-                    state.covers.remove(&old);
-                    state.pending.remove(&old);
+            state.cover_bytes += size(&image);
+            if let Some(old) = state.covers.insert(key.clone(), image) {
+                state.cover_bytes -= size(&old);
+            }
+            state.cover_order.push_back(key);
+            while state.cover_bytes > COVER_BUDGET {
+                let Some(old) = state.cover_order.pop_front() else { break };
+                if let Some(image) = state.covers.remove(&old) {
+                    state.cover_bytes -= size(&image);
                 }
+                state.pending.remove(&old);
             }
         }
         self.main.set_cover_generation(self.main.get_cover_generation().wrapping_add(1));
@@ -751,9 +769,18 @@ impl App {
             state.cover_ticket += 1;
             (state.cover_ticket, state.session)
         };
+        // Una por ventana y en el orden de `each_player`: principal, barra mini, carátula y libro.
+        let shown = [
+            (self.main.window(), 64.0),
+            (self.bar.window(), 80.0),
+            (self.cover.window(), 320.0),
+            (self.book.window(), 88.0),
+        ];
+        let sides = shown.map(|(window, side): (&slint::Window, f32)| (side * window.scale_factor()).round() as i32);
         std::thread::spawn(move || {
             let result = source.cover(&cover, PLAYER_COVER_SIZE).and_then(|bytes| {
-                let pixels = decode(&bytes)?;
+                let image = image::load_from_memory(&bytes).ok()?;
+                let images = sides.map(|side| scaled(&image, side));
                 // Para el sistema (MPRIS): un archivo local, nunca la URL del servidor.
                 let file = config::cache_dir().and_then(|dir| {
                     std::fs::create_dir_all(&dir).ok()?;
@@ -761,7 +788,7 @@ impl App {
                     std::fs::write(&path, &bytes).ok()?;
                     Some(path)
                 });
-                Some((pixels, file))
+                Some((images, file))
             });
             let _ = slint::invoke_from_event_loop(move || {
                 with_app(|app| {
@@ -769,21 +796,22 @@ impl App {
                         let state = app.state.borrow();
                         state.cover_ticket == ticket && state.session == session
                     };
-                    let Some((pixels, file)) = result.filter(|_| current) else { return };
+                    let Some((images, file)) = result.filter(|_| current) else { return };
                     if let Some(media) = app.state.borrow_mut().media.as_mut() {
                         media.song(&meta[0], &meta[1], &meta[2], 0.0, file.as_deref());
                     }
-                    app.paint(pixels);
+                    app.paint(images);
                 })
             });
         });
     }
 
-    fn paint(&self, pixels: Pixels) {
-        let tone = accent(&pixels);
-        let image = Image::from_rgba8(pixels);
+    fn paint(&self, images: [Pixels; 4]) {
+        let tone = accent(&images[2]);
+        let images = images.map(Image::from_rgba8);
+        let window = std::cell::Cell::new(0);
         self.each_player(|player, theme| {
-            player.set_cover(image.clone());
+            player.set_cover(images[window.replace(window.get() + 1)].clone());
             let (hue, strength) = tone.unwrap_or((55.0, 0.6));
             let saturation = 0.25 + 0.3 * strength;
             theme.set_accent(slint::Color::from_hsva(hue, saturation, 0.88, 1.0));
@@ -848,19 +876,23 @@ fn cover_workers() -> mpsc::Sender<(u64, Source, String)> {
         std::thread::spawn(move || {
             loop {
                 let job = receiver.lock().ok().and_then(|r| r.recv().ok());
-                let Some((session, source, id)) = job else {
+                let Some((session, source, key)) = job else {
                     return;
                 };
+                let (side, id) = key.split_once('|').unwrap_or(("300", &key));
+                let side: i32 = side.parse().unwrap_or(300);
                 let plain = id
                     .strip_prefix("abs:")
                     .or_else(|| id.strip_prefix("url:"))
                     .or_else(|| id.strip_prefix("dl:"))
                     .unwrap_or(&id);
-                let pixels = source.cover(plain, COVER_SIZE).and_then(|b| decode(&b));
+                let asked = side.unsigned_abs().max(COVER_SIZE);
+                let image = source.cover(plain, asked).and_then(|b| image::load_from_memory(&b).ok());
+                let pixels = image.map(|i| scaled(&i, side));
                 let _ = slint::invoke_from_event_loop(move || {
                     with_app(|app| {
                         if app.state.borrow().session == session {
-                            app.store_cover(id, pixels);
+                            app.store_cover(key, pixels);
                         }
                     })
                 });
@@ -1030,9 +1062,9 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         })
     });
-    ui.on_art(|id, _generation| {
+    ui.on_art(|id, _generation, side| {
         let mut image = Image::default();
-        with_app(|a| image = a.art(&id));
+        with_app(|a| image = a.art(&id, side));
         image
     });
 

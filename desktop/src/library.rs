@@ -397,7 +397,12 @@ impl App {
                     } else {
                         (&r.year).into()
                     },
-                    cover: r.cover_url.as_ref().map(|u| format!("url:{u}")).unwrap_or_default().into(),
+                    cover: r
+                        .cover_url
+                        .as_ref()
+                        .map(|u| format!("url:{}", u.replace("front-250", "front-500")))
+                        .unwrap_or_default()
+                        .into(),
                 })
                 .collect();
             let similar: Vec<Album> =
@@ -733,6 +738,7 @@ impl App {
             // Las imágenes que fallaron se vuelven a pedir.
             state.covers.clear();
             state.cover_order.clear();
+            state.cover_bytes = 0;
             state.pending.clear();
             state.config.clone()
         };

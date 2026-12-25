@@ -152,7 +152,7 @@ export component ArtistPage inherits ScrollView {
     in property <image> photo;
     in property <image> logo;
     in property <int> cover-generation;
-    pure callback art(string, int) -> image;
+    pure callback art(string, int, int) -> image;
     callback play-top(bool);
     callback mix();
     callback favourite();
@@ -172,7 +172,11 @@ export component ArtistPage inherits ScrollView {
             }
             VerticalLayout {
                 width: max(200px, root.visible-width - 272px); alignment: center; spacing: 8px;
-                if root.logo.width > 0: Image { height: 80px; source: root.logo; image-fit: contain; horizontal-alignment: left; }
+                // El logo ya viene a su tamaño en píxeles: se dibuja uno a uno.
+                if root.logo.width > 0: HorizontalLayout {
+                    alignment: start;
+                    Image { width: root.logo.width * 1phx; height: root.logo.height * 1phx; source: root.logo; }
+                }
                 if root.logo.width == 0: Label { text: root.data.name; font-size: 40px; font-weight: 800; }
                 if root.data.line != "": Label { text: root.data.line; color: Theme.muted; }
                 if root.data.genres != "": Label { text: root.data.genres; color: Theme.accent; font-size: 13px; }
@@ -200,7 +204,7 @@ export component ArtistPage inherits ScrollView {
         VerticalLayout {
             for row in root.albums: HorizontalLayout {
                 spacing: 16px; alignment: start; padding-bottom: 16px;
-                for album in row.albums: AlbumCard { album: album; art: root.art(album.cover, root.cover-generation); clicked => { root.open(album); } }
+                for album in row.albums: AlbumCard { album: album; art: root.art(album.cover, root.cover-generation, 184px / 1phx); clicked => { root.open(album); } }
             }
         }
         if root.data.discography != "": Label { text: root.data.discography; font-size: 22px; font-weight: 700; }
@@ -208,14 +212,14 @@ export component ArtistPage inherits ScrollView {
         VerticalLayout {
             for row in root.missing: HorizontalLayout {
                 spacing: 16px; alignment: start; padding-bottom: 16px;
-                for album in row.albums: AlbumCard { album: album; art: root.art(album.cover, root.cover-generation); clicked => { root.open(album); } }
+                for album in row.albums: AlbumCard { album: album; art: root.art(album.cover, root.cover-generation, 184px / 1phx); clicked => { root.open(album); } }
             }
         }
         if root.similar.length > 0: Label { text: @tr("Fans also like"); font-size: 22px; font-weight: 700; }
         VerticalLayout {
             for row in root.similar: HorizontalLayout {
                 spacing: 16px; alignment: start; padding-bottom: 16px;
-                for artist in row.albums: AlbumCard { album: artist; art: root.art(artist.cover, root.cover-generation); clicked => { root.open(artist); } }
+                for artist in row.albums: AlbumCard { album: artist; art: root.art(artist.cover, root.cover-generation, 184px / 1phx); clicked => { root.open(artist); } }
             }
         }
     }
@@ -227,7 +231,7 @@ export component SectionsPage inherits ScrollView {
     in property <[Track]> songs;
     in property <string> note;
     in property <int> cover-generation;
-    pure callback art(string, int) -> image;
+    pure callback art(string, int, int) -> image;
     callback play(int);
     callback song-favourite(int);
     callback song-menu(int, length, length);
@@ -241,7 +245,7 @@ export component SectionsPage inherits ScrollView {
             if section.title != "": Label { text: section.title; font-size: 22px; font-weight: 700; }
             HorizontalLayout {
                 spacing: 16px; alignment: start;
-                for album in section.albums: AlbumCard { album: album; art: root.art(album.cover, root.cover-generation); clicked => { root.open(album); } }
+                for album in section.albums: AlbumCard { album: album; art: root.art(album.cover, root.cover-generation, 184px / 1phx); clicked => { root.open(album); } }
             }
         }
         if root.songs.length > 0: Label { text: @tr("Songs"); font-size: 22px; font-weight: 700; }

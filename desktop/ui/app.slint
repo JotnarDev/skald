@@ -222,7 +222,7 @@ export component AppWindow inherits Window {
     callback sort-changed(int);
     callback translate-toggled(bool);
     callback save-options();
-    pure callback art(string, int) -> image;
+    pure callback art(string, int, int) -> image;
     callback connect();
     callback disconnect();
     callback connect-abs-now();
@@ -325,7 +325,7 @@ export component AppWindow inherits Window {
                         for album[i] in row.albums: AlbumCard {
                             x: i * 200px; y: 0;
                             album: album;
-                            art: root.art(album.cover, root.cover-generation);
+                            art: root.art(album.cover, root.cover-generation, 184px / 1phx);
                             clicked => { root.open-album(album); }
                         }
                     }
@@ -368,7 +368,7 @@ export component AppWindow inherits Window {
                     songs: root.page == "search" ? root.tracks : [];
                     note: root.busy ? @tr("Loading…") : root.notice >= 1 && root.notice <= 3 ? @tr("Can't reach the server.") : root.sections-note;
                     cover-generation: root.cover-generation;
-                    art(id, g) => { return root.art(id, g); }
+                    art(id, g, px) => { return root.art(id, g, px); }
                     open(a) => { root.open-album(a); }
                     play(i) => { root.play-track(i); }
                     song-favourite(i) => { root.song-favourite(i); }
@@ -383,10 +383,10 @@ export component AppWindow inherits Window {
                 albums: root.artist-albums;
                 missing: root.artist-missing;
                 similar: root.artist-similar;
-                photo: root.art(root.artist-page.photo, root.cover-generation);
-                logo: root.art(root.artist-page.logo, root.cover-generation);
+                photo: root.art(root.artist-page.photo, root.cover-generation, 200px / 1phx);
+                logo: root.art(root.artist-page.logo, root.cover-generation, -80px / 1phx);
                 cover-generation: root.cover-generation;
-                art(id, g) => { return root.art(id, g); }
+                art(id, g, px) => { return root.art(id, g, px); }
                 play-top(shuffle) => { root.play-all(shuffle); }
                 mix => { root.artist-mix(); }
                 favourite => { root.artist-favourite(); }
@@ -410,7 +410,7 @@ export component AppWindow inherits Window {
                         width: 232px; spacing: 10px; alignment: start;
                         Rectangle {
                             width: 232px; height: 232px; border-radius: 24px; clip: true; background: Theme.raised;
-                            Image { width: 100%; height: 100%; source: root.art(root.album.cover, root.cover-generation); image-fit: cover; }
+                            Image { width: 100%; height: 100%; source: root.art(root.album.cover, root.cover-generation, 232px / 1phx); image-fit: cover; }
                             if root.album.cover == "": Icon { commands: Icons.music; width: 72px; height: 72px; color: Theme.muted; }
                         }
                         Text { text: root.album.title; color: Theme.text; font-size: 22px; font-weight: 700; wrap: word-wrap; }
