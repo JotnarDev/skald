@@ -117,6 +117,19 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
         return out
     }
 
+    /** Las series de una biblioteca. Un libro puede estar en varias. */
+    suspend fun series(libraryId: String): List<ASeries> {
+        val out = mutableListOf<ASeries>()
+        var page = 0
+        while (true) {
+            val p = get(ASeriesPage.serializer(), "api/libraries/$libraryId/series", "sort" to "name", "limit" to "200", "page" to "$page") ?: break
+            out += p.results
+            if (p.results.size < 200 || out.size >= p.total) break
+            page++
+        }
+        return out
+    }
+
     suspend fun item(id: String): AItem? = get(AItem.serializer(), "api/items/$id", "expanded" to "1")
 
     /** Estantes de la portada de una biblioteca (los mismos que enseña la web de Audiobookshelf). */

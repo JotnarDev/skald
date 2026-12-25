@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.jotnar.skald.data.books.BookSeries
 import dev.jotnar.skald.data.books.Book
 import dev.jotnar.skald.data.books.BookDetail
 import dev.jotnar.skald.data.books.BookRepository
@@ -82,8 +83,11 @@ class BooksViewModel(private val repo: BookRepository, settings: SettingsStore) 
     var sort by mutableStateOf(BookSort.Recent)
     var continueItems by mutableStateOf<List<Book>>(emptyList()); private set
     var refreshing by mutableStateOf(false); private set
+    /** Null mientras no se haya pedido: solo hace falta al abrir "Series". Vacía si no se pudo. */
+    var series by mutableStateOf<List<BookSeries>?>(null); private set
     init { load() }
-    fun refresh() { refreshing = true; load() }
+    fun refresh() { refreshing = true; load(); if (series != null) loadSeries() }
+    fun loadSeries() = viewModelScope.launch { series = suspendRunCatching { repo.series() }.getOrDefault(emptyList()) }
     fun load() = viewModelScope.launch {
         if (!refreshing) books = Loadable.Loading
         val cont = async { suspendRunCatching { repo.continueListening() }.getOrDefault(emptyList()) }

@@ -305,6 +305,7 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
     val player = LocalPlayer.current
     LaunchedEffect(connected) { if (connected) vm.load() }
     var series by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(series, connected) { if (series && connected) vm.loadSeries() }
     val list = rememberLazyListState()
     val scroll by remember { derivedStateOf { if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 900f } }
     val hero = vm.continueItems.firstOrNull()
@@ -351,12 +352,14 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
                     is Loadable.Failed -> item(key = "failed") { ErrorMessage(state.message, onRetry = vm::refresh, modifier = Modifier.padding(top = 40.dp)) }
                     is Loadable.Ready -> {
                         val books = state.value.filter { it.matches(vm.filter) }.sortedFor(vm.sort)
-                        if (series) {
-                            val groups = books.filter { !it.series.isNullOrBlank() }.groupBy { it.series!!.substringBefore(" #").trim() }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
-                            groups.forEach { (name, l) ->
-                                item(key = "series:$name") {
+                        val seriesList = vm.series
+                        if (series && seriesList == null) item(key = "seriesloading") { CenteredLoading(Modifier.padding(top = 60.dp)) }
+                        else if (series) {
+                            val groups = dev.jotnar.skald.data.books.groupBySeries(state.value, seriesList.orEmpty())
+                            groups.forEach { (s, l) ->
+                                item(key = "series:${s.id}") {
                                     Column(Modifier.padding(top = 22.dp)) {
-                                        RdH2(name, action = "${l.size}")
+                                        RdH2(s.name, action = "${l.size}")
                                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
                                             items(l, key = { it.id }) { b -> BookCover(b, 116.dp) { onBook(b.id) } }
                                         }

@@ -325,11 +325,14 @@ private fun CompactHeader(cover: String?, title: String, sub: String, onBack: ()
 private fun PlayerHero(cover: String?, label: String, onClose: () -> Unit, onMore: () -> Unit, drag: DragClose, modifier: Modifier) {
     val m = MaterialTheme.motionScheme
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().clipToBounds().dragToClose(drag, onClose)) {
-        // Tablet en vertical: la portada llena todo el hueco (con 520 dp quedaba una franja arriba).
-        val height = if (maxWidth >= 600.dp) maxOf(520.dp, maxHeight) else 520.dp
+        // La portada llena todo el hueco (con 520 dp fijos quedaba una franja arriba en pantallas altas y
+        // en el panel lateral). En huecos más bajos sigue midiendo 520 dp y se corta por arriba.
+        val height = maxOf(520.dp, maxHeight)
         AnimatedContent(cover, transitionSpec = { fadeIn(m.slowEffectsSpec()) togetherWith fadeOut(m.slowEffectsSpec()) }, label = "hero", modifier = Modifier.align(Alignment.BottomCenter).sharedPlayerCover()) { url ->
             RdHeroImage(url, height, height - 190.dp, placeholder = Icons.Rounded.MusicNote)
         }
+        // Con la portada hasta arriba, una clara dejaba sin leer la hora, la batería y de dónde suena.
+        Box(Modifier.fillMaxWidth().height(132.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))))
         Row(Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             RdScrimButton(Icons.Rounded.KeyboardArrowDown, str(R.string.close), onClose)
             Text(label, style = rd(13, 600), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,

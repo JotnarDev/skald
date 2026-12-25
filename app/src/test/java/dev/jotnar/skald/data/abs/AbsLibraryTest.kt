@@ -142,6 +142,14 @@ class AbsLibraryTest {
         assertEquals("salt", r.url.queryParameter("q"))
     }
 
+    @Test fun seriesKeepsTheServersBookOrder() = runTest {
+        respond("""{"results":[{"id":"s1","name":"Discworld","books":[{"id":"three","media":{}},{"id":"eight","media":{}}]}],"total":1}""")
+        val s = lib.series("lb").single()
+        assertEquals("Discworld", s.name)
+        assertEquals(listOf("three", "eight"), s.books.map { it.id })
+        assertEquals("/abs/api/libraries/lb/series", server.takeRequest().url.encodedPath)
+    }
+
     @Test fun localSessionMatchesServerUrls() = runTest {
         // La descarga se arma desde la ficha; sus URLs deben ser las mismas que da el servidor al reproducir.
         respond("""{"id":"b1","mediaType":"book","media":{"metadata":{"title":"Book","authorName":"Ann"},"duration":60,

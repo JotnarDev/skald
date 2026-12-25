@@ -10,6 +10,7 @@ import dev.jotnar.skald.data.abs.AbsAuth
 import dev.jotnar.skald.data.abs.AbsClient
 import dev.jotnar.skald.data.abs.AbsLibrary
 import dev.jotnar.skald.data.abs.AItem
+import dev.jotnar.skald.data.abs.ASeries
 import dev.jotnar.skald.data.cache.DiskCache
 import dev.jotnar.skald.data.music.matches
 import kotlinx.serialization.builtins.ListSerializer
@@ -110,6 +111,13 @@ class BookRepository(
         }
         val p = progress.await()
         items.map { l.toBook(it, p) }
+    }
+
+    suspend fun series(): List<BookSeries> {
+        val l = lib() ?: return emptyList()
+        return cache.fetch(SOURCE, ck(l, "series"), ListSerializer(ASeries.serializer())) {
+            l.libraries().filter { it.mediaType == "book" }.flatMap { l.series(it.id) }
+        }.map { s -> BookSeries(s.id, s.name, s.books.map { it.id }) }
     }
 
     suspend fun podcasts(): List<Podcast> {

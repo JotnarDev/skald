@@ -60,3 +60,27 @@ data class Bookmark(val timeSec: Double, val title: String, val createdAt: Long)
     val isPodcast: Boolean,
 )
 @Serializable data class SessionTrack(val index: Int, val startOffsetSec: Double, val durationSec: Double, val url: String, val title: String?)
+
+/** Una serie y sus libros, en orden. */
+data class BookSeries(val id: String, val name: String, val bookIds: List<String>)
+
+/**
+ * Las series que tienen alguno de [books], cada una con los suyos en orden. Sin la lista del servidor
+ * se sacan del texto de cada libro ("Discworld #8, City Watch #1"); es peor, porque un nombre con
+ * comas se parte.
+ */
+fun groupBySeries(books: List<Book>, series: List<BookSeries>): List<Pair<BookSeries, List<Book>>> {
+    val byId = books.associateBy { it.id }
+    return series.ifEmpty { seriesFromNames(books) }
+        .mapNotNull { s -> s.bookIds.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let { s to it } }
+        .sortedBy { it.first.name.lowercase() }
+}
+
+private fun seriesFromNames(books: List<Book>): List<BookSeries> = books
+    .flatMap { b -> b.series?.split(", ").orEmpty().map { Triple(it.substringBeforeLast(" #").trim(), it.substringAfterLast(" #", ""), b) } }
+    .groupBy { it.first }
+    .map { (name, entries) ->
+        // "1-3" (un tomo con varios) va donde el 1; sin número, al final.
+        val sorted = entries.sortedWith(compareBy({ it.second.substringBefore('-').toDoubleOrNull() ?: Double.MAX_VALUE }, { it.third.title.lowercase() }))
+        BookSeries(name, name, sorted.map { it.third.id }.distinct())
+    }

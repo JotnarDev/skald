@@ -9,6 +9,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class AItemsPage(val results: List<AItem> = emptyList(), val total: Int = 0)
 @Serializable data class AInProgress(val libraryItems: List<AItem> = emptyList())
+@Serializable data class ASeriesPage(val results: List<ASeries> = emptyList(), val total: Int = 0)
+/** Una serie con sus libros, ya en orden de número. */
+@Serializable data class ASeries(val id: String, val name: String = "", val books: List<ASeriesBook> = emptyList())
+@Serializable data class ASeriesBook(val id: String)
 
 @Serializable data class AItem(
     val id: String,
