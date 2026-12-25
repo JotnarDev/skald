@@ -1,5 +1,6 @@
 package dev.jotnar.skald.data.books
 
+import dev.jotnar.skald.data.cache.savedOnly
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
@@ -85,16 +86,18 @@ class BookRepository(
      */
     private suspend fun freshProgress(l: AbsLibrary): Map<String, Progress> {
         val server = suspendRunCatching { cache.fetch(SOURCE, ck(l, "progress"), progressSer) { l.progress() } }.getOrDefault(progressCache)
+        // Solo para pintar lo guardado: lo pendiente se ve encima, pero ni se envía ni se descarta.
+        val saved = savedOnly()
         val waiting = pending.all()
         val merged = server.toMutableMap()
         for (p in waiting) {
             val key = AbsLibrary.key(p.itemId, p.episodeId)
             val known = server[key]
             if (known == null || known.updatedAt < p.at) {
-                val ok = SOURCE !in cache.offline.value && suspendRunCatching { l.patchProgress(p.itemId, p.episodeId, p.currentSec, p.durationSec) }.isSuccess
+                val ok = !saved && SOURCE !in cache.offline.value && suspendRunCatching { l.patchProgress(p.itemId, p.episodeId, p.currentSec, p.durationSec) }.isSuccess
                 if (ok) pending.remove(p)
                 merged[key] = Progress(p.currentSec, if (p.durationSec > 0) p.currentSec / p.durationSec else 0.0, false, p.at)
-            } else pending.remove(p) // otro dispositivo guardó algo más nuevo
+            } else if (!saved) pending.remove(p) // otro dispositivo guardó algo más nuevo
         }
         progressCache = merged
         return merged

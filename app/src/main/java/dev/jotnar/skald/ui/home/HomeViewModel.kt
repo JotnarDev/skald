@@ -1,5 +1,9 @@
 package dev.jotnar.skald.ui.home
 
+import dev.jotnar.skald.data.books.Book
+import kotlinx.coroutines.coroutineScope
+import dev.jotnar.skald.data.music.SongMeta
+import dev.jotnar.skald.data.cache.SavedOnly
 import dev.jotnar.skald.data.music.Suggestions
 import dev.jotnar.skald.data.music.suggest
 import java.time.LocalDate
@@ -86,7 +90,24 @@ class HomeViewModel(
     private fun load() = viewModelScope.launch {
         val s = sources ?: return@launch
         lastLoad = System.currentTimeMillis()
+        // Al abrir, primero lo guardado: esperar al servidor dejaba Inicio en blanco varios segundos.
+        if (loading) showSaved(s)
+        apply(content(s))
+        loading = false
+        refreshing = false
+        // Las canciones, cuando lo demás ya está: con una biblioteca grande tardan.
         if (suggest) loadSuggestions(s.server)
+        warmUp(s)
+    }
+
+    private class Content(
+        val continueItems: List<ContinueItem>, val yourBooks: List<Book>, val recentlyPlayed: List<Album>,
+        val recentlyAdded: List<Album>, val newEpisodes: List<InProgress>,
+    ) {
+        val isEmpty get() = continueItems.isEmpty() && recentlyPlayed.isEmpty() && recentlyAdded.isEmpty() && newEpisodes.isEmpty()
+    }
+
+    private suspend fun content(s: HomeSources): Content = coroutineScope {
         val cont = async { if (s.abs) suspendRunCatching { books.continueListening() }.getOrDefault(emptyList()) else emptyList() }
         val last = async { history.load() }
         val played = async { if (s.server) suspendRunCatching { music.recentlyPlayed() }.getOrDefault(emptyList()) else emptyList() }
@@ -97,26 +118,45 @@ class HomeViewModel(
             val id = lm.current?.id ?: return@takeIf false
             if (id.startsWith(LOCAL)) s.local else s.server
         }
-        continueItems = (cont.await().filter { it.book != null || it.episode != null }.map { ContinueItem.Spoken(it) } +
-            listOfNotNull(lastMusic?.let { ContinueItem.Music(it) })).sortedByDescending { it.at }.take(12)
-        yourBooks = cont.await().mapNotNull { it.book }
-        recentlyPlayed = played.await()
-        recentlyAdded = added.await()
-        newEpisodes = eps.await()
-        loading = false
-        refreshing = false
-        warmUp(s)
+        Content(
+            (cont.await().filter { it.book != null || it.episode != null }.map { ContinueItem.Spoken(it) } +
+                listOfNotNull(lastMusic?.let { ContinueItem.Music(it) })).sortedByDescending { it.at }.take(12),
+            cont.await().mapNotNull { it.book }, played.await(), added.await(), eps.await(),
+        )
     }
+
+    private fun apply(c: Content) {
+        continueItems = c.continueItems
+        yourBooks = c.yourBooks
+        recentlyPlayed = c.recentlyPlayed
+        recentlyAdded = c.recentlyAdded
+        newEpisodes = c.newEpisodes
+    }
+
+    private suspend fun showSaved(s: HomeSources) = withContext(SavedOnly) {
+        val saved = content(s)
+        if (!saved.isEmpty) {
+            apply(saved)
+            loading = false
+        }
+        if (suggest && s.server) viewModelScope.launch(SavedOnly) {
+            val songs = suspendRunCatching { music.songIndex() }.getOrNull() ?: return@launch
+            val from = suggestionsFrom(songs)
+            if (suggestions == Suggestions()) suggestions = from
+        }
+    }
+
+    private suspend fun suggestionsFrom(songs: List<SongMeta>) =
+        withContext(Dispatchers.Default) { suggest(songs, System.currentTimeMillis(), LocalDate.now().toEpochDay()) }
 
     private var suggesting: Job? = null
 
-    /** Aparte de lo demás: con una biblioteca grande, pedir todas las canciones tarda. */
     private fun loadSuggestions(server: Boolean) {
         suggesting?.cancel()
         if (!server) { suggestions = Suggestions(); return }
         suggesting = viewModelScope.launch {
-            val songs = suspendRunCatching { music.songIndex(SUGGESTIONS_AGE) }.getOrNull() ?: return@launch
-            suggestions = withContext(Dispatchers.Default) { suggest(songs, System.currentTimeMillis(), LocalDate.now().toEpochDay()) }
+            val songs = suspendRunCatching { music.songIndex(SUGGESTIONS_AGE, fromDisk = true) }.getOrNull() ?: return@launch
+            suggestions = suggestionsFrom(songs)
         }
     }
 
@@ -136,5 +176,5 @@ class HomeViewModel(
     private companion object { var warmed = false }
 }
 
-/** Cada cuánto se vuelven a pedir las canciones para las recomendaciones. */
-const val SUGGESTIONS_AGE = 60 * 60_000L
+/** Cada cuánto se vuelven a pedir las canciones para las recomendaciones: cambian por días. */
+const val SUGGESTIONS_AGE = 24 * 60 * 60_000L

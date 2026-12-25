@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.music
 
+import kotlinx.coroutines.withContext
+import dev.jotnar.skald.data.cache.SavedOnly
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
@@ -67,7 +69,15 @@ class LibraryViewModel(private val repo: MusicRepository) : ViewModel() {
     fun refresh() { refreshing = true; load(true) }
 
     private fun load(refresh: Boolean) = viewModelScope.launch {
-        if (!refresh) { albums = Loadable.Loading; artists = Loadable.Loading }
+        if (!refresh) {
+            albums = Loadable.Loading; artists = Loadable.Loading
+            // Lo guardado, al momento; lo del servidor llega encima.
+            withContext(SavedOnly) {
+                suspendRunCatching { repo.albums(filter, includeLocal) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { albums = Loadable.Ready(it) }
+                suspendRunCatching { repo.artists(filter, includeLocal) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { artists = Loadable.Ready(it) }
+                suspendRunCatching { repo.playlists() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { playlists = Loadable.Ready(it) }
+            }
+        }
         albums = suspendRunCatching { Loadable.Ready(repo.albums(filter, includeLocal, refresh)) }.getOrElse { Loadable.Failed(it.friendly()) }
         artists = suspendRunCatching { Loadable.Ready(repo.artists(filter, includeLocal)) }.getOrElse { Loadable.Failed(it.friendly()) }
         loadPlaylists()

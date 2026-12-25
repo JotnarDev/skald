@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.music
 
+import dev.jotnar.skald.data.cache.NothingSaved
+import dev.jotnar.skald.data.cache.savedOnly
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
@@ -86,9 +88,17 @@ class MusicRepository(
         origins.map { o -> async { pick(cached(o, refresh)) } }.flatMap { it.await() }
     }
 
-    private suspend fun cached(origin: Origin, refresh: Boolean): Pair<List<Album>, List<Artist>> = mutex.withLock {
-        cache[origin]?.takeIf { !refresh }?.let { return it }
-        val fresh = coroutineScope {
+    private suspend fun cached(origin: Origin, refresh: Boolean): Pair<List<Album>, List<Artist>> {
+        // Lo guardado no espera a quien esté pidiendo al servidor, ni se queda en memoria: si no, ya no
+        // se volvería a pedir.
+        if (savedOnly()) return cache[origin] ?: fetchLibrary(origin)
+        return mutex.withLock {
+            cache[origin]?.takeIf { !refresh } ?: fetchLibrary(origin).also { cache = cache + (origin to it) }
+        }
+    }
+
+    private suspend fun fetchLibrary(origin: Origin): Pair<List<Album>, List<Artist>> =
+        coroutineScope {
             when (origin) {
                 Origin.Server -> {
                     val s = server()!!
@@ -99,9 +109,6 @@ class MusicRepository(
                 Origin.Local -> { val a = async { local.albums() }; val r = async { local.artists() }; a.await() to r.await() }
             }
         }
-        cache = cache + (origin to fresh)
-        fresh
-    }
 
     suspend fun album(id: String): AlbumDetail? = when (originOf(id)) {
         Origin.Server -> server()?.let { s ->
@@ -263,14 +270,23 @@ class MusicRepository(
     /**
      * Todas las canciones del servidor con reproducciones, fechas y estrellas. Se piden de nuevo si la
      * copia tiene más de [maxAgeMs] (las reproducciones cambian); sin conexión, la guardada.
+     * Con [fromDisk] esa edad vale también para la copia del disco, de un arranque anterior: con una
+     * biblioteca grande son muchas peticiones.
      */
-    suspend fun songIndex(maxAgeMs: Long = 10 * 60_000L): List<SongMeta> = songsMutex.withLock {
-        val s = server() ?: return@withLock emptyList()
+    suspend fun songIndex(maxAgeMs: Long = 10 * 60_000L, fromDisk: Boolean = false): List<SongMeta> {
+        val s = server() ?: return emptyList()
         val from = key(s, "songindex")
-        songs?.takeIf { it.first == from && System.currentTimeMillis() - it.second < maxAgeMs }?.let { return@withLock it.third }
-        val list = disk.fetch(SOURCE, from, kotlinx.serialization.builtins.ListSerializer(SongMeta.serializer())) { s.allSongs() }
-        songs = Triple(from, System.currentTimeMillis(), list)
-        list
+        val serializer = kotlinx.serialization.builtins.ListSerializer(SongMeta.serializer())
+        if (savedOnly()) return songs?.takeIf { it.first == from }?.third ?: disk.get(from, serializer) ?: throw NothingSaved()
+        return songsMutex.withLock {
+            songs?.takeIf { it.first == from && System.currentTimeMillis() - it.second < maxAgeMs }?.let { return@withLock it.third }
+            if (fromDisk) disk.savedAt(from)?.takeIf { System.currentTimeMillis() - it < maxAgeMs }?.let { at ->
+                disk.get(from, serializer)?.let { songs = Triple(from, at, it); return@withLock it }
+            }
+            val list = disk.fetch(SOURCE, from, serializer) { s.allSongs() }
+            songs = Triple(from, System.currentTimeMillis(), list)
+            list
+        }
     }
 
     /** Lo que el usuario acaba de cambiar (favorita, estrellas) se ve ya en las listas, sin esperar al índice. */

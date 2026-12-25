@@ -1,5 +1,7 @@
 package dev.jotnar.skald.core.net
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import dev.jotnar.skald.core.suspendRunCatching
 import android.content.Context
 import android.net.ConnectivityManager
@@ -105,7 +107,14 @@ class ServerRoutes(raw: OkHttpClient, private val scope: CoroutineScope) : Inter
             val (hp, ap) = coroutineScope {
                 val h = async { probe(r.home) }
                 val a = r.away?.let { async { probe(it) } }
-                h.await() to a?.await()
+                val home = h.await()
+                // Si la de casa responde ya está decidido: no se espera a la de fuera, que en casa
+                // puede tardar en fallar.
+                if (home.ok) _routes.update { m ->
+                    val cur = m[id]?.takeIf { it.home == r.home && it.away == r.away } ?: return@update m
+                    m + (id to cur.copy(homeProbe = home, using = choose(cur.mode, true, cur.awayProbe?.ok, cur.away != null, cur.using)))
+                }
+                home to a?.await()
             }
             synchronized(lastCheck) { lastCheck[id] = System.currentTimeMillis() }
             _routes.update { m ->
@@ -147,7 +156,8 @@ class ServerRoutes(raw: OkHttpClient, private val scope: CoroutineScope) : Inter
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val (id, route) = routeFor(request.url) ?: return chain.proceed(request)
+        val (id, found) = routeFor(request.url) ?: return chain.proceed(request)
+        val route = settled(id, found)
         val started = System.currentTimeMillis()
         try {
             return chain.proceed(rewrite(request, route))
@@ -159,6 +169,16 @@ class ServerRoutes(raw: OkHttpClient, private val scope: CoroutineScope) : Inter
             if (now.using == route.using) throw e
             return chain.proceed(rewrite(request, now))
         }
+    }
+
+    /**
+     * Recién abierta la app aún no se sabe cuál responde. Sin esperar, fuera de casa las primeras
+     * peticiones iban a la de casa y se quedaban colgadas hasta agotar la conexión (10 s).
+     */
+    private fun settled(id: String, route: Route): Route {
+        if (route.mode != AddressMode.Auto || route.away == null || route.homeProbe != null) return route
+        runBlocking { withTimeoutOrNull(PROBE_TIMEOUT_MS + 1_000) { _routes.first { it[id]?.homeProbe != null } } }
+        return _routes.value[id] ?: route
     }
 
     private fun routeFor(url: HttpUrl): Pair<String, Route>? {

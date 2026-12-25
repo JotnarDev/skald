@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.books
 
+import kotlinx.coroutines.withContext
+import dev.jotnar.skald.data.cache.SavedOnly
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.R
 import dev.jotnar.skald.core.suspendRunCatching
@@ -89,7 +91,13 @@ class BooksViewModel(private val repo: BookRepository, settings: SettingsStore) 
     fun refresh() { refreshing = true; load(); if (series != null) loadSeries() }
     fun loadSeries() = viewModelScope.launch { series = suspendRunCatching { repo.series() }.getOrDefault(emptyList()) }
     fun load() = viewModelScope.launch {
-        if (!refreshing) books = Loadable.Loading
+        if (!refreshing) {
+            books = Loadable.Loading
+            withContext(SavedOnly) {
+                suspendRunCatching { repo.books() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { books = Loadable.Ready(it) }
+                suspendRunCatching { repo.continueListening() }.getOrNull()?.let { continueItems = it.mapNotNull(InProgress::book) }
+            }
+        }
         val cont = async { suspendRunCatching { repo.continueListening() }.getOrDefault(emptyList()) }
         books = suspendRunCatching { Loadable.Ready(repo.books()) }.getOrElse { Loadable.Failed(it.friendly()) }
         continueItems = cont.await().mapNotNull(InProgress::book)
@@ -106,7 +114,13 @@ class PodcastsViewModel(private val repo: BookRepository, settings: SettingsStor
     init { load() }
     fun refresh() { refreshing = true; load() }
     fun load() = viewModelScope.launch {
-        if (!refreshing) podcasts = Loadable.Loading
+        if (!refreshing) {
+            podcasts = Loadable.Loading
+            withContext(SavedOnly) {
+                suspendRunCatching { repo.podcasts() }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { podcasts = Loadable.Ready(it) }
+                suspendRunCatching { repo.continueListening() }.getOrNull()?.let { c -> continueItems = c.filter { it.podcast != null && it.episode != null } }
+            }
+        }
         val cont = async { suspendRunCatching { repo.continueListening() }.getOrDefault(emptyList()) }
         podcasts = suspendRunCatching { Loadable.Ready(repo.podcasts()) }.getOrElse { Loadable.Failed(it.friendly()) }
         continueItems = cont.await().filter { it.podcast != null && it.episode != null }

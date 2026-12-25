@@ -1,5 +1,7 @@
 package dev.jotnar.skald.data.cache
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlin.coroutines.CoroutineContext
 import dev.jotnar.skald.core.suspendRunCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +28,9 @@ class DiskCache(private val dir: File, private val json: Json) {
         return File(dir, "$name.json")
     }
 
+    /** Cuándo se guardó (ms), o null si no hay copia. */
+    suspend fun savedAt(key: String): Long? = withContext(Dispatchers.IO) { file(key).lastModified().takeIf { it > 0 } }
+
     suspend fun <T> get(key: String, s: KSerializer<T>): T? = withContext(Dispatchers.IO) {
         suspendRunCatching { json.decodeFromString(s, file(key).readText()) }.getOrNull()
     }
@@ -43,7 +48,9 @@ class DiskCache(private val dir: File, private val json: Json) {
      * Pide al servidor y guarda la respuesta; si falla, devuelve la copia guardada (y marca [source]
      * como sin conexión). Sin copia, el error sigue su camino.
      */
-    suspend fun <T> fetch(source: String, key: String, s: KSerializer<T>, load: suspend () -> T): T = try {
+    suspend fun <T> fetch(source: String, key: String, s: KSerializer<T>, load: suspend () -> T): T = if (savedOnly()) {
+        get(key, s) ?: throw NothingSaved()
+    } else try {
         load().also { put(key, s, it); _offline.update { set -> set - source } }
     } catch (e: CancellationException) {
         throw e
@@ -58,3 +65,17 @@ class DiskCache(private val dir: File, private val json: Json) {
     /** Al cerrar sesión: la copia tiene datos personales (títulos, progreso). */
     suspend fun clear() = withContext(Dispatchers.IO) { dir.deleteRecursively(); _offline.value = emptySet() }
 }
+
+/**
+ * Con `withContext(SavedOnly)`, nada va al servidor: se devuelve lo guardado. Para pintar una pantalla
+ * al momento y pedir lo nuevo después.
+ */
+object SavedOnly : CoroutineContext.Element, CoroutineContext.Key<SavedOnly> {
+    override val key: CoroutineContext.Key<*> get() = this
+}
+
+suspend fun savedOnly() = currentCoroutineContext()[SavedOnly] != null
+
+/** Se pidió [SavedOnly] y no hay copia. */
+class NothingSaved : Exception()
+

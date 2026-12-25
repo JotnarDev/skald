@@ -330,7 +330,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         graph.music, graph.smart, key.id,
                         preset = dev.jotnar.skald.data.smart.SmartList(id = key.id, name = key.title),
                         fixed = { fresh ->
-                            val songs = graph.music.songIndex(if (fresh) 0 else dev.jotnar.skald.ui.home.SUGGESTIONS_AGE)
+                            val songs = graph.music.songIndex(if (fresh) 0 else dev.jotnar.skald.ui.home.SUGGESTIONS_AGE, fromDisk = !fresh)
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                                 dev.jotnar.skald.data.music.suggest(songs, System.currentTimeMillis(), day).mixes.firstOrNull { it.id == key.id }?.tracks.orEmpty()
                             }

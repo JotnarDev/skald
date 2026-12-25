@@ -14,6 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -76,6 +77,32 @@ class ServerRoutesTest {
         home.close() // se sale de casa a mitad de uso
         assertEquals("away", get("/rest/getAlbum?id=1"))
         assertEquals(Which.Away, routes.routes.value["srv"]!!.using)
+    }
+
+    /** Milisegundos que tarda la primera petición nada más abrir, sin haber probado aún las direcciones. */
+    private fun firstRequest(homeUrl: String, awayUrl: String, expected: String): Long {
+        val start = System.nanoTime()
+        routes.set("srv", homeUrl, awayUrl, AddressMode.Auto)
+        val r = client.newCall(Request.Builder().url(homeUrl + "rest/ping.view").build()).execute().use { it.body.string() }
+        assertEquals(expected, r)
+        return (System.nanoTime() - start) / 1_000_000
+    }
+
+    @Test fun firstRequestAwayFromHomeDoesNotHangOnTheHomeAddress() {
+        // Como una IP de casa vista desde fuera: nunca contesta.
+        java.net.ServerSocket(0).use { silent ->
+            val ms = firstRequest("http://127.0.0.1:${silent.localPort}/", away.url("/").toString(), "away")
+            println("primera petición fuera de casa: $ms ms")
+            assertTrue("tardó $ms ms", ms < 4_500)
+        }
+    }
+
+    @Test fun firstRequestAtHomeDoesNotWaitForTheAwayAddress() {
+        java.net.ServerSocket(0).use { silent ->
+            val ms = firstRequest(home.url("/").toString(), "http://127.0.0.1:${silent.localPort}/", "home")
+            println("primera petición en casa: $ms ms")
+            assertTrue("tardó $ms ms", ms < 1_500)
+        }
     }
 
     @Test fun pinnedAwayIgnoresHome() {
