@@ -15,8 +15,8 @@ android {
         applicationId = "dev.jotnar.skald"
         minSdk = 28
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.7.4"
+        versionCode = 14
+        versionName = "0.7.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
