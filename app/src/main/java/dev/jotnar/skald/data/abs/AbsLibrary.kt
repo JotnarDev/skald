@@ -194,6 +194,7 @@ class AbsLibrary(val account: AbsAccount, private val http: OkHttpClient, privat
         cover = coverUrl(i.id), durationSec = i.media.duration,
         progress = progress[key(i.id, null)],
         addedAt = i.addedAt,
+        size = i.media.size,
     )
 
     fun toBookDetail(i: AItem, progress: Map<String, Progress>) =

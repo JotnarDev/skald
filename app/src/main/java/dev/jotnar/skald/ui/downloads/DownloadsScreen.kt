@@ -82,6 +82,9 @@ fun DownloadsScreen(
     onBack: () -> Unit,
     onOpen: (DownloadGroup) -> Unit,
     bottomBar: @Composable () -> Unit,
+    /** Null donde no se ofrece (TV, o sin servidores). */
+    library: dev.jotnar.skald.data.downloads.LibraryDownload? = null,
+    wifiOnly: Boolean = false,
 ) {
     val groups by downloads.groups.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -109,6 +112,10 @@ fun DownloadsScreen(
                         modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
                 }
                 item(key = "storage") { StorageCard(storage, header = false) }
+                if (library != null) item(key = "library") {
+                    val pending by downloads.pending.collectAsStateWithLifecycle()
+                    LibraryDownloadRow(library, pending, wifiOnly)
+                }
                 if (groups.isEmpty()) item(key = "empty") {
                     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Rounded.DownloadForOffline, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)

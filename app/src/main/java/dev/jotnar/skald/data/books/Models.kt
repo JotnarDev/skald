@@ -16,6 +16,8 @@ import kotlinx.serialization.Serializable
     val progress: Progress?,
     /** Cuándo se añadió a la biblioteca (ms). */
     val addedAt: Long = 0,
+    /** Bytes de sus archivos (0 si el servidor no lo dice). */
+    val size: Long = 0,
 )
 
 @Serializable data class Chapter(val index: Int, val startSec: Double, val endSec: Double, val title: String)
@@ -74,6 +76,19 @@ fun groupBySeries(books: List<Book>, series: List<BookSeries>): List<Pair<BookSe
     return series.ifEmpty { seriesFromNames(books) }
         .mapNotNull { s -> s.bookIds.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let { s to it } }
         .sortedBy { it.first.name.lowercase() }
+}
+
+/** El número de [book] dentro de la serie [name] ("Nombre #3" en el texto de series); null si no lo dice. */
+fun seriesNumber(book: Book, name: String): String? = book.series?.split(", ")
+    ?.firstOrNull { it.substringBeforeLast(" #").trim() == name }
+    ?.substringAfterLast(" #", "")?.takeIf { it.isNotBlank() }
+
+/** Por dónde seguir una serie (posición y libro): el que está a medias; si no, el primero sin terminar. */
+fun nextInSeries(books: List<Book>): Pair<Int, Book>? {
+    val indexed = books.withIndex()
+    val next = indexed.firstOrNull { (_, b) -> b.progress?.let { !it.finished && it.fraction > 0.0 } == true }
+        ?: indexed.firstOrNull { (_, b) -> b.progress?.finished != true }
+    return next?.let { it.index to it.value }
 }
 
 private fun seriesFromNames(books: List<Book>): List<BookSeries> = books

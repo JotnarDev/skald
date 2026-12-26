@@ -124,4 +124,6 @@ data class SongInfo(
     val added: Long? = null,
     val year: Int? = null,
     val genre: String? = null,
+    /** Bytes del archivo, para calcular cuánto ocupa descargarlo. */
+    val size: Long? = null,
 )

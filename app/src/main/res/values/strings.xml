@@ -960,4 +960,34 @@
     <string name="car_view_auto">Automatic</string>
     <string name="car_view_grid">Grid</string>
     <string name="car_view_list">List</string>
+    <string name="download_whole_library">Download whole library</string>
+    <string name="songs_and_size">Songs: %1$d · %2$s</string>
+    <string name="books_and_size">Books: %1$d · %2$s</string>
+    <string name="free_on_this_phone">Free on this phone: %1$s</string>
+    <string name="it_doesnt_fit_on_this_phone">It doesn\'t fit on this phone</string>
+    <string name="only_over_wifi_as_set">Only over Wi-Fi, as set in Settings</string>
+    <string name="podcasts_are_not_included">Podcasts aren\'t included: they have their own auto-download</string>
+    <string name="everything_is_already_downloaded">Everything is already downloaded</string>
+    <string name="preparing_books">Preparing books: %1$d of %2$d</string>
+    <string name="files_left_in_the_queue">Files left in the queue: %1$d</string>
+    <string name="books_that_couldnt_be_prepared">Books that couldn\'t be prepared: %1$d</string>
+    <string name="download_everything">Download</string>
+    <string name="player_cover">Player cover</string>
+    <string name="player_cover_how">Fill crops it; Whole shows it complete, square or tall</string>
+    <string name="cover_fill">Fill</string>
+    <string name="cover_whole">Whole</string>
+    <string name="series_view">Series</string>
+    <string name="series_view_how">How your audiobook series look</string>
+    <string name="series_grid">Stacks</string>
+    <string name="series_fan">Fan</string>
+    <string name="continue_book_n">Continue book %1$s</string>
+    <string name="start_book_n">Start book %1$s</string>
+    <plurals name="series_books">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
+    <plurals name="series_finished">
+        <item quantity="one">%d finished</item>
+        <item quantity="other">%d finished</item>
+    </plurals>
 </resources>

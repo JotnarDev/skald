@@ -94,6 +94,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class ArtistKey(val id: String) : NavKey
 @Serializable data object NowPlayingKey : NavKey
 @Serializable data class BookKey(val id: String) : NavKey
+@Serializable data class SeriesKey(val id: String) : NavKey
 @Serializable data class PodcastKey(val id: String) : NavKey
 @Serializable data object QueueKey : NavKey
 @Serializable data object EqKey : NavKey
@@ -174,8 +175,11 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     val slideUp = NavDisplay.transitionSpec { sheetUp() } + NavDisplay.popTransitionSpec { sheetDown() } +
         NavDisplay.predictivePopTransitionSpec { _ -> sheetDown() }
 
+    val playerCover by graph.settings.playerCover.collectAsStateWithLifecycle(dev.jotnar.skald.data.settings.PlayerCover.Fill)
+
     // Teléfono: toda la app toma los colores de lo que suena (lienzo §17).
     val baseDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    androidx.compose.runtime.CompositionLocalProvider(dev.jotnar.skald.ui.rd.LocalPlayerCover provides playerCover) {
     dev.jotnar.skald.ui.theme.CoverTheme(player.current?.cover.takeIf { phone }, dark = baseDark, style = com.materialkolor.PaletteStyle.TonalSpot) {
     androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f).fillMaxHeight()) {
@@ -291,7 +295,10 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         )
                     },
                     books = { padding ->
-                        if (phone) signInAgain { dev.jotnar.skald.ui.rd.RdBooksTab(booksVm, absConnected, offline.isNotEmpty(), onBook = { open(BookKey(it)) }, contentPadding = padding) }
+                        if (phone) signInAgain {
+                            val seriesView by graph.settings.seriesView.collectAsStateWithLifecycle(dev.jotnar.skald.data.settings.SeriesView.Grid)
+                            dev.jotnar.skald.ui.rd.RdBooksTab(booksVm, absConnected, offline.isNotEmpty(), onBook = { open(BookKey(it)) }, contentPadding = padding, seriesView = seriesView, onSeries = { open(SeriesKey(it)) })
+                        }
                         else signInAgain { BooksScreen(booksVm, absConnected, onBook = { open(BookKey(it)) }, contentPadding = padding) }
                     },
                     podcasts = { padding ->
@@ -300,6 +307,10 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         } else signInAgain { PodcastsScreen(podcastsVm, absConnected, onPodcast = { open(PodcastKey(it)) }, contentPadding = padding) }
                     },
                 )
+            }
+            entry<SeriesKey> { key ->
+                val vm = viewModel(key = "series:" + key.id) { BooksViewModel(graph.books, graph.settings) }
+                dev.jotnar.skald.ui.rd.RdSeries(vm, key.id, onBack = back, onBook = { open(BookKey(it)) }, bar = detailBar)
             }
             entry<BookKey> { key ->
                 val vm = viewModel(key = key.id) { BookDetailViewModel(graph.books, graph.settings, key.id) }
@@ -414,6 +425,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         }
                     },
                     bottomBar = mini,
+                    library = graph.libraryDownload.takeIf { dev.jotnar.skald.ui.rd.isPhone() && ((server != null && sources.server) || (absLibrary != null && sources.audiobookshelf)) },
+                    wifiOnly = graph.settings.downloadWifiOnly.collectAsStateWithLifecycle(true).value,
                 )
             }
             entry<MusicListKey> { key ->
@@ -562,6 +575,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
     }
     }
     androidx.activity.compose.BackHandler(wide && sidePlayer) { sidePlayer = false }
+    }
     }
 }
 

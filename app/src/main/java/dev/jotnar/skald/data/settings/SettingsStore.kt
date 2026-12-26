@@ -84,6 +84,12 @@ enum class CarView(val style: Int?) {
     List(androidx.media3.session.MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
 }
 
+/** Cómo se ve la portada en el reproductor: llenando el hueco (recorta) o entera, sea cuadrada o vertical. */
+enum class PlayerCover { Fill, Whole }
+
+/** Cómo se ven las series de libros: cuadrícula de pilas o un abanico ancho por serie. */
+enum class SeriesView { Grid, Fan }
+
 /** Qué bibliotecas de Audiobookshelf mostrar. */
 data class AbsShow(val books: Boolean = true, val podcasts: Boolean = true)
 
@@ -133,6 +139,8 @@ class SettingsStore(private val context: Context) {
         val showTranslation = booleanPreferencesKey("show_translation")
         val artistLogos = booleanPreferencesKey("artist_logos")
         val carView = stringPreferencesKey("car_view")
+        val playerCover = stringPreferencesKey("player_cover")
+        val seriesView = stringPreferencesKey("series_view")
         val updateCheck = booleanPreferencesKey("update_check")
         val updateCheckedAt = longPreferencesKey("update_checked_at")
         val updateLatest = stringPreferencesKey("update_latest")
@@ -163,6 +171,12 @@ class SettingsStore(private val context: Context) {
     val carView: Flow<CarView> = context.settingsStore.data.map { p -> CarView.entries.firstOrNull { it.name == p[K.carView] } ?: CarView.Auto }.distinctUntilChanged()
 
     suspend fun setCarView(v: CarView) { context.settingsStore.edit { it[K.carView] = v.name } }
+
+    val playerCover: Flow<PlayerCover> = context.settingsStore.data.map { p -> PlayerCover.entries.firstOrNull { it.name == p[K.playerCover] } ?: PlayerCover.Fill }.distinctUntilChanged()
+    suspend fun setPlayerCover(v: PlayerCover) { context.settingsStore.edit { it[K.playerCover] = v.name } }
+
+    val seriesView: Flow<SeriesView> = context.settingsStore.data.map { p -> SeriesView.entries.firstOrNull { it.name == p[K.seriesView] } ?: SeriesView.Grid }.distinctUntilChanged()
+    suspend fun setSeriesView(v: SeriesView) { context.settingsStore.edit { it[K.seriesView] = v.name } }
 
     /** Dirección de Music Tags (vacío = el servidor de Navidrome, puerto 4541). */
     val taggerUrl: Flow<String> = context.settingsStore.data.map { it[K.taggerUrl] ?: "" }.distinctUntilChanged()

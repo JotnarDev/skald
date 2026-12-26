@@ -190,7 +190,7 @@ class SubsonicMusicSource(
                 out += SongMeta(
                     s.toTrack(), starred = s.starred != null, rating = s.userRating ?: 0, plays = s.playCount ?: 0,
                     lastPlayed = s.played?.let(::isoMillis), added = s.created?.let(::isoMillis), year = s.year?.takeIf { it > 0 },
-                    genre = s.genre?.takeIf { it.isNotBlank() },
+                    genre = s.genre?.takeIf { it.isNotBlank() }, size = s.size,
                 )
             }
             if (r.song.size < page) break

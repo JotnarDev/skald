@@ -78,8 +78,12 @@ import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Image
 import dev.jotnar.skald.data.settings.CarView
+import dev.jotnar.skald.data.settings.PlayerCover
+import dev.jotnar.skald.data.settings.SeriesView
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Palette
@@ -361,6 +365,26 @@ fun SettingsScreen(
                 SwitchRow(Icons.Outlined.Palette, str(R.string.colours_from_cover_art), str(R.string.the_player_albums_and_artists_take), cover) { scope.launch { graph.settings.setCoverColors(it) } }
                 SwitchRow(Icons.Outlined.Contrast, str(R.string.pure_black), str(R.string.black_background_for_oled_screens), musicPrefs.pureBlack) { on -> setMusic { it.copy(pureBlack = on) } }
                 if (dev.jotnar.skald.ui.rd.isPhone()) {
+                    val playerCover by graph.settings.playerCover.collectAsStateWithLifecycle(initialValue = PlayerCover.Fill)
+                    SettingRow(Icons.Outlined.Fullscreen, str(R.string.player_cover), str(R.string.player_cover_how))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        PlayerCover.entries.forEachIndexed { i, v ->
+                            SegmentedButton(
+                                selected = playerCover == v, onClick = { scope.launch { graph.settings.setPlayerCover(v) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, PlayerCover.entries.size),
+                            ) { Text(str(when (v) { PlayerCover.Fill -> R.string.cover_fill; PlayerCover.Whole -> R.string.cover_whole })) }
+                        }
+                    }
+                    val seriesView by graph.settings.seriesView.collectAsStateWithLifecycle(initialValue = SeriesView.Grid)
+                    SettingRow(Icons.Outlined.CollectionsBookmark, str(R.string.series_view), str(R.string.series_view_how))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        SeriesView.entries.forEachIndexed { i, v ->
+                            SegmentedButton(
+                                selected = seriesView == v, onClick = { scope.launch { graph.settings.setSeriesView(v) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, SeriesView.entries.size),
+                            ) { Text(str(when (v) { SeriesView.Grid -> R.string.series_grid; SeriesView.Fan -> R.string.series_fan })) }
+                        }
+                    }
                     val carView by graph.settings.carView.collectAsStateWithLifecycle(initialValue = CarView.Auto)
                     SettingRow(Icons.Outlined.DirectionsCar, str(R.string.car_view), str(R.string.car_view_how_android_auto_shows))
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {

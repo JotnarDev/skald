@@ -26,6 +26,7 @@ import kotlinx.serialization.Serializable
     val metadata: AMetadata = AMetadata(),
     val coverPath: String? = null,
     val duration: Double = 0.0,
+    val size: Long = 0,
     val numChapters: Int = 0,
     val numEpisodes: Int = 0,
     val chapters: List<AChapter> = emptyList(),

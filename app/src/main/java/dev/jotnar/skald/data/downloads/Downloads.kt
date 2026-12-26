@@ -29,6 +29,7 @@ import dev.jotnar.skald.playback.SkaldDownloadService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -105,6 +106,9 @@ data class DownloadGroup(
     val complete get() = done == total
 }
 
+/** Un archivo por encolar, con los datos que se guardan con él. */
+data class PlannedFile(val id: String, val uri: String, val meta: DownloadMeta)
+
 /** Espacio: descargas, caché de streaming (y su tope) y libre en el teléfono, en bytes. */
 data class Storage(val downloads: Long, val cache: Long, val cacheLimit: Long, val free: Long)
 
@@ -168,14 +172,45 @@ class Downloads(private val context: Context, upstream: DataSource.Factory, priv
     private val _completed = MutableStateFlow<Set<String>>(emptySet())
     /** Ids de los archivos ya descargados (canciones: su id), para la marca de cada fila. */
     val completed: StateFlow<Set<String>> = _completed
+    private val _pending = MutableStateFlow(0)
+    /** Archivos en cola o bajando (sin contar los fallidos). */
+    val pending: StateFlow<Int> = _pending
+
+    // El índice en memoria, solo en el hilo principal: releerlo entero en cada cambio no aguanta una
+    // biblioteca completa (miles de archivos).
+    private val entries = LinkedHashMap<String, Pair<Download, DownloadMeta>>()
+    private val dirty = Channel<Unit>(Channel.CONFLATED)
+    /** Altas de [addAll] que aún no han vuelto del gestor, para que cancelar también las alcance. */
+    private val queuing = mutableSetOf<String>()
+    /** Ya descargados que [addAll] volvió a encolar solo para apuntar otro grupo: cancelar no los borra. */
+    private val relabelled = mutableSetOf<String>()
+    /** Borrados mientras aún se leía el índice, para que la lectura no los resucite. */
+    private var goneWhileLoading: MutableSet<String>? = mutableSetOf()
 
     init {
         manager.addListener(object : DownloadManager.Listener {
-            override fun onDownloadChanged(m: DownloadManager, d: Download, e: Exception?) = refresh()
-            override fun onDownloadRemoved(m: DownloadManager, d: Download) = refresh()
-            override fun onInitialized(m: DownloadManager) = refresh()
+            override fun onDownloadChanged(m: DownloadManager, d: Download, e: Exception?) = note(d)
+            override fun onDownloadRemoved(m: DownloadManager, d: Download) {
+                entries.remove(d.request.id)
+                goneWhileLoading?.add(d.request.id)
+                dirty.trySend(Unit)
+            }
         })
-        refresh()
+        scope.launch {
+            val saved = all()
+            // Lo que haya llegado mientras tanto es más nuevo que lo leído.
+            saved.forEach { if (it.first.request.id !in goneWhileLoading.orEmpty()) entries.putIfAbsent(it.first.request.id, it) }
+            goneWhileLoading = null
+            dirty.trySend(Unit)
+            // Una cola a medias (la app se cerró) no sigue sola: hay que volver a arrancar el servicio.
+            if (saved.any { it.first.state == Download.STATE_QUEUED || it.first.state == Download.STATE_DOWNLOADING }) startService()
+        }
+        scope.launch {
+            for (u in dirty) {
+                publish()
+                delay(300)
+            }
+        }
     }
 
     fun setWifiOnly(wifiOnly: Boolean) {
@@ -193,30 +228,96 @@ class Downloads(private val context: Context, upstream: DataSource.Factory, priv
         }
     }
 
-    /** Relee el índice de descargas; mientras algo se descarga, cada segundo (para el progreso). */
-    fun refresh() {
-        scope.launch {
-            val all = all()
-            _completed.value = all.filter { it.first.state == Download.STATE_COMPLETED }.map { it.first.request.id }.toSet()
-            _groups.value = all.flatMap { (d, meta) -> meta.memberships.map { (g, info) -> Triple(g, info, d to meta) } }
-                .groupBy { it.first }.map { (g, items) ->
-                    val sorted = items.sortedBy { it.second.position }
-                    val info = sorted.first().second
-                    val downloads = sorted.map { it.third.first }
-                    DownloadGroup(
-                        g, info.kind, info.title, info.subtitle, info.cover, info.openId,
-                        total = items.size,
-                        done = downloads.count { it.state == Download.STATE_COMPLETED },
-                        failed = downloads.count { it.state == Download.STATE_FAILED },
-                        bytes = downloads.sumOf { it.bytesDownloaded },
-                        progress = downloads.map { if (it.state == Download.STATE_COMPLETED) 100f else it.percentDownloaded.coerceAtLeast(0f) }.average().toFloat() / 100f,
-                        tracks = sorted.mapNotNull { it.third.second.track },
-                        session = sorted.firstNotNullOfOrNull { it.third.second.session },
-                        auto = info.auto,
-                    )
-                }.sortedBy { it.title.lowercase() }
-            val active = all.any { it.first.state == Download.STATE_DOWNLOADING || it.first.state == Download.STATE_QUEUED }
-            if (active && poll?.isActive != true) poll = scope.launch { while (true) { delay(1000); refresh(); if (manager.currentDownloads.isEmpty()) break } }
+    private fun note(d: Download) {
+        // Los datos no cambian con el progreso: solo se decodifican si son nuevos.
+        val meta = entries[d.request.id]?.takeIf { it.first.request.data.contentEquals(d.request.data) }?.second ?: decode(d) ?: return
+        entries[d.request.id] = d to meta
+        queuing.remove(d.request.id)
+        if (d.state == Download.STATE_COMPLETED) relabelled.remove(d.request.id)
+        dirty.trySend(Unit)
+    }
+
+    private fun decode(d: Download): DownloadMeta? =
+        suspendRunCatching { json.decodeFromString(DownloadMeta.serializer(), String(d.request.data)) }.getOrNull()
+
+    private suspend fun publish() {
+        val snapshot = entries.values.toList()
+        withContext(Dispatchers.Default) {
+            _completed.value = snapshot.filter { it.first.state == Download.STATE_COMPLETED }.map { it.first.request.id }.toSet()
+            _pending.value = snapshot.count { it.first.state != Download.STATE_COMPLETED && it.first.state != Download.STATE_FAILED && it.first.state != Download.STATE_REMOVING }
+            // Lo que se está borrando ya no está: con miles, tarda un rato en desaparecer del índice.
+            _groups.value = groupsOf(snapshot.filter { it.first.state != Download.STATE_REMOVING })
+        }
+        // El progreso no avisa solo: mientras algo baja, se mira cada segundo.
+        if (snapshot.any { it.first.state == Download.STATE_DOWNLOADING } && poll?.isActive != true) poll = scope.launch {
+            while (true) {
+                delay(1000)
+                val active = manager.currentDownloads.filter { it.state == Download.STATE_DOWNLOADING }
+                if (active.isEmpty()) break
+                active.forEach(::note)
+            }
+        }
+    }
+
+    private fun groupsOf(all: List<Pair<Download, DownloadMeta>>): List<DownloadGroup> =
+        all.flatMap { (d, meta) -> meta.memberships.map { (g, info) -> Triple(g, info, d to meta) } }
+            .groupBy { it.first }.map { (g, items) ->
+                val sorted = items.sortedBy { it.second.position }
+                val info = sorted.first().second
+                val downloads = sorted.map { it.third.first }
+                DownloadGroup(
+                    g, info.kind, info.title, info.subtitle, info.cover, info.openId,
+                    total = items.size,
+                    done = downloads.count { it.state == Download.STATE_COMPLETED },
+                    failed = downloads.count { it.state == Download.STATE_FAILED },
+                    bytes = downloads.sumOf { it.bytesDownloaded },
+                    progress = downloads.map { if (it.state == Download.STATE_COMPLETED) 100f else it.percentDownloaded.coerceAtLeast(0f) }.average().toFloat() / 100f,
+                    tracks = sorted.mapNotNull { it.third.second.track },
+                    session = sorted.firstNotNullOfOrNull { it.third.second.session },
+                    auto = info.auto,
+                )
+            }.sortedBy { it.title.lowercase() }
+
+    private fun startService() {
+        suspendRunCatching { DownloadService.start(context, SkaldDownloadService::class.java) }
+    }
+
+    private fun request(id: String, uri: String, meta: DownloadMeta) =
+        DownloadRequest.Builder(id, Uri.parse(uri)).setData(json.encodeToString(DownloadMeta.serializer(), meta).toByteArray()).build()
+
+    /**
+     * Muchos de golpe (toda la biblioteca); lo ya descargado o en cola solo apunta el grupo nuevo, y lo
+     * fallido se reintenta. Van directos al gestor y el servicio se arranca al final: con él en marcha,
+     * cada alta rehace la notificación. Devuelve cuántos encoló.
+     */
+    suspend fun addAll(files: List<PlannedFile>): Int {
+        val existing = all().associateBy { it.first.request.id }
+        var added = 0
+        try {
+            for (f in files) {
+                val old = existing[f.id]
+                // Si ya está en su grupo no se toca: volver a encolar lo descargado lo pondría al final de la cola.
+                val gone = old?.first?.state == Download.STATE_FAILED || old?.first?.state == Download.STATE_REMOVING
+                if (old != null && !gone && old.second.memberships.any { it.first == f.meta.group }) continue
+                val meta = old?.second?.with(f.meta.group, f.meta.memberships.first().second) ?: f.meta
+                if (old?.first?.state == Download.STATE_COMPLETED) relabelled += f.id else queuing += f.id
+                manager.addDownload(request(f.id, f.uri, meta))
+                if (++added % 100 == 0) delay(30) // en tandas, para no congelar la pantalla
+            }
+        } finally {
+            if (added > 0) startService() // también si se cancela a medias
+        }
+        return added
+    }
+
+    /** Quita de la cola todo lo que no ha terminado; lo descargado se queda. */
+    suspend fun cancelPending() {
+        val unfinished = entries.values.filter { it.first.state != Download.STATE_COMPLETED }.map { it.first.request.id }
+        val ids = withWholeBooks((queuing + unfinished - relabelled).toSet(), entries.keys)
+        queuing.clear()
+        ids.forEachIndexed { i, id ->
+            manager.removeDownload(id)
+            if (i % 100 == 99) delay(30)
         }
     }
 
@@ -225,7 +326,7 @@ class Downloads(private val context: Context, upstream: DataSource.Factory, priv
      * arrancarlo, y entonces se encola directamente en el gestor (sigue mientras viva el proceso).
      */
     private fun send(id: String, uri: String, meta: DownloadMeta) {
-        val request = DownloadRequest.Builder(id, Uri.parse(uri)).setData(json.encodeToString(DownloadMeta.serializer(), meta).toByteArray()).build()
+        val request = request(id, uri, meta)
         suspendRunCatching { DownloadService.sendAddDownload(context, SkaldDownloadService::class.java, request, false) }
             .onFailure { manager.addDownload(request) }
     }
@@ -266,16 +367,18 @@ class Downloads(private val context: Context, upstream: DataSource.Factory, priv
             addMember(t.id, t.uri, g, GroupInfo("playlist", p.playlist.name, subtitle, p.playlist.cover, p.playlist.id, i), track = t)
         }
         all().filter { (d, m) -> m.memberships.any { it.first == g } && d.request.id !in wanted }.forEach { (d, m) -> leave(d, m, g) }
-        refresh()
         return tracks.size
     }
 
     /** Libro o episodio: un archivo por pista de la sesión. [auto]: lo baja una regla de podcast. */
-    fun downloadSession(s: PlaybackSession, subtitle: String, auto: Boolean = false) {
+    fun downloadSession(s: PlaybackSession, subtitle: String, auto: Boolean = false) =
+        sessionFiles(s, subtitle, auto).forEach { send(it.id, it.uri, it.meta) }
+
+    fun sessionFiles(s: PlaybackSession, subtitle: String, auto: Boolean = false): List<PlannedFile> {
         val g = if (s.episodeId != null) episodeGroup(s.itemId, s.episodeId) else bookGroup(s.itemId)
         val kind = if (s.episodeId != null) "episode" else "book"
-        s.tracks.forEachIndexed { i, t ->
-            send("$g:${t.index}", t.url, DownloadMeta(g, kind, s.title, subtitle, s.cover, i, session = if (i == 0) s.copy(startSec = 0.0) else null, openId = s.itemId, auto = auto))
+        return s.tracks.mapIndexed { i, t ->
+            PlannedFile("$g:${t.index}", t.url, DownloadMeta(g, kind, s.title, subtitle, s.cover, i, session = if (i == 0) s.copy(startSec = 0.0) else null, openId = s.itemId, auto = auto))
         }
     }
 
@@ -300,6 +403,15 @@ class Downloads(private val context: Context, upstream: DataSource.Factory, priv
 
     companion object {
         private const val MB = 1024L * 1024L
+        /**
+         * Lo que hay que quitar al cancelar [cancelled]. Un libro o episodio a medias se quita entero: con
+         * solo los archivos ya bajados parecería completo (los ids son "<grupo>:<pista>").
+         */
+        internal fun withWholeBooks(cancelled: Set<String>, all: Set<String>): Set<String> {
+            val books = cancelled.filter { it.startsWith("book:") || it.startsWith("episode:") }.map { it.substringBeforeLast(':') }.toSet()
+            return cancelled + all.filter { it.substringBeforeLast(':') in books }
+        }
+
         fun albumGroup(albumId: String) = "album:$albumId"
         fun playlistGroup(playlistId: String) = "playlist:$playlistId"
         fun bookGroup(itemId: String) = "book:$itemId"

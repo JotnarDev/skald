@@ -43,6 +43,8 @@ import kotlinx.serialization.Serializable
     val duration: Int = 0,
     val coverArt: String? = null,
     val suffix: String? = null,
+    /** Bytes del archivo original. */
+    val size: Long? = null,
     /** Fecha en que se marcó como favorita (null = no lo es). */
     val starred: String? = null,
     val bitRate: Int? = null,

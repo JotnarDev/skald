@@ -123,6 +123,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import dev.jotnar.skald.data.settings.PlayerCover
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -320,6 +326,37 @@ private fun CompactHeader(cover: String?, title: String, sub: String, onBack: ()
     }
 }
 
+/** El ajuste "Portada del reproductor"; lo pone SkaldRoot para que esté leído antes de abrirlo. */
+val LocalPlayerCover = androidx.compose.runtime.compositionLocalOf { PlayerCover.Fill }
+
+/**
+ * La portada entera sobre ella misma desenfocada. El marco toma su forma (cuadrada o vertical), así
+ * las esquinas redondeadas van en la imagen y no en el hueco.
+ */
+@Composable
+private fun WholeCover(url: String?, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    var ratio by remember(url) { mutableFloatStateOf(1f) }
+    Box(Modifier.fillMaxSize()) {
+        if (url != null) AsyncImage(
+            // Pedida diminuta: ampliada ya sale borrosa también donde no hay desenfoque (antes de Android 12).
+            ImageRequest.Builder(LocalContext.current).data(url).size(48).build(), null,
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(32.dp), alpha = 0.5f,
+        )
+        Box(Modifier.fillMaxWidth().height(160.dp).align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(c.background.copy(alpha = 0f), c.background))))
+        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 64.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
+            val width = minOf(maxWidth, maxHeight * ratio)
+            Box(modifier.size(width, width / ratio).clip(RoundedCornerShape(20.dp)).background(c.s2), contentAlignment = Alignment.Center) {
+                if (url == null) Icon(Icons.Rounded.MusicNote, null, Modifier.size(96.dp), tint = c.onv)
+                else AsyncImage(
+                    url, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+                    onSuccess = { s -> s.painter.intrinsicSize.let { if (it.width > 0f && it.height > 0f) ratio = it.width / it.height } },
+                )
+            }
+        }
+    }
+}
+
 /** Portada a sangre con el degradado y la barra de arriba (cerrar · de dónde suena · ⋮). */
 @Composable
 private fun PlayerHero(cover: String?, label: String, onClose: () -> Unit, onMore: () -> Unit, drag: DragClose, modifier: Modifier) {
@@ -328,7 +365,12 @@ private fun PlayerHero(cover: String?, label: String, onClose: () -> Unit, onMor
         // La portada llena todo el hueco (con 520 dp fijos quedaba una franja arriba en pantallas altas y
         // en el panel lateral). En huecos más bajos sigue midiendo 520 dp y se corta por arriba.
         val height = maxOf(520.dp, maxHeight)
-        AnimatedContent(cover, transitionSpec = { fadeIn(m.slowEffectsSpec()) togetherWith fadeOut(m.slowEffectsSpec()) }, label = "hero", modifier = Modifier.align(Alignment.BottomCenter).sharedPlayerCover()) { url ->
+        if (LocalPlayerCover.current == PlayerCover.Whole) {
+            val shared = Modifier.sharedPlayerCover()
+            AnimatedContent(cover, transitionSpec = { fadeIn(m.slowEffectsSpec()) togetherWith fadeOut(m.slowEffectsSpec()) }, label = "whole", modifier = Modifier.fillMaxSize()) { url ->
+                WholeCover(url, shared)
+            }
+        } else AnimatedContent(cover, transitionSpec = { fadeIn(m.slowEffectsSpec()) togetherWith fadeOut(m.slowEffectsSpec()) }, label = "hero", modifier = Modifier.align(Alignment.BottomCenter).sharedPlayerCover()) { url ->
             RdHeroImage(url, height, height - 190.dp, placeholder = Icons.Rounded.MusicNote)
         }
         // Con la portada hasta arriba, una clara dejaba sin leer la hora, la batería y de dónde suena.

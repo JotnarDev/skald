@@ -2,6 +2,16 @@
 
 package dev.jotnar.skald.ui.rd
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import dev.jotnar.skald.l10n.plural
+import dev.jotnar.skald.data.settings.SeriesView
+import dev.jotnar.skald.data.books.seriesNumber
+import dev.jotnar.skald.data.books.nextInSeries
+import dev.jotnar.skald.data.books.groupBySeries
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
 import android.Manifest
@@ -299,7 +309,7 @@ fun RdSectionScreen(title: String, onBack: () -> Unit, bar: @Composable () -> Un
  * y la biblioteca en portadas de 116 × 174.
  */
 @Composable
-fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook: (String) -> Unit, contentPadding: PaddingValues) {
+fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook: (String) -> Unit, contentPadding: PaddingValues, seriesView: SeriesView, onSeries: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     val wideLib = rdWide()
     val player = LocalPlayer.current
@@ -343,7 +353,7 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
                     item(key = "none") { ErrorMessage(str(R.string.connect_audiobookshelf_in_settings_to_see_3), onRetry = null, modifier = Modifier.padding(top = 40.dp)) }
                     return@LazyColumn
                 }
-                if (hero != null) item(key = "hero") { ContinueBook(hero, vm.starting == hero.id, { onBook(hero.id) }) {
+                if (hero != null && !series) item(key = "hero") { ContinueBook(hero, vm.starting == hero.id, { onBook(hero.id) }) {
                     val playing = player.current?.absItemId == hero.id && player.current?.absEpisodeId == null
                     if (playing) player.toggle() else vm.start(hero.id, null) { s, speed -> player.playSession(s, speed) }
                 } }
@@ -355,15 +365,20 @@ fun RdBooksTab(vm: BooksViewModel, connected: Boolean, offline: Boolean, onBook:
                         val seriesList = vm.series
                         if (series && seriesList == null) item(key = "seriesloading") { CenteredLoading(Modifier.padding(top = 60.dp)) }
                         else if (series) {
-                            val groups = dev.jotnar.skald.data.books.groupBySeries(state.value, seriesList.orEmpty())
-                            groups.forEach { (s, l) ->
-                                item(key = "series:${s.id}") {
-                                    Column(Modifier.padding(top = 22.dp)) {
-                                        RdH2(s.name, action = "${l.size}")
-                                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                            items(l, key = { it.id }) { b -> BookCover(b, 116.dp) { onBook(b.id) } }
+                            val groups = groupBySeries(state.value, seriesList.orEmpty())
+                            val cols = when (seriesView) {
+                                SeriesView.Grid -> if (wideLib) 5 else 2
+                                SeriesView.Fan -> if (wideLib) 2 else 1
+                            }
+                            itemsIndexed(groups.chunked(cols), key = { _, row -> "series:${row.first().first.id}" }) { i, row ->
+                                Row(Modifier.padding(start = 20.dp, end = 20.dp, top = if (i == 0) 20.dp else 0.dp, bottom = 18.dp).rdEnter(i), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    row.forEach { (s, l) ->
+                                        Box(Modifier.weight(1f)) {
+                                            if (seriesView == SeriesView.Grid) SeriesStack(s.name, l) { onSeries(s.id) }
+                                            else SeriesFan(s.name, l) { onSeries(s.id) }
                                         }
                                     }
+                                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                             if (groups.isEmpty()) item(key = "noseries") { Text(str(R.string.none_of_your_books_is_part), style = rd(15), color = c.onv, modifier = Modifier.padding(20.dp)) }
@@ -407,6 +422,123 @@ private fun BookCover(b: Book, width: Dp?, onClick: () -> Unit) {
         Cover(b.cover, Modifier.fillMaxWidth().aspectRatio(116f / 174f), RoundedCornerShape(16.dp), Icons.Rounded.AutoStories)
         Text(b.title, style = rd(14, 650), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
         Text(bookState(b), style = rd(12), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+private fun seriesCount(books: List<Book>): String {
+    val done = books.count { it.progress?.finished == true }
+    return plural(R.plurals.series_books, books.size) + if (done > 0) " · " + plural(R.plurals.series_finished, done) else ""
+}
+
+/** Cuántos libros tiene la serie, sobre la portada de delante. */
+@Composable
+private fun CountBadge(n: Int, modifier: Modifier) {
+    Box(modifier.padding(8.dp).heightIn(min = 30.dp).widthIn(min = 30.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        Text("$n", style = rd(14, 750), color = Color.White)
+    }
+}
+
+/** Serie como pila: la portada del primero delante y hasta dos asomando por detrás. */
+@Composable
+private fun SeriesStack(name: String, books: List<Book>, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val scale by pressScale(source)
+    Column(Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = source, indication = null, onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            val step = 10.dp
+            for (i in minOf(books.size, 3) - 1 downTo 0) {
+                Box(Modifier.fillMaxSize().padding(start = step * i, end = step * (2 - i), top = step * (2 - i), bottom = step * i)) {
+                    Cover(books[i].cover, Modifier.fillMaxSize(), RoundedCornerShape(16.dp), Icons.Rounded.AutoStories)
+                    if (i > 0) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.22f * i)))
+                    else CountBadge(books.size, Modifier.align(Alignment.TopEnd))
+                }
+            }
+        }
+        Text(name, style = rd(15, 700), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(seriesCount(books), style = rd(12), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Serie como abanico: hasta seis portadas solapadas a lo ancho de la tarjeta. */
+@Composable
+private fun SeriesFan(name: String, books: List<Book>, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = c.s2, contentColor = c.onSurface, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(150.dp)) {
+                val side = 150.dp
+                val n = minOf(books.size, 6)
+                val step = if (n > 1) minOf((maxWidth - side) / (n - 1), side * 0.66f) else 0.dp
+                // Con uno o dos libros no llena el ancho: al centro, no pegado a un lado.
+                val start = (maxWidth - side - step * (n - 1)) / 2
+                for (i in n - 1 downTo 0) Cover(books[i].cover, Modifier.offset(x = start + step * i).size(side), RoundedCornerShape(16.dp), Icons.Rounded.AutoStories)
+                CountBadge(books.size, Modifier.align(Alignment.TopEnd))
+            }
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(name, style = rd(16, 700), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(seriesCount(books), style = rd(14), color = c.onv, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Una serie abierta: seguir por donde toca y sus libros en orden. */
+@Composable
+fun RdSeries(vm: BooksViewModel, id: String, onBack: () -> Unit, onBook: (String) -> Unit, bar: @Composable () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val player = LocalPlayer.current
+    LaunchedEffect(id) { vm.loadSeries() }
+    val state = vm.books
+    val group = (state as? Loadable.Ready)?.let { ready -> vm.series?.let { groupBySeries(ready.value, it) } }?.firstOrNull { it.first.id == id }
+    RdSectionScreen(group?.first?.name ?: str(R.string.series), onBack, bar) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            when {
+                state is Loadable.Failed -> ErrorMessage(state.message, onRetry = vm::refresh, modifier = Modifier.padding(top = 40.dp))
+                state is Loadable.Loading || vm.series == null -> CenteredLoading(Modifier.padding(top = 60.dp))
+                group == null -> Text(str(R.string.none_of_your_books_is_part), style = rd(15), color = c.onv, modifier = Modifier.padding(20.dp))
+                else -> {
+                    val (s, books) = group
+                    val next = nextInSeries(books)
+                    LazyColumn(contentPadding = padding, modifier = Modifier.fillMaxSize()) {
+                        item(key = "about") {
+                            val authors = books.map { it.author }.distinct()
+                            Text(listOfNotNull(authors.singleOrNull(), seriesCount(books)).joinToString(" · "), style = rd(15), color = c.onv, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp))
+                        }
+                        if (next != null) item(key = "next") {
+                            val (i, book) = next
+                            val number = seriesNumber(book, s.name) ?: "${i + 1}"
+                            val started = (book.progress?.fraction ?: 0.0) > 0.0
+                            Surface(
+                                onClick = { vm.start(book.id, null) { session, speed -> player.playSession(session, speed) } },
+                                shape = CircleShape, color = c.primary, contentColor = c.onPrimary,
+                                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp).widthIn(max = 640.dp).fillMaxWidth().height(52.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (vm.starting == book.id) LoadingIndicator(Modifier.size(28.dp), color = c.onPrimary)
+                                    else Text(str(if (started) R.string.continue_book_n else R.string.start_book_n, number), style = rd(16, 700))
+                                }
+                            }
+                        }
+                        itemsIndexed(books, key = { _, b -> b.id }) { i, b ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { onBook(b.id) }.padding(horizontal = 20.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                Text(seriesNumber(b, s.name) ?: "${i + 1}", style = rd(15, 700), color = c.onv, modifier = Modifier.widthIn(min = 20.dp))
+                                Cover(b.cover, Modifier.size(72.dp), RoundedCornerShape(12.dp), Icons.Rounded.AutoStories)
+                                Column(Modifier.weight(1f)) {
+                                    Text(b.title, style = rd(15, 700), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(bookState(b), style = rd(13), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    b.progress?.takeIf { !it.finished && it.fraction > 0.0 }?.let { RdProgress(it.fraction.toFloat(), Modifier.padding(top = 6.dp).width(120.dp)) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            vm.playError?.let { ErrorSnack(it) { vm.playError = null } }
+        }
     }
 }
 

@@ -149,6 +149,7 @@ class AppGraph(context: Context) {
 
     val offlineRules = dev.jotnar.skald.data.downloads.OfflineRules(File(app.filesDir, "offline-rules.json"), json, scope)
     val offlineSync by lazy { dev.jotnar.skald.data.downloads.OfflineSync(offlineRules, { downloads }, music, books) }
+    val libraryDownload by lazy { dev.jotnar.skald.data.downloads.LibraryDownload({ downloads }, music, books, CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
     val offline = dev.jotnar.skald.data.downloads.OfflineController(app, offlineRules, { downloads }, { settings.downloadWifiOnly.first() }, scope)
 
     init {

@@ -958,4 +958,34 @@
     <string name="car_view_auto">Automática</string>
     <string name="car_view_grid">Cuadrícula</string>
     <string name="car_view_list">Lista</string>
+    <string name="download_whole_library">Descargar toda la biblioteca</string>
+    <string name="songs_and_size">Canciones: %1$d · %2$s</string>
+    <string name="books_and_size">Libros: %1$d · %2$s</string>
+    <string name="free_on_this_phone">Libre en este teléfono: %1$s</string>
+    <string name="it_doesnt_fit_on_this_phone">No cabe en este teléfono</string>
+    <string name="only_over_wifi_as_set">Solo con Wi-Fi, como está en Ajustes</string>
+    <string name="podcasts_are_not_included">Los podcasts no se incluyen: tienen su propia descarga automática</string>
+    <string name="everything_is_already_downloaded">Ya está todo descargado</string>
+    <string name="preparing_books">Preparando libros: %1$d de %2$d</string>
+    <string name="files_left_in_the_queue">Archivos en cola: %1$d</string>
+    <string name="books_that_couldnt_be_prepared">Libros que no se pudieron preparar: %1$d</string>
+    <string name="download_everything">Descargar</string>
+    <string name="player_cover">Portada del reproductor</string>
+    <string name="player_cover_how">Llenar recorta; Completa la enseña entera, cuadrada o vertical</string>
+    <string name="cover_fill">Llenar</string>
+    <string name="cover_whole">Completa</string>
+    <string name="series_view">Series</string>
+    <string name="series_view_how">Cómo se ven tus series de audiolibros</string>
+    <string name="series_grid">Pilas</string>
+    <string name="series_fan">Abanico</string>
+    <string name="continue_book_n">Continuar el libro %1$s</string>
+    <string name="start_book_n">Empezar el libro %1$s</string>
+    <plurals name="series_books">
+        <item quantity="one">%d libro</item>
+        <item quantity="other">%d libros</item>
+    </plurals>
+    <plurals name="series_finished">
+        <item quantity="one">%d terminado</item>
+        <item quantity="other">%d terminados</item>
+    </plurals>
 </resources>

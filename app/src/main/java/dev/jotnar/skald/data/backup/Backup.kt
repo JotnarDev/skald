@@ -81,7 +81,7 @@ private val IMPORTABLE: Map<String, Class<*>> = buildMap {
     listOf("skip_back", "skip_forward", "shake_minutes", "no_info_db", "crossfade_sec", "wifi_kbps", "mobile_kbps",
         "ahead_songs", "ahead_minutes", "cache_mb").forEach { put(it, java.lang.Integer::class.java) }
     put("speech_speed", java.lang.Float::class.java)
-    listOf("levelling", "tagger_url", "car_view").forEach { put(it, java.lang.String::class.java) }
+    listOf("levelling", "tagger_url", "car_view", "player_cover", "series_view").forEach { put(it, java.lang.String::class.java) }
 }
 private val IMPORTABLE_PER_BOOK: Map<String, Class<*>> = mapOf(
     "book_speed:" to java.lang.Float::class.java, "book_silence:" to java.lang.Boolean::class.java, "book_boost:" to java.lang.Boolean::class.java,
