@@ -77,6 +77,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Fullscreen
@@ -169,6 +170,7 @@ fun SettingsScreen(
     onReplayWelcome: () -> Unit,
     onEqualizer: () -> Unit = {},
     onDevices: () -> Unit = {},
+    onHomeSections: () -> Unit = {},
     /** Teléfono: solo estas secciones (separadas por comas) y este título. */
     only: String? = null,
     title: String = str(R.string.settings),
@@ -365,6 +367,7 @@ fun SettingsScreen(
                 SwitchRow(Icons.Outlined.Palette, str(R.string.colours_from_cover_art), str(R.string.the_player_albums_and_artists_take), cover) { scope.launch { graph.settings.setCoverColors(it) } }
                 SwitchRow(Icons.Outlined.Contrast, str(R.string.pure_black), str(R.string.black_background_for_oled_screens), musicPrefs.pureBlack) { on -> setMusic { it.copy(pureBlack = on) } }
                 if (dev.jotnar.skald.ui.rd.isPhone()) {
+                    SettingRow(Icons.Outlined.Dashboard, str(R.string.home_sections), str(R.string.home_sections_how), onClick = onHomeSections)
                     val playerCover by graph.settings.playerCover.collectAsStateWithLifecycle(initialValue = PlayerCover.Fill)
                     SettingRow(Icons.Outlined.Fullscreen, str(R.string.player_cover), str(R.string.player_cover_how))
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {

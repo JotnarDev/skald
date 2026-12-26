@@ -988,4 +988,10 @@
         <item quantity="one">%d terminado</item>
         <item quantity="other">%d terminados</item>
     </plurals>
+    <string name="home_sections">Secciones del inicio</string>
+    <string name="home_sections_how">Qué ves en Inicio y en qué orden</string>
+    <string name="home_sections_hint">Arrastra para ordenar. Apaga las que no quieras ver.</string>
+    <string name="home_section_replay">Tu Replay</string>
+    <string name="home_section_because">Porque escuchas…</string>
+    <string name="home_sections_title">Secciones</string>
 </resources>

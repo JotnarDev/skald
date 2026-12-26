@@ -1,6 +1,11 @@
 package dev.jotnar.skald.ui.rd
 
 import dev.jotnar.skald.R
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.Button
+import dev.jotnar.skald.data.music.Track
+import dev.jotnar.skald.data.settings.HomeSection
+import dev.jotnar.skald.data.settings.HomeLayout
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.ui.components.UpdateCard
 import dev.jotnar.skald.data.update.Update
@@ -118,6 +123,7 @@ fun RdHome(
     contentPadding: PaddingValues,
     update: Update? = null,
     onDismissUpdate: () -> Unit = {},
+    layout: HomeLayout = HomeLayout(),
 ) {
     LaunchedEffect(sources) { vm.show(sources, withSuggestions = true) }
     val player = LocalPlayer.current
@@ -156,61 +162,69 @@ fun RdHome(
                     return@LazyColumn
                 }
                 if (vm.loading && rows.isEmpty()) item(key = "loading") { CenteredLoading(Modifier.padding(top = 80.dp)) }
-                if (rows.isNotEmpty()) item(key = "continue") { ContinueSection(rows) }
-                if (filter == null && replay != null && !replay.isEmpty) item(key = "replay") {
-                    // Tablet: la tarjeta no pasa de 520 dp (a todo el ancho era un bloque enorme).
-                    ReplayCard(replay, onReplay, Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).then(if (rdWide()) Modifier.widthIn(max = 520.dp) else Modifier).rdEnter(2))
-                }
-                if (shows(ContinueKind.Music)) suggestions(vm.suggestions, onMix, onAlbum)
-                if (shows(ContinueKind.Music) && vm.recentlyAdded.isNotEmpty()) item(key = "added") {
-                    Column(Modifier.padding(top = 28.dp)) {
-                        RdH2(str(R.string.recently_added), action = str(R.string.see_all), onAction = onMusicTab)
-                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
-                            items(vm.recentlyAdded, key = { it.id }) { a -> RdTile(a.cover, a.title, a.artist, { onAlbum(a.id) }, 156.dp, radius = 20.dp, placeholder = Icons.Rounded.Album) }
+                // En el orden elegido en Ajustes.
+                layout.visible.forEach { section ->
+                    when (section) {
+                        HomeSection.MostPlayed -> if (shows(ContinueKind.Music) && vm.mostPlayed.isNotEmpty()) item(key = "mostplayed") { MostPlayedSection(vm.mostPlayed) }
+                        HomeSection.Continue -> if (rows.isNotEmpty()) item(key = "continue") { ContinueSection(rows) }
+                        HomeSection.Replay -> if (filter == null && replay != null && !replay.isEmpty) item(key = "replay") {
+                            // Tablet: la tarjeta no pasa de 520 dp (a todo el ancho era un bloque enorme).
+                            ReplayCard(replay, onReplay, Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).then(if (rdWide()) Modifier.widthIn(max = 520.dp) else Modifier).rdEnter(2))
                         }
-                    }
-                }
-                if (shows(ContinueKind.Audiobooks) && vm.yourBooks.isNotEmpty()) item(key = "books") {
-                    Column(Modifier.padding(top = 26.dp)) {
-                        RdH2(str(R.string.your_books), action = str(R.string.library), onAction = onBooksTab)
-                        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
-                            items(vm.yourBooks, key = { it.id }) { b ->
-                                RdTile(b.cover, b.title, null, { onBook(b.id) }, 120.dp, 180.dp, 16.dp, Icons.Rounded.AutoStories) {
-                                    RdProgress((b.progress?.fraction ?: 0.0).toFloat(), Modifier.padding(top = 8.dp).fillMaxWidth())
+                        HomeSection.Mixes -> if (shows(ContinueKind.Music)) mixes(vm.suggestions, onMix)
+                        HomeSection.Discover -> if (shows(ContinueKind.Music)) albums("discover", str(R.string.albums_to_discover), vm.suggestions.albums, onAlbum)
+                        HomeSection.Because -> if (shows(ContinueKind.Music)) vm.suggestions.because?.let { albums("because", str(R.string.because_you_listen, it.artist), it.albums, onAlbum) }
+                        HomeSection.Added -> if (shows(ContinueKind.Music) && vm.recentlyAdded.isNotEmpty()) item(key = "added") {
+                            Column(Modifier.padding(top = 28.dp)) {
+                                RdH2(str(R.string.recently_added), action = str(R.string.see_all), onAction = onMusicTab)
+                                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                    items(vm.recentlyAdded, key = { it.id }) { a -> RdTile(a.cover, a.title, a.artist, { onAlbum(a.id) }, 156.dp, radius = 20.dp, placeholder = Icons.Rounded.Album) }
                                 }
                             }
                         }
-                    }
-                }
-                if (shows(ContinueKind.Podcasts) && vm.newEpisodes.isNotEmpty()) item(key = "episodes") {
-                    Column(Modifier.padding(top = 26.dp)) {
-                        RdH2(str(R.string.new_episodes))
-                        vm.newEpisodes.forEachIndexed { i, e ->
-                            val ep = e.episode ?: return@forEachIndexed
-                            val pod = e.podcast ?: return@forEachIndexed
-                            val thisOne = player.current?.absEpisodeId == ep.id
-                            var menu by remember { mutableStateOf(false) }
-                            RdRow(
-                                pod.cover, ep.title,
-                                listOfNotNull(ep.publishedAt?.let { dayLabel(it) }, remaining(ep.durationSec, ep.progress)).joinToString(" · "),
-                                onClick = { if (thisOne) player.toggle() else vm.start(pod.id, ep.id) { s, speed -> player.playSession(s, speed) } },
-                                accent = thisOne, placeholder = Icons.Rounded.Podcasts, modifier = Modifier.rdEnter(i),
-                            ) {
-                                Box {
-                                    RdIconButton(Icons.Rounded.MoreVert, str(R.string.more), { menu = true }, size = 40.dp, fg = c.onv)
-                                    DropdownMenu(menu, { menu = false }) {
-                                        DropdownMenuItem({ Text(if (thisOne && player.isPlaying) str(R.string.pause) else str(R.string.play)) }, {
-                                            menu = false
-                                            if (thisOne) player.toggle() else vm.start(pod.id, ep.id) { s, speed -> player.playSession(s, speed) }
-                                        }, leadingIcon = { Icon(if (thisOne && player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null) })
-                                        DropdownMenuItem({ Text(str(R.string.open_podcast)) }, { menu = false; onPodcast(pod.id) }, leadingIcon = { Icon(Icons.Rounded.Podcasts, null) })
+                        HomeSection.Books -> if (shows(ContinueKind.Audiobooks) && vm.yourBooks.isNotEmpty()) item(key = "books") {
+                            Column(Modifier.padding(top = 26.dp)) {
+                                RdH2(str(R.string.your_books), action = str(R.string.library), onAction = onBooksTab)
+                                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                    items(vm.yourBooks, key = { it.id }) { b ->
+                                        RdTile(b.cover, b.title, null, { onBook(b.id) }, 120.dp, 180.dp, 16.dp, Icons.Rounded.AutoStories) {
+                                            RdProgress((b.progress?.fraction ?: 0.0).toFloat(), Modifier.padding(top = 8.dp).fillMaxWidth())
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        HomeSection.Episodes -> if (shows(ContinueKind.Podcasts) && vm.newEpisodes.isNotEmpty()) item(key = "episodes") {
+                            Column(Modifier.padding(top = 26.dp)) {
+                                RdH2(str(R.string.new_episodes))
+                                vm.newEpisodes.forEachIndexed { i, e ->
+                                    val ep = e.episode ?: return@forEachIndexed
+                                    val pod = e.podcast ?: return@forEachIndexed
+                                    val thisOne = player.current?.absEpisodeId == ep.id
+                                    var menu by remember { mutableStateOf(false) }
+                                    RdRow(
+                                        pod.cover, ep.title,
+                                        listOfNotNull(ep.publishedAt?.let { dayLabel(it) }, remaining(ep.durationSec, ep.progress)).joinToString(" · "),
+                                        onClick = { if (thisOne) player.toggle() else vm.start(pod.id, ep.id) { s, speed -> player.playSession(s, speed) } },
+                                        accent = thisOne, placeholder = Icons.Rounded.Podcasts, modifier = Modifier.rdEnter(i),
+                                    ) {
+                                        Box {
+                                            RdIconButton(Icons.Rounded.MoreVert, str(R.string.more), { menu = true }, size = 40.dp, fg = c.onv)
+                                            DropdownMenu(menu, { menu = false }) {
+                                                DropdownMenuItem({ Text(if (thisOne && player.isPlaying) str(R.string.pause) else str(R.string.play)) }, {
+                                                    menu = false
+                                                    if (thisOne) player.toggle() else vm.start(pod.id, ep.id) { s, speed -> player.playSession(s, speed) }
+                                                }, leadingIcon = { Icon(if (thisOne && player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null) })
+                                                DropdownMenuItem({ Text(str(R.string.open_podcast)) }, { menu = false; onPodcast(pod.id) }, leadingIcon = { Icon(Icons.Rounded.Podcasts, null) })
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-                if (!vm.loading && rows.isEmpty() && vm.suggestions.mixes.isEmpty() && vm.recentlyAdded.isEmpty() && vm.yourBooks.isEmpty() && vm.newEpisodes.isEmpty()) item(key = "empty") {
+                if (!vm.loading && rows.isEmpty() && vm.suggestions.mixes.isEmpty() && vm.recentlyAdded.isEmpty() && vm.yourBooks.isEmpty() && vm.newEpisodes.isEmpty() && vm.mostPlayed.isEmpty()) item(key = "empty") {
                     EmptyNote(str(R.string.play_something_and_it_will_show))
                 }
             }
@@ -240,23 +254,22 @@ private fun cards(mixes: List<HomeMix>): List<MixCard> {
     }
 }
 
-/** "Made for you", "Albums to discover" y "Because you listen to…". */
-private fun LazyListScope.suggestions(s: Suggestions, onMix: (MixCard) -> Unit, onAlbum: (String) -> Unit) {
+private fun LazyListScope.mixes(s: Suggestions, onMix: (MixCard) -> Unit) {
     if (s.mixes.isNotEmpty()) item(key = "mixes") {
         val cards = remember(s.mixes) { cards(s.mixes) }
         TileRow(str(R.string.made_for_you)) {
             items(cards, key = { it.id }) { m -> RdTile(m.cover, m.title, m.subtitle, { onMix(m) }, 156.dp, radius = 20.dp, placeholder = Icons.Rounded.MusicNote) }
         }
     }
-    fun albums(key: String, title: String, picks: List<AlbumPick>) {
-        if (picks.isNotEmpty()) item(key = key) {
-            TileRow(title) {
-                items(picks, key = { it.id }) { a -> RdTile(a.cover, a.title, a.artist, { onAlbum(a.id) }, 156.dp, radius = 20.dp, placeholder = Icons.Rounded.Album) }
-            }
+}
+
+/** "Albums to discover" y "Because you listen to…". */
+private fun LazyListScope.albums(key: String, title: String, picks: List<AlbumPick>, onAlbum: (String) -> Unit) {
+    if (picks.isNotEmpty()) item(key = key) {
+        TileRow(title) {
+            items(picks, key = { it.id }) { a -> RdTile(a.cover, a.title, a.artist, { onAlbum(a.id) }, 156.dp, radius = 20.dp, placeholder = Icons.Rounded.Album) }
         }
     }
-    albums("discover", str(R.string.albums_to_discover), s.albums)
-    s.because?.let { albums("because", str(R.string.because_you_listen, it.artist), it.albums) }
 }
 
 @Composable
@@ -318,6 +331,63 @@ private fun buildRows(vm: HomeViewModel, onAlbum: (String) -> Unit, onBook: (Str
     return out.distinctBy { it.key }
 }
 
+/**
+ * Las más escuchadas, en páginas de cuatro como "Continue". Tocar una reproduce desde ahí; se enseñan las
+ * primeras [MOST_PLAYED_SHOWN], y la lista entera suena seguida.
+ */
+@Composable
+private fun MostPlayedSection(tracks: List<Track>) {
+    val c = MaterialTheme.colorScheme
+    val player = LocalPlayer.current
+    Column(Modifier.padding(top = 18.dp)) {
+        RdH2(str(R.string.most_played)) {
+            Button(onClick = { player.play(tracks) }, contentPadding = PaddingValues(start = 14.dp, end = 18.dp)) {
+                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(20.dp))
+                Text(str(R.string.play), style = rd(14, 600), modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+        val pages = tracks.take(MOST_PLAYED_SHOWN).chunked(4)
+        val pager = rememberPagerState { pages.size }
+        HorizontalPager(
+            pager, pageSize = PageSize.Fixed(320.dp), pageSpacing = 12.dp, contentPadding = PaddingValues(start = 20.dp, end = 20.dp),
+            verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 6.dp),
+        ) { p ->
+            Column {
+                pages[p].forEachIndexed { i, t ->
+                    val index = p * 4 + i
+                    val playing = player.current?.id == t.id
+                    Row(
+                        Modifier.fillMaxWidth().height(64.dp).clickable { if (playing) player.toggle() else player.play(tracks, index) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("${index + 1}", style = rd(14, 700), color = c.primary, textAlign = TextAlign.Center, modifier = Modifier.width(24.dp))
+                        Cover(t.cover, Modifier.padding(start = 8.dp).size(52.dp), RoundedCornerShape(12.dp), Icons.Rounded.MusicNote)
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text(t.title, style = rd(16, 600), color = if (playing) c.primary else c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t.artist, style = rd(13), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                        }
+                    }
+                }
+            }
+        }
+        if (pages.size > 1) PageDots(pages.size, pager.currentPage)
+    }
+}
+
+private const val MOST_PLAYED_SHOWN = 20
+
+@Composable
+private fun PageDots(count: Int, current: Int) {
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.padding(start = 20.dp, top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(count) { i ->
+            val on = i == current
+            val w by androidx.compose.animation.core.animateDpAsState(if (on) 18.dp else 6.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dot")
+            Box(Modifier.width(w).height(6.dp).clip(CircleShape).background(if (on) c.primary else c.dim))
+        }
+    }
+}
+
 /** "Continue": columnas de cuatro filas (paso de 70 dp) que se pasan de lado; la siguiente asoma. */
 @Composable
 private fun ContinueSection(rows: List<ContRow>) {
@@ -340,13 +410,7 @@ private fun ContinueSection(rows: List<ContRow>) {
         ) { p ->
             Column { pages[p].forEachIndexed { i, r -> ContinueRow(r, Modifier.rdEnter(i + p)) } }
         }
-        if (pages.size > 1) Row(Modifier.padding(start = 20.dp, top = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(pages.size) { i ->
-                val on = i == pager.currentPage
-                val w by androidx.compose.animation.core.animateDpAsState(if (on) 18.dp else 6.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "dot")
-                Box(Modifier.width(w).height(6.dp).clip(CircleShape).background(if (on) c.primary else c.dim))
-            }
-        }
+        if (pages.size > 1) PageDots(pages.size, pager.currentPage)
     }
 }
 

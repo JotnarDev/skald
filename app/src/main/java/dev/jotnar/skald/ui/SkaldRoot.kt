@@ -86,6 +86,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object WelcomeKey : NavKey
 @Serializable data object MainKey : NavKey
 @Serializable data object SettingsKey : NavKey
+@Serializable data object HomeSectionsKey : NavKey
 /** [setup] = parte de la configuración inicial: muestra "Skip for now" y sigue al siguiente paso. */
 /** [step]/[total]: paso de la configuración inicial ("Step 1 of 2"); 0 fuera de ella. */
 @Serializable data class ConnectKey(val kind: ServerKind, val setup: Boolean, val step: Int = 0, val total: Int = 0) : NavKey
@@ -241,6 +242,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                         if (phone) {
                             val plays by graph.replay.plays.collectAsStateWithLifecycle()
                             val summary = remember(plays, replayVm.spoken) { replayVm.summary(plays, dev.jotnar.skald.data.replay.ReplayPeriod.Month) }
+                            val homeLayout by graph.settings.homeLayout.collectAsStateWithLifecycle(dev.jotnar.skald.data.settings.HomeLayout())
                             dev.jotnar.skald.ui.rd.RdHome(
                                 vm = homeVm,
                                 sources = HomeSources(server = server != null && sources.server, local = sources.local, abs = absConnected),
@@ -251,6 +253,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                                 onMix = { open(MixKey(it.id, it.title, it.subtitle, it.cover)) },
                                 contentPadding = padding,
                                 update = update, onDismissUpdate = dismissUpdate,
+                                layout = homeLayout,
                             )
                         } else HomeScreen(
                             update = update, onDismissUpdate = dismissUpdate,
@@ -450,7 +453,7 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     }
                     else -> {
                         val preset = when (key.section) {
-                            "mostplayed" -> dev.jotnar.skald.data.smart.SmartList("preset-most", str(R.string.most_played), listOf(dev.jotnar.skald.data.smart.SmartRule.PlaysAtLeast(1)), dev.jotnar.skald.data.smart.SmartSort.MostPlayed, 100)
+                            "mostplayed" -> dev.jotnar.skald.data.smart.mostPlayedList()
                             "recent" -> dev.jotnar.skald.data.smart.SmartList("preset-recent", str(R.string.recently_played), listOf(dev.jotnar.skald.data.smart.SmartRule.PlayedWithin(90)), dev.jotnar.skald.data.smart.SmartSort.RecentlyPlayed, 100)
                             else -> if (key.section.startsWith("genre:")) key.section.removePrefix("genre:").let { g ->
                                 dev.jotnar.skald.data.smart.SmartList("preset-genre-$g", g, listOf(dev.jotnar.skald.data.smart.SmartRule.Genre(setOf(g))), dev.jotnar.skald.data.smart.SmartSort.Random, null)
@@ -503,9 +506,11 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
                     },
                 )
             }
+            entry<HomeSectionsKey> { dev.jotnar.skald.ui.rd.RdHomeSections(graph.settings, onBack = back) }
             entry<SettingsSectionKey> { key ->
                 SettingsScreen(
                     graph = graph,
+                    onHomeSections = { backStack.add(HomeSectionsKey) },
                     onBack = back,
                     onConnectMusic = { backStack.add(ConnectKey(ServerKind.Music, setup = false)) },
                     onConnectAbs = { backStack.add(ConnectKey(ServerKind.Audiobookshelf, setup = false)) },

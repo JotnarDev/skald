@@ -59,6 +59,9 @@ enum class SmartSort(private val res: Int) {
     val label get() = str(res)
 }
 
+/** Lo más escuchado: la carpeta de Música y la sección de Inicio. */
+fun mostPlayedList() = SmartList("preset-most", str(R.string.most_played), listOf(SmartRule.PlaysAtLeast(1)), SmartSort.MostPlayed, 100)
+
 object Smart {
     private const val DAY = 86_400_000L
 

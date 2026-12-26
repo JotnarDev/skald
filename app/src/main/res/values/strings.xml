@@ -990,4 +990,10 @@
         <item quantity="one">%d finished</item>
         <item quantity="other">%d finished</item>
     </plurals>
+    <string name="home_sections">Home sections</string>
+    <string name="home_sections_how">Choose what you see on Home, and in what order</string>
+    <string name="home_sections_hint">Drag to reorder. Turn off what you don\'t want to see.</string>
+    <string name="home_section_replay">Your Replay</string>
+    <string name="home_section_because">Because you listen to…</string>
+    <string name="home_sections_title">Sections</string>
 </resources>

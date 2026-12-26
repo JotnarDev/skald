@@ -25,6 +25,9 @@ import dev.jotnar.skald.data.music.Album
 import dev.jotnar.skald.data.music.LOCAL
 import dev.jotnar.skald.data.music.MusicRepository
 import dev.jotnar.skald.data.music.SourceFilter
+import dev.jotnar.skald.data.music.Track
+import dev.jotnar.skald.data.smart.Smart
+import dev.jotnar.skald.data.smart.mostPlayedList
 import dev.jotnar.skald.data.settings.SettingsStore
 import dev.jotnar.skald.ui.books.StartsPlayback
 import kotlinx.coroutines.async
@@ -68,6 +71,8 @@ class HomeViewModel(
     /** Mixes y álbumes por descubrir (teléfono y tablet). */
     var suggestions by mutableStateOf(Suggestions()); private set
     private var suggest = false
+    /** Las canciones más escuchadas (sección opcional de Inicio). */
+    var mostPlayed by mutableStateOf<List<Track>>(emptyList()); private set
     /** Libros a medias (rediseño del teléfono: "Your books"). */
     var yourBooks by mutableStateOf<List<dev.jotnar.skald.data.books.Book>>(emptyList()); private set
     /** true hasta la primera carga completa (para no enseñar "nada aún" mientras llega). */
@@ -142,21 +147,27 @@ class HomeViewModel(
         if (suggest && s.server) viewModelScope.launch(SavedOnly) {
             val songs = suspendRunCatching { music.songIndex() }.getOrNull() ?: return@launch
             val from = suggestionsFrom(songs)
+            val most = mostPlayedFrom(songs)
             if (suggestions == Suggestions()) suggestions = from
+            if (mostPlayed.isEmpty()) mostPlayed = most
         }
     }
 
     private suspend fun suggestionsFrom(songs: List<SongMeta>) =
         withContext(Dispatchers.Default) { suggest(songs, System.currentTimeMillis(), LocalDate.now().toEpochDay()) }
 
+    private suspend fun mostPlayedFrom(songs: List<SongMeta>) =
+        withContext(Dispatchers.Default) { Smart.evaluate(mostPlayedList(), songs) }
+
     private var suggesting: Job? = null
 
     private fun loadSuggestions(server: Boolean) {
         suggesting?.cancel()
-        if (!server) { suggestions = Suggestions(); return }
+        if (!server) { suggestions = Suggestions(); mostPlayed = emptyList(); return }
         suggesting = viewModelScope.launch {
             val songs = suspendRunCatching { music.songIndex(SUGGESTIONS_AGE, fromDisk = true) }.getOrNull() ?: return@launch
             suggestions = suggestionsFrom(songs)
+            mostPlayed = mostPlayedFrom(songs)
         }
     }
 

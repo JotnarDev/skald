@@ -142,6 +142,7 @@ class SettingsStore(private val context: Context) {
         val carView = stringPreferencesKey("car_view")
         val playerCover = stringPreferencesKey("player_cover")
         val seriesView = stringPreferencesKey("series_view")
+        val homeLayout = stringPreferencesKey("home_layout")
         val updateCheck = booleanPreferencesKey("update_check")
         val updateCheckedAt = longPreferencesKey("update_checked_at")
         val updateLatest = stringPreferencesKey("update_latest")
@@ -178,6 +179,9 @@ class SettingsStore(private val context: Context) {
 
     val seriesView: Flow<SeriesView> = context.settingsStore.data.map { p -> SeriesView.entries.firstOrNull { it.name == p[K.seriesView] } ?: SeriesView.Grid }.distinctUntilChanged()
     suspend fun setSeriesView(v: SeriesView) { context.settingsStore.edit { it[K.seriesView] = v.name } }
+
+    val homeLayout: Flow<HomeLayout> = context.settingsStore.data.map { HomeLayout.decode(it[K.homeLayout]) }.distinctUntilChanged()
+    suspend fun setHomeLayout(v: HomeLayout) { context.settingsStore.edit { it[K.homeLayout] = v.encode() } }
 
     /** Dirección de Music Tags (vacío = el servidor de Navidrome, puerto 4541). */
     val taggerUrl: Flow<String> = context.settingsStore.data.map { it[K.taggerUrl] ?: "" }.distinctUntilChanged()
