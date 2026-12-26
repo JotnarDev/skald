@@ -955,4 +955,9 @@
     <string name="mix_unheard_sub">Waiting for a first listen</string>
     <string name="mix_forgotten_sub">You loved them once</string>
     <string name="mix_repeat_sub">What you keep playing</string>
+    <string name="car_view">In the car</string>
+    <string name="car_view_how_android_auto_shows">How Android Auto shows your library</string>
+    <string name="car_view_auto">Automatic</string>
+    <string name="car_view_grid">Grid</string>
+    <string name="car_view_list">List</string>
 </resources>

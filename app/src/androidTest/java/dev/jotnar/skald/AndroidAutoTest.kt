@@ -7,9 +7,12 @@ import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.session.legacy.MediaBrowserCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.jotnar.skald.data.settings.CarView
 import dev.jotnar.skald.playback.PlaybackService
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -24,6 +27,7 @@ import java.util.concurrent.TimeUnit
  * Se conecta al servicio como lo hace Android Auto (MediaBrowser del sistema, la API "legacy")
  * y recorre el catálogo. Pensado para el emulador con los servidores falsos conectados.
  */
+@android.annotation.SuppressLint("RestrictedApi")
 @RunWith(AndroidJUnit4::class)
 class AndroidAutoTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -126,5 +130,82 @@ class AndroidAutoTest {
         main.post { controller.transportControls.playFromMediaId(tracks[2].mediaId, Bundle()) }
         assertEquals(tracks[2].description.title.toString(), waitPlaying())
         assertEquals(3, controller.queue?.size)
+    }
+
+    /** Con la copia ya guardada, las carpetas responden sin esperar al servidor (probar con uno lento). */
+    @Test fun foldersAnswerWithoutWaitingForTheServer() {
+        val ids = listOf("listen", "music", "music:albums", "music:artists", "music:playlists", "books", "podcasts")
+        ids.forEach { id ->
+            val start = System.currentTimeMillis()
+            children(id)
+            android.util.Log.i("SkaldCar", "primera $id ${System.currentTimeMillis() - start} ms")
+        }
+        ids.forEach { id ->
+            val start = System.currentTimeMillis()
+            assertTrue(id, children(id).isNotEmpty())
+            val ms = System.currentTimeMillis() - start
+            android.util.Log.i("SkaldCar", "$id $ms ms")
+            assertTrue("$id: $ms ms", ms < 1_500)
+        }
+    }
+
+    @Test fun chapterButtonsInABook() {
+        val book = children("books").first { it.mediaId!!.startsWith("book:") }
+        main.post { controller.transportControls.playFromMediaId(book.mediaId, Bundle()) }
+        waitPlaying()
+        fun actions() = controller.playbackState?.customActions.orEmpty().map { it.action }
+        waitFor("chapter buttons, got ${actions()}") { "dev.jotnar.skald.CHAPTER_FORWARD" in actions() && "dev.jotnar.skald.CHAPTER_BACK" in actions() }
+        android.util.Log.i("SkaldCar", "custom actions ${actions()}")
+        fun position() = controller.playbackState!!.let { it.position + (android.os.SystemClock.elapsedRealtime() - it.lastPositionUpdateTime) }
+        fun track() = controller.playbackState!!.activeQueueItemId
+        val before = track() to position()
+        main.post { controller.transportControls.sendCustomAction("dev.jotnar.skald.CHAPTER_FORWARD", Bundle()) }
+        waitFor("next chapter from $before, at ${track() to position()}") { track() > before.first || position() > before.second + 60_000 }
+        val after = track() to position()
+        main.post { controller.transportControls.sendCustomAction("dev.jotnar.skald.CHAPTER_BACK", Bundle()) }
+        waitFor("previous chapter from $after") { track() < after.first || position() < after.second - 60_000 }
+        android.util.Log.i("SkaldCar", "chapters: $before -> $after -> ${track() to position()}")
+    }
+
+    /** Con MediaBrowserCompat, como el coche: el MediaBrowser del sistema no recibe los avisos de cambios. */
+    @Test fun listOrGridChosenInSettings() {
+        val settings = (context.applicationContext as SkaldApplication).graph.settings
+        val loads = java.util.concurrent.atomic.AtomicInteger()
+        var last: List<MediaBrowserCompat.MediaItem> = emptyList()
+        val connected = CountDownLatch(1)
+        lateinit var car: MediaBrowserCompat
+        main.post {
+            car = MediaBrowserCompat(context, ComponentName(context, PlaybackService::class.java), object : MediaBrowserCompat.ConnectionCallback() {
+                override fun onConnected() {
+                    car.subscribe("music", Bundle(), object : MediaBrowserCompat.SubscriptionCallback() {
+                        override fun onChildrenLoaded(parentId: String?, children: List<MediaBrowserCompat.MediaItem>?) { last = children.orEmpty(); loads.incrementAndGet() }
+                        override fun onChildrenLoaded(parentId: String?, children: List<MediaBrowserCompat.MediaItem>?, options: Bundle?) = onChildrenLoaded(parentId, children)
+                    })
+                    connected.countDown()
+                }
+            }, null)
+            car.connect()
+        }
+        assertTrue("connected", connected.await(15, TimeUnit.SECONDS))
+        fun styles() = last.filter { it.isBrowsable }.map { it.description.extras?.getInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT") }.toSet()
+        try {
+            waitFor("music tab") { loads.get() > 0 }
+            for ((view, hint) in listOf(CarView.List to 1, CarView.Grid to 2)) {
+                runBlocking { settings.setCarView(view) }
+                waitFor("$view: the car is told to reload, ${styles()}") { styles() == setOf(hint) }
+                assertTrue(children("music:albums").all { it.description.extras?.getInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT") == hint })
+            }
+        } finally {
+            main.post { car.disconnect() }
+            runBlocking { settings.setCarView(CarView.Auto) }
+        }
+    }
+
+    private fun waitFor(what: String, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 10_000
+        while (!done()) {
+            if (System.currentTimeMillis() > end) throw AssertionError(what)
+            Thread.sleep(200)
+        }
     }
 }

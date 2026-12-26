@@ -23,6 +23,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.CommandButton
 import dev.jotnar.skald.data.history.LastMusic
+import dev.jotnar.skald.data.books.chapterTarget
 import androidx.media3.session.DefaultMediaNotificationProvider
 import dev.jotnar.skald.R
 import androidx.media3.session.MediaSession
@@ -55,6 +56,9 @@ private val BROWSERS = setOf(
     "com.google.android.projection.gearhead", "com.android.car.media", "com.google.android.googlequicksearchbox",
     "com.google.android.carassistant", "com.android.systemui", "com.android.bluetooth", "com.google.android.wearable.app",
 )
+
+private val chapterBack = SessionCommand("dev.jotnar.skald.CHAPTER_BACK", Bundle.EMPTY)
+private val chapterForward = SessionCommand("dev.jotnar.skald.CHAPTER_FORWARD", Bundle.EMPTY)
 
 /**
  * Servicio de reproducción: ExoPlayer + MediaLibrarySession (notificación, pantalla de bloqueo, Bluetooth
@@ -139,7 +143,15 @@ class PlaybackService : MediaLibraryService() {
             graph.settings.listening.collect { l ->
                 val changed = l.skipBack != listening.skipBack || l.skipForward != listening.skipForward
                 listening = l
-                if (changed) { spokenButtons = null; updateButtons(player.currentMediaItem) }
+                if (changed) { buttons = null; updateButtons(player, graph) }
+            }
+        }
+        // Al cambiar la vista en Ajustes, el coche vuelve a pedir las pestañas.
+        scope.launch {
+            graph.settings.carView.collect { v ->
+                if (tree.view == v) return@collect
+                tree.view = v
+                LibraryTree.TABS.forEach { session?.notifyChildrenChanged(it, Int.MAX_VALUE, null) }
             }
         }
         // Velocidad, saltar silencios y realce de voz del libro que suena (la música va siempre a 1× sin efectos).
@@ -157,7 +169,7 @@ class PlaybackService : MediaLibraryService() {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        tree = LibraryTree(graph, packageName, cacheDir)
+        tree = LibraryTree(graph, packageName, cacheDir, scope) { parent, count -> session?.notifyChildrenChanged(parent, count, null) }
         session = MediaLibrarySession.Builder(this, skipper, object : MediaLibrarySession.Callback {
                 override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
                     val own = session.isMediaNotificationController(controller) || controller.uid == android.os.Process.myUid()
@@ -175,10 +187,12 @@ class PlaybackService : MediaLibraryService() {
                     when {
                         // Solo la propia app (y su notificación) recibe además las órdenes del temporizador.
                         own -> result.setAvailableSessionCommands(
-                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(Sleep.setCommand).add(Sleep.cancelCommand)
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(chapterBack).add(chapterForward).add(Sleep.setCommand).add(Sleep.cancelCommand)
                                 .add(Sleep.extendCommand).add(Sleep.undoCommand).build()
                         )
-                        trusted -> result.setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS)
+                        trusted -> result.setAvailableSessionCommands(
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(chapterBack).add(chapterForward).build()
+                        )
                         // Sin biblioteca: quien pida recorrerla como MediaBrowser no llega ni a conectarse.
                         else -> result.setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS)
                     }
@@ -187,10 +201,11 @@ class PlaybackService : MediaLibraryService() {
 
                 // --- Catálogo (Android Auto) ---
                 override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
+                    // Inmediata: a Android Auto se le responde en el hilo principal, que se queda esperando.
                     Futures.immediateFuture(LibraryResult.ofItem(tree.root(), LibraryParams.Builder().setExtras(Bundle().apply {
                         putBoolean("android.media.browse.SEARCH_SUPPORTED", true)
-                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
-                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, tree.view.style ?: MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
+                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, tree.view.style ?: MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
                     }).build()))
 
                 override fun onGetChildren(
@@ -202,6 +217,11 @@ class PlaybackService : MediaLibraryService() {
 
                 override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> =
                     Futures.immediateFuture(if (mediaId == LibraryTree.ROOT) LibraryResult.ofItem(tree.root(), null) else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
+
+                // Sin esto, Media3 rechaza la suscripción a todo lo que no sea la raíz (solo esa se sabe describir
+                // con onGetItem) y el coche no se enteraría cuando llega lo nuevo del servidor.
+                override fun onSubscribe(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> =
+                    Futures.immediateFuture(LibraryResult.ofVoid(params))
 
                 private var lastResults: List<MediaItem> = emptyList()
 
@@ -248,6 +268,8 @@ class PlaybackService : MediaLibraryService() {
                     session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle,
                 ): ListenableFuture<SessionResult> {
                     when (customCommand.customAction) {
+                        chapterBack.customAction -> skipChapter(player, graph, forward = false)
+                        chapterForward.customAction -> skipChapter(player, graph, forward = true)
                         Sleep.SET -> sleep?.set(args)
                         Sleep.CANCEL -> sleep?.cancel()
                         Sleep.EXTEND -> sleep?.extend(args.getInt(Sleep.MINUTES, 5))
@@ -290,7 +312,7 @@ class PlaybackService : MediaLibraryService() {
                 currentBook.value = mediaItem?.absItem()
                 publishWidget(player)
                 startScrobble(player, graph)
-                updateButtons(mediaItem)
+                updateButtons(player, graph)
                 rememberQueue(player, graph)
             }
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { publishWidget(player) }
@@ -342,18 +364,42 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Libros y podcasts: los saltos de Ajustes en la notificación y el Bluetooth; música: anterior/siguiente. */
-    private var spokenButtons: Boolean? = null
-    private fun updateButtons(item: MediaItem?) {
-        val spoken = item?.mediaMetadata?.extras?.getString(EXTRA_ABS_SESSION) != null
-        if (spoken == spokenButtons) return
-        spokenButtons = spoken
+    /** Dónde empieza cada capítulo de lo que suena; sin capítulos, cada archivo del libro. */
+    private fun chapterStarts(player: Player, graph: dev.jotnar.skald.AppGraph): List<Double> {
+        val sessionId = player.currentMediaItem?.mediaMetadata?.extras?.getString(EXTRA_ABS_SESSION) ?: return emptyList()
+        val chapters = graph.books.activeSession.value?.takeIf { it.id == sessionId }?.chapters.orEmpty()
+        if (chapters.size > 1) return chapters.map { it.startSec }
+        return (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaMetadata.extras?.getDouble(EXTRA_TRACK_OFFSET) ?: 0.0 }
+    }
+
+    private fun skipChapter(player: Player, graph: dev.jotnar.skald.AppGraph, forward: Boolean) {
+        val item = player.currentMediaItem ?: return
+        val pos = item.globalSec(player.currentPosition)
+        val target = chapterTarget(chapterStarts(player, graph), pos, forward) ?: return
+        player.seekGlobalBy(((target - pos) * 1000).toLong())
+    }
+
+    /**
+     * Libros y podcasts: los saltos de Ajustes en la notificación, el coche y el Bluetooth, y a los lados
+     * capítulo anterior y siguiente si los hay. Música: anterior/siguiente.
+     */
+    private var buttons: Pair<Boolean, Boolean>? = null
+    private fun updateButtons(player: Player, graph: dev.jotnar.skald.AppGraph) {
+        val spoken = player.currentMediaItem?.mediaMetadata?.extras?.getString(EXTRA_ABS_SESSION) != null
+        val state = spoken to (spoken && chapterStarts(player, graph).size > 1)
+        if (state == buttons) return
+        buttons = state
+        fun chapter(command: SessionCommand, icon: Int, name: Int, slot: Int) =
+            // El desbordamiento, además del lado: a Android Auto solo le llegan así.
+            CommandButton.Builder(icon).setSessionCommand(command).setDisplayName(str(name)).setSlots(slot, CommandButton.SLOT_OVERFLOW).build()
         session?.setMediaButtonPreferences(
-            if (!spoken) emptyList() else listOf(
+            if (!spoken) emptyList() else listOfNotNull(
                 CommandButton.Builder(backIcon(listening.skipBack)).setPlayerCommand(Player.COMMAND_SEEK_BACK)
                     .setDisplayName(str(R.string.back_seconds, listening.skipBack)).setSlots(CommandButton.SLOT_BACK).build(),
                 CommandButton.Builder(forwardIcon(listening.skipForward)).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
                     .setDisplayName(str(R.string.forward_seconds, listening.skipForward)).setSlots(CommandButton.SLOT_FORWARD).build(),
+                if (state.second) chapter(chapterBack, CommandButton.ICON_PREVIOUS, R.string.previous_chapter, CommandButton.SLOT_BACK_SECONDARY) else null,
+                if (state.second) chapter(chapterForward, CommandButton.ICON_NEXT, R.string.next_chapter, CommandButton.SLOT_FORWARD_SECONDARY) else null,
             )
         )
     }

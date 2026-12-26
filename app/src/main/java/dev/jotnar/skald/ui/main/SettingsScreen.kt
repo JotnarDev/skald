@@ -77,7 +77,9 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Image
+import dev.jotnar.skald.data.settings.CarView
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Palette
@@ -358,6 +360,18 @@ fun SettingsScreen(
                 if (android.os.Build.VERSION.SDK_INT >= 31) SwitchRow(Icons.Outlined.Wallpaper, str(R.string.wallpaper_colours), str(R.string.use_your_wallpaper_colours_instead_of), wallpaper) { scope.launch { graph.settings.setWallpaperColors(it) } }
                 SwitchRow(Icons.Outlined.Palette, str(R.string.colours_from_cover_art), str(R.string.the_player_albums_and_artists_take), cover) { scope.launch { graph.settings.setCoverColors(it) } }
                 SwitchRow(Icons.Outlined.Contrast, str(R.string.pure_black), str(R.string.black_background_for_oled_screens), musicPrefs.pureBlack) { on -> setMusic { it.copy(pureBlack = on) } }
+                if (dev.jotnar.skald.ui.rd.isPhone()) {
+                    val carView by graph.settings.carView.collectAsStateWithLifecycle(initialValue = CarView.Auto)
+                    SettingRow(Icons.Outlined.DirectionsCar, str(R.string.car_view), str(R.string.car_view_how_android_auto_shows))
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        CarView.entries.forEachIndexed { i, v ->
+                            SegmentedButton(
+                                selected = carView == v, onClick = { scope.launch { graph.settings.setCarView(v) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, CarView.entries.size),
+                            ) { Text(str(when (v) { CarView.Auto -> R.string.car_view_auto; CarView.Grid -> R.string.car_view_grid; CarView.List -> R.string.car_view_list })) }
+                        }
+                    }
+                }
                 // Logos de artistas (TheAudioDB): si se sube uno que faltaba, se vuelve a buscar sin esperar 30 días.
                 var logos by remember { mutableStateOf<Pair<Int, Int>?>(null) }
                 LaunchedEffect(Unit) { logos = graph.logos.counts() }

@@ -84,3 +84,14 @@ private fun seriesFromNames(books: List<Book>): List<BookSeries> = books
         val sorted = entries.sortedWith(compareBy({ it.second.substringBefore('-').toDoubleOrNull() ?: Double.MAX_VALUE }, { it.third.title.lowercase() }))
         BookSeries(name, name, sorted.map { it.third.id }.distinct())
     }
+
+/**
+ * Adónde salta "capítulo anterior" o "siguiente" desde [pos], dados los segundos en que empieza cada uno.
+ * Hacia atrás vuelve primero al principio del actual. Null si no hay siguiente.
+ */
+fun chapterTarget(starts: List<Double>, pos: Double, forward: Boolean): Double? {
+    val i = starts.indexOfLast { it <= pos + 0.5 }
+    if (forward) return starts.getOrNull(i + 1)
+    val current = starts.getOrNull(i) ?: return 0.0
+    return if (pos - current > 3) current else starts.getOrNull(i - 1) ?: 0.0
+}

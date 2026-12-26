@@ -30,7 +30,10 @@ class ArtworkProvider : ContentProvider() {
         if (!allowed(target, graph)) throw FileNotFoundException("not a cover of a connected server")
         val file = ArtworkCache.file(cache, id)
         if (file.length() == 0L) {
-            graph.mediaHttp.newCall(Request.Builder().url(target).build()).execute().use { r ->
+            // El coche pide muchas a la vez y cada una ocupa un hilo de la app: con el servidor sin responder,
+            // que no se queden esperando hasta atascar también el catálogo.
+            graph.mediaHttp.newBuilder().callTimeout(8, java.util.concurrent.TimeUnit.SECONDS).build()
+                .newCall(Request.Builder().url(target).build()).execute().use { r ->
                 val type = r.header("Content-Type").orEmpty()
                 if (!r.isSuccessful || !type.startsWith("image/")) throw FileNotFoundException("cover unavailable")
                 ArtworkCache.store(file, r.body.byteStream())

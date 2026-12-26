@@ -77,6 +77,13 @@ data class MusicPrefs(
     val gaplessAlbums: Boolean = true,
 )
 
+/** Cómo se ve la biblioteca en Android Auto; [style] null = lo que mejor va en cada carpeta. */
+enum class CarView(val style: Int?) {
+    Auto(null),
+    Grid(androidx.media3.session.MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
+    List(androidx.media3.session.MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
+}
+
 /** Qué bibliotecas de Audiobookshelf mostrar. */
 data class AbsShow(val books: Boolean = true, val podcasts: Boolean = true)
 
@@ -125,6 +132,7 @@ class SettingsStore(private val context: Context) {
         val showMissingAlbums = booleanPreferencesKey("show_missing_albums")
         val showTranslation = booleanPreferencesKey("show_translation")
         val artistLogos = booleanPreferencesKey("artist_logos")
+        val carView = stringPreferencesKey("car_view")
         val updateCheck = booleanPreferencesKey("update_check")
         val updateCheckedAt = longPreferencesKey("update_checked_at")
         val updateLatest = stringPreferencesKey("update_latest")
@@ -150,6 +158,11 @@ class SettingsStore(private val context: Context) {
             it[K.crossfade] = m.crossfadeSec; it[K.gaplessAlbums] = m.gaplessAlbums
         }
     }
+
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    val carView: Flow<CarView> = context.settingsStore.data.map { p -> CarView.entries.firstOrNull { it.name == p[K.carView] } ?: CarView.Auto }.distinctUntilChanged()
+
+    suspend fun setCarView(v: CarView) { context.settingsStore.edit { it[K.carView] = v.name } }
 
     /** Dirección de Music Tags (vacío = el servidor de Navidrome, puerto 4541). */
     val taggerUrl: Flow<String> = context.settingsStore.data.map { it[K.taggerUrl] ?: "" }.distinctUntilChanged()

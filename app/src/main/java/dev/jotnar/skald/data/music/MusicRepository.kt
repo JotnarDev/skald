@@ -74,6 +74,9 @@ class MusicRepository(
         return withTimeoutOrNull(3_000) { server.first { it != null } }
     }
 
+    /** Si hay servidor de música; recién abierta la app, espera a que se lea la cuenta. */
+    suspend fun hasServer() = server() != null
+
     suspend fun albums(filter: SourceFilter, includeLocal: Boolean, refresh: Boolean = false): List<Album> =
         load(filter, includeLocal, refresh) { it.first }.sortedWith(compareBy(collator) { it.title })
 
