@@ -78,6 +78,7 @@ data class MusicPrefs(
 )
 
 /** Cómo se ve la biblioteca en Android Auto; [style] null = lo que mejor va en cada carpeta. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 enum class CarView(val style: Int?) {
     Auto(null),
     Grid(androidx.media3.session.MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
