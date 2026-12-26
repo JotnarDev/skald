@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui
 
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.size
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
@@ -558,10 +559,8 @@ fun SkaldRoot(graph: AppGraph, onboarded: Boolean, openPlayer: Int = 0) {
         enter = androidx.compose.animation.expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec(), expandFrom = androidx.compose.ui.Alignment.Start) + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.shrinkHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec(), shrinkTowards = androidx.compose.ui.Alignment.Start) + androidx.compose.animation.fadeOut(),
     ) {
-        androidx.compose.foundation.layout.Box(
-            androidx.compose.ui.Modifier.width(sideWidth).fillMaxHeight()
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)),
-        ) {
+        // Sin esquinas redondeadas: con la portada hasta arriba, en un plegable se veía recortada.
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(sideWidth).fillMaxHeight().clipToBounds()) {
             val playing = player.current
             val closeSide: () -> Unit = { sidePlayer = false }
             if (playing?.isSpoken == true) dev.jotnar.skald.ui.rd.RdBookPlayer(

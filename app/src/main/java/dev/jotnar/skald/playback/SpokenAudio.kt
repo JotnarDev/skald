@@ -3,6 +3,7 @@
 package dev.jotnar.skald.playback
 
 import android.media.audiofx.DynamicsProcessing
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
@@ -41,7 +42,16 @@ fun Player.seekGlobalBy(deltaMs: Long) {
  * El reproductor que ven la notificación, los auriculares, el widget y el coche: "atrás" y "adelante"
  * saltan lo que diga Ajustes (en libros, sobre el libro completo).
  */
-class SkipPlayer(player: ExoPlayer, private val back: () -> Int, private val forward: () -> Int) : ForwardingPlayer(player) {
+class SkipPlayer(
+    player: ExoPlayer, private val back: () -> Int, private val forward: () -> Int,
+    private val cover: (String) -> android.net.Uri? = { null },
+) : ForwardingPlayer(player) {
+    // Lo que suena, visto desde fuera: el panel del coche abre esta dirección y la del servidor pide credenciales.
+    override fun getMediaMetadata(): MediaMetadata {
+        val m = super.getMediaMetadata()
+        val url = m.artworkUri?.takeIf { it.scheme == "http" || it.scheme == "https" } ?: return m
+        return cover(url.toString())?.let { m.buildUpon().setArtworkUri(it).build() } ?: m
+    }
     override fun seekBack() = seekGlobalBy(-back() * 1000L)
     override fun seekForward() = seekGlobalBy(forward() * 1000L)
     override fun getSeekBackIncrement() = back() * 1000L

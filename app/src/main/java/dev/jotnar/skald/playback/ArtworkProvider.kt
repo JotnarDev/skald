@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import dev.jotnar.skald.SkaldApplication
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.io.File
@@ -26,7 +27,9 @@ class ArtworkProvider : ContentProvider() {
         val cache = context!!.cacheDir
         val id = uri.pathSegments.takeIf { it.size == 2 && it[0] == "cover" }?.get(1) ?: throw FileNotFoundException("no cover")
         val target = ArtworkCache.url(cache, id)?.toHttpUrlOrNull() ?: throw FileNotFoundException("unknown cover")
-        val graph = (context!!.applicationContext as SkaldApplication).graph
+        val graph = (context!!.applicationContext as SkaldApplication).awaitGraph() ?: throw FileNotFoundException("still starting")
+        // Recién arrancada, las cuentas aún se están leyendo y el coche no vuelve a pedir una portada fallida.
+        if (!allowed(target, graph)) runBlocking { graph.music.hasServer(); graph.books.connected() }
         if (!allowed(target, graph)) throw FileNotFoundException("not a cover of a connected server")
         val file = ArtworkCache.file(cache, id)
         if (file.length() == 0L) {

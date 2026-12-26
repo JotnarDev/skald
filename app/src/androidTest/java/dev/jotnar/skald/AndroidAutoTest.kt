@@ -167,6 +167,47 @@ class AndroidAutoTest {
         android.util.Log.i("SkaldCar", "chapters: $before -> $after -> ${track() to position()}")
     }
 
+    @Test fun musicFoldersHaveIcons() {
+        val without = children("music").filter { it.description.iconUri == null }.map { it.description.title.toString() }
+        assertTrue("sin icono: $without", without.isEmpty())
+    }
+
+    @Test fun musicButtonsInTheCar() {
+        val albums = children("music:albums")
+        val tracks = children(albums.first().mediaId!!)
+        main.post { controller.transportControls.playFromMediaId(tracks[0].mediaId, Bundle()) }
+        waitPlaying()
+        fun actions() = controller.playbackState?.customActions.orEmpty().map { it.action.removePrefix("dev.jotnar.skald.") }
+        val wanted = listOf("SHUFFLE", "REPEAT", "SKIP_BACK", "SKIP_FORWARD")
+        waitFor("music buttons, got ${actions()}") { actions().containsAll(wanted) }
+        android.util.Log.i("SkaldCar", "custom actions ${actions()}, actions ${controller.playbackState!!.actions}")
+        fun send(a: String) = main.post { controller.transportControls.sendCustomAction("dev.jotnar.skald.$a", Bundle()) }
+        fun icon(a: String) = controller.playbackState!!.customActions.first { it.action.endsWith(a) }.icon
+        for (a in listOf("SHUFFLE", "REPEAT")) {
+            val before = icon(a)
+            send(a)
+            waitFor("$a changes its icon") { icon(a) != before }
+        }
+        fun position() = controller.playbackState!!.let { it.position + (android.os.SystemClock.elapsedRealtime() - it.lastPositionUpdateTime) }
+        val start = position()
+        send("SKIP_FORWARD")
+        waitFor("skips forward from $start, at ${position()}") { position() > start + 20_000 }
+        val there = position()
+        send("SKIP_BACK")
+        waitFor("skips back from $there, at ${position()}") { position() < there - 5_000 }
+        assertTrue("previous and next stay", controller.playbackState!!.actions and (PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0L)
+    }
+
+    /** El panel del coche abre la dirección de la portada de lo que suena, sin credenciales. */
+    @Test fun nowPlayingCoverCanBeOpenedByTheCar() {
+        val tracks = children(children("music:albums").first().mediaId!!)
+        main.post { controller.transportControls.playFromMediaId(tracks[0].mediaId, Bundle()) }
+        waitPlaying()
+        fun art() = controller.metadata?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART_URI).orEmpty()
+        waitFor("cover of the app, got ${art()}") { art().startsWith("content://dev.jotnar.skald.artwork/") }
+        context.contentResolver.openInputStream(android.net.Uri.parse(art()))!!.use { assertTrue(it.read() >= 0) }
+    }
+
     /** Con MediaBrowserCompat, como el coche: el MediaBrowser del sistema no recibe los avisos de cambios. */
     @Test fun listOrGridChosenInSettings() {
         val settings = (context.applicationContext as SkaldApplication).graph.settings

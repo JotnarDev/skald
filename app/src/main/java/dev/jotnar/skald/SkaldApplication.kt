@@ -11,11 +11,19 @@ import coil3.request.crossfade
 class SkaldApplication : Application(), SingletonImageLoader.Factory {
     lateinit var graph: AppGraph
         private set
+    private val ready = java.util.concurrent.CountDownLatch(1)
+
+    /**
+     * [graph] para quien puede llegar antes de [onCreate]: el sistema crea los proveedores primero y
+     * les pide cosas mientras la app arranca. No llamar desde el hilo principal.
+     */
+    fun awaitGraph(): AppGraph? = if (ready.await(5, java.util.concurrent.TimeUnit.SECONDS)) graph else null
 
     override fun onCreate() {
         super.onCreate()
         dev.jotnar.skald.l10n.L10n.init(this)
         graph = AppGraph(this)
+        ready.countDown()
         // Las descargas se preparan justo después del arranque (hilo principal, sin retrasar la primera pantalla).
         android.os.Handler(android.os.Looper.getMainLooper()).post { graph.downloads }
         // Proceso recién arrancado: nada puede estar sonando. Si Android cerró la app mientras sonaba,

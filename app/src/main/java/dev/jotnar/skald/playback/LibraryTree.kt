@@ -92,14 +92,14 @@ class LibraryTree(
             id == LISTEN -> listenNow()
             id == MUSIC -> buildList {
                 val s = graph.settings.sources.first()
-                if (graph.music.hasServer() || s.local) add(playable("shuffle", str(R.string.shuffle_all), str(R.string.random_songs_from_your_library), null, MediaMetadata.MEDIA_TYPE_PLAYLIST))
+                if (graph.music.hasServer() || s.local) add(playable("shuffle", str(R.string.shuffle_all), str(R.string.random_songs_from_your_library), icon(R.drawable.ic_car_shuffle).toString(), MediaMetadata.MEDIA_TYPE_PLAYLIST))
                 if (graph.music.hasServer()) {
-                    add(folder(RECENT, str(R.string.recently_played), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
-                    add(folder(ADDED, str(R.string.recently_added), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
-                    add(folder(PLAYLISTS, str(R.string.playlists)))
+                    add(folder(RECENT, str(R.string.recently_played), icon = icon(R.drawable.ic_car_recent), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                    add(folder(ADDED, str(R.string.recently_added), icon = icon(R.drawable.ic_car_added), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                    add(folder(PLAYLISTS, str(R.string.playlists), icon = icon(R.drawable.ic_car_playlists)))
                 }
-                add(folder(ALBUMS, str(R.string.albums), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
-                add(folder(ARTISTS, str(R.string.artists)))
+                add(folder(ALBUMS, str(R.string.albums), icon = icon(R.drawable.ic_car_albums), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
+                add(folder(ARTISTS, str(R.string.artists), icon = icon(R.drawable.ic_car_artists)))
             }
             id == RECENT -> graph.music.recentlyPlayed(40).map(::albumItem)
             id == ADDED -> graph.music.recentlyAdded(40).map(::albumItem)

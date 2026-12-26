@@ -59,6 +59,12 @@ private val BROWSERS = setOf(
 
 private val chapterBack = SessionCommand("dev.jotnar.skald.CHAPTER_BACK", Bundle.EMPTY)
 private val chapterForward = SessionCommand("dev.jotnar.skald.CHAPTER_FORWARD", Bundle.EMPTY)
+// Música: como órdenes propias, porque el coche no enseña las de saltar, aleatorio y repetir del reproductor.
+private val musicShuffle = SessionCommand("dev.jotnar.skald.SHUFFLE", Bundle.EMPTY)
+private val musicRepeat = SessionCommand("dev.jotnar.skald.REPEAT", Bundle.EMPTY)
+private val musicBack = SessionCommand("dev.jotnar.skald.SKIP_BACK", Bundle.EMPTY)
+private val musicForward = SessionCommand("dev.jotnar.skald.SKIP_FORWARD", Bundle.EMPTY)
+private val carCommands = listOf(chapterBack, chapterForward, musicShuffle, musicRepeat, musicBack, musicForward)
 
 /**
  * Servicio de reproducción: ExoPlayer + MediaLibrarySession (notificación, pantalla de bloqueo, Bluetooth
@@ -163,7 +169,7 @@ class PlaybackService : MediaLibraryService() {
                 boost?.set(sound.boost)
             }
         }
-        val skipper = SkipPlayer(player, { listening.skipBack }, { listening.skipForward })
+        val skipper = SkipPlayer(player, { listening.skipBack }, { listening.skipForward }) { ArtworkProvider.uriFor(cacheDir, it) }
 
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -187,11 +193,11 @@ class PlaybackService : MediaLibraryService() {
                     when {
                         // Solo la propia app (y su notificación) recibe además las órdenes del temporizador.
                         own -> result.setAvailableSessionCommands(
-                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(chapterBack).add(chapterForward).add(Sleep.setCommand).add(Sleep.cancelCommand)
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().addSessionCommands(carCommands).add(Sleep.setCommand).add(Sleep.cancelCommand)
                                 .add(Sleep.extendCommand).add(Sleep.undoCommand).build()
                         )
                         trusted -> result.setAvailableSessionCommands(
-                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(chapterBack).add(chapterForward).build()
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().addSessionCommands(carCommands).build()
                         )
                         // Sin biblioteca: quien pida recorrerla como MediaBrowser no llega ni a conectarse.
                         else -> result.setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS)
@@ -270,6 +276,14 @@ class PlaybackService : MediaLibraryService() {
                     when (customCommand.customAction) {
                         chapterBack.customAction -> skipChapter(player, graph, forward = false)
                         chapterForward.customAction -> skipChapter(player, graph, forward = true)
+                        musicShuffle.customAction -> player.shuffleModeEnabled = !player.shuffleModeEnabled
+                        musicRepeat.customAction -> player.repeatMode = when (player.repeatMode) {
+                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                            else -> Player.REPEAT_MODE_OFF
+                        }
+                        musicBack.customAction -> player.seekGlobalBy(-listening.skipBack * 1000L)
+                        musicForward.customAction -> player.seekGlobalBy(listening.skipForward * 1000L)
                         Sleep.SET -> sleep?.set(args)
                         Sleep.CANCEL -> sleep?.cancel()
                         Sleep.EXTEND -> sleep?.extend(args.getInt(Sleep.MINUTES, 5))
@@ -319,8 +333,8 @@ class PlaybackService : MediaLibraryService() {
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                 if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) rememberQueue(player, graph)
             }
-            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { rememberQueue(player, graph) }
-            override fun onRepeatModeChanged(repeatMode: Int) { rememberQueue(player, graph) }
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { rememberQueue(player, graph); updateButtons(player, graph) }
+            override fun onRepeatModeChanged(repeatMode: Int) { rememberQueue(player, graph); updateButtons(player, graph) }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) trackMusicPosition(player)
                 publishWidget(player)
@@ -381,26 +395,42 @@ class PlaybackService : MediaLibraryService() {
 
     /**
      * Libros y podcasts: los saltos de Ajustes en la notificación, el coche y el Bluetooth, y a los lados
-     * capítulo anterior y siguiente si los hay. Música: anterior/siguiente.
+     * capítulo anterior y siguiente si los hay. Música: anterior/siguiente, y de más aleatorio, repetir y
+     * los saltos (en ese orden: la notificación solo tiene sitio para los dos primeros).
      */
-    private var buttons: Pair<Boolean, Boolean>? = null
+    private var buttons: List<Any>? = null
     private fun updateButtons(player: Player, graph: dev.jotnar.skald.AppGraph) {
         val spoken = player.currentMediaItem?.mediaMetadata?.extras?.getString(EXTRA_ABS_SESSION) != null
-        val state = spoken to (spoken && chapterStarts(player, graph).size > 1)
+        val chapters = spoken && chapterStarts(player, graph).size > 1
+        val music = !spoken && player.currentMediaItem != null
+        val state = listOf(spoken, chapters, music, player.shuffleModeEnabled, player.repeatMode)
         if (state == buttons) return
         buttons = state
-        fun chapter(command: SessionCommand, icon: Int, name: Int, slot: Int) =
-            // El desbordamiento, además del lado: a Android Auto solo le llegan así.
-            CommandButton.Builder(icon).setSessionCommand(command).setDisplayName(str(name)).setSlots(slot, CommandButton.SLOT_OVERFLOW).build()
+        fun button(command: SessionCommand, icon: Int, name: String, slot: Int = CommandButton.SLOT_OVERFLOW) =
+            CommandButton.Builder(icon).setSessionCommand(command).setDisplayName(name).setSlots(slot, CommandButton.SLOT_OVERFLOW).build()
         session?.setMediaButtonPreferences(
-            if (!spoken) emptyList() else listOfNotNull(
-                CommandButton.Builder(backIcon(listening.skipBack)).setPlayerCommand(Player.COMMAND_SEEK_BACK)
-                    .setDisplayName(str(R.string.back_seconds, listening.skipBack)).setSlots(CommandButton.SLOT_BACK).build(),
-                CommandButton.Builder(forwardIcon(listening.skipForward)).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-                    .setDisplayName(str(R.string.forward_seconds, listening.skipForward)).setSlots(CommandButton.SLOT_FORWARD).build(),
-                if (state.second) chapter(chapterBack, CommandButton.ICON_PREVIOUS, R.string.previous_chapter, CommandButton.SLOT_BACK_SECONDARY) else null,
-                if (state.second) chapter(chapterForward, CommandButton.ICON_NEXT, R.string.next_chapter, CommandButton.SLOT_FORWARD_SECONDARY) else null,
-            )
+            when {
+                music -> listOf(
+                    button(musicShuffle, if (player.shuffleModeEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF, str(R.string.shuffle)),
+                    button(musicRepeat, when (player.repeatMode) {
+                        Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE
+                        Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL
+                        else -> CommandButton.ICON_REPEAT_OFF
+                    }, str(R.string.repeat)),
+                    button(musicBack, backIcon(listening.skipBack), str(R.string.back_seconds, listening.skipBack)),
+                    button(musicForward, forwardIcon(listening.skipForward), str(R.string.forward_seconds, listening.skipForward)),
+                )
+                spoken -> listOfNotNull(
+                    CommandButton.Builder(backIcon(listening.skipBack)).setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                        .setDisplayName(str(R.string.back_seconds, listening.skipBack)).setSlots(CommandButton.SLOT_BACK).build(),
+                    CommandButton.Builder(forwardIcon(listening.skipForward)).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                        .setDisplayName(str(R.string.forward_seconds, listening.skipForward)).setSlots(CommandButton.SLOT_FORWARD).build(),
+                    // El desbordamiento, además del lado: a Android Auto solo le llegan así.
+                    if (chapters) button(chapterBack, CommandButton.ICON_PREVIOUS, str(R.string.previous_chapter), CommandButton.SLOT_BACK_SECONDARY) else null,
+                    if (chapters) button(chapterForward, CommandButton.ICON_NEXT, str(R.string.next_chapter), CommandButton.SLOT_FORWARD_SECONDARY) else null,
+                )
+                else -> emptyList()
+            }
         )
     }
 
