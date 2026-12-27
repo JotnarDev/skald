@@ -10,6 +10,8 @@ import java.security.MessageDigest
 object ArtworkCache {
     private const val MAX_BYTES = 50L * 1024 * 1024
     private val ID = Regex("[0-9a-f]{40}")
+    /** Marca las direcciones de logos: ya descargados, el proveedor solo los sirve. */
+    const val LOGO = "logo:"
 
     private fun ids(cacheDir: File) = File(cacheDir, "artwork-ids")
     private fun images(cacheDir: File) = File(cacheDir, "artwork")

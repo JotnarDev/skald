@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.ui.main
 
+import androidx.compose.material.icons.outlined.SmartButton
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.material3.ButtonDefaults
@@ -583,8 +584,14 @@ fun SettingsScreen(
                 SwitchRow(Icons.Outlined.Update, str(R.string.check_for_new_versions), str(R.string.asks_github_once_a_day_nothing), updateCheck) { on -> scope.launch { graph.settings.setUpdateCheck(on) } }
                 SettingRow(Icons.Outlined.Replay, str(R.string.show_welcome_again), str(R.string.choose_your_sources_again_accounts_stay), onClick = onReplayWelcome)
                 SupportCard(canOpen = dev.jotnar.skald.ui.rd.isPhone())
-                Section(str(R.string.your_library))
+                Section(str(R.string.works_with_skald))
                 SettingRow(Icons.Outlined.LibraryMusic, str(R.string.organize_with_edda), str(R.string.organize_with_edda_how), value = str(R.string.soon))
+                // La isla es cosa de móviles y tablets; en la TV no tiene sentido.
+                if (dev.jotnar.skald.ui.rd.isPhone()) {
+                    val links = LocalUriHandler.current
+                    SettingRow(Icons.Outlined.SmartButton, "Material Island", str(R.string.material_island_how),
+                        onClick = { runCatching { links.openUri("https://jotnardev.github.io/material-island/") } })
+                }
             }
             }
             Spacer(Modifier.height(24.dp))

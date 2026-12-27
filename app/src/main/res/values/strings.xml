@@ -995,8 +995,9 @@
     <string name="support_skald">Support Skald</string>
     <string name="support_skald_how">Free, with no ads and no tracking. If you find it useful, you can buy me a coffee.</string>
     <string name="support_on_kofi">Support on Ko-fi</string>
-    <string name="your_library">Your library</string>
     <string name="organize_with_edda">Organize your music with Edda</string>
     <string name="organize_with_edda_how">Tags, covers and lyrics on your server. Its repository and website are under construction.</string>
     <string name="soon">Soon</string>
+    <string name="works_with_skald">Works with Skald</string>
+    <string name="material_island_how">A dynamic island for Android, with the player on top of any app.</string>
 </resources>

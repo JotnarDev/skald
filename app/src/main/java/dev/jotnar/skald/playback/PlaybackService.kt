@@ -2,6 +2,7 @@
 
 package dev.jotnar.skald.playback
 
+import kotlinx.coroutines.withContext
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
 import android.app.PendingIntent
@@ -64,7 +65,11 @@ private val musicShuffle = SessionCommand("dev.jotnar.skald.SHUFFLE", Bundle.EMP
 private val musicRepeat = SessionCommand("dev.jotnar.skald.REPEAT", Bundle.EMPTY)
 private val musicBack = SessionCommand("dev.jotnar.skald.SKIP_BACK", Bundle.EMPTY)
 private val musicForward = SessionCommand("dev.jotnar.skald.SKIP_FORWARD", Bundle.EMPTY)
-private val carCommands = listOf(chapterBack, chapterForward, musicShuffle, musicRepeat, musicBack, musicForward)
+private val musicLike = SessionCommand("dev.jotnar.skald.LIKE", Bundle.EMPTY)
+private val carCommands = listOf(chapterBack, chapterForward, musicShuffle, musicRepeat, musicBack, musicForward, musicLike)
+
+/** content:// del logo del artista que suena, en los extras de los metadatos: lo leen otras apps (p. ej. Material Island). */
+const val EXTRA_ARTIST_LOGO = "dev.jotnar.skald.ARTIST_LOGO"
 
 /**
  * Servicio de reproducción: ExoPlayer + MediaLibrarySession (notificación, pantalla de bloqueo, Bluetooth
@@ -284,6 +289,7 @@ class PlaybackService : MediaLibraryService() {
                     when (customCommand.customAction) {
                         chapterBack.customAction -> skipChapter(player, graph, forward = false)
                         chapterForward.customAction -> skipChapter(player, graph, forward = true)
+                        musicLike.customAction -> toggleLike(player, graph)
                         musicShuffle.customAction -> player.shuffleModeEnabled = !player.shuffleModeEnabled
                         musicRepeat.customAction -> player.repeatMode = when (player.repeatMode) {
                             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -339,6 +345,7 @@ class PlaybackService : MediaLibraryService() {
                 startScrobble(player, graph)
                 updateButtons(player, graph)
                 rememberQueue(player, graph)
+                describeSong(player, graph)
             }
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { publishWidget(player) }
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -353,6 +360,60 @@ class PlaybackService : MediaLibraryService() {
                 if (!isPlaying) rememberQueue(player, graph)
             }
         })
+    }
+
+    // --- Favorito y logo del artista (notificación, coche y otras apps) ---
+    /** Si la canción que suena es favorita; null: no se puede saber (no es del servidor o no responde). */
+    private var liked: Pair<String, Boolean>? = null
+    private var songJob: Job? = null
+
+    private fun describeSong(player: Player, graph: dev.jotnar.skald.AppGraph) {
+        songJob?.cancel()
+        val item = player.currentMediaItem?.takeIf { it.toTrack() != null } ?: return
+        songJob = scope.launch {
+            launch {
+                val info = graph.music.songInfo(item.mediaId) ?: return@launch
+                liked = item.mediaId to info.starred
+                updateButtons(player, graph)
+            }
+            val logo = artistLogoUri(item.mediaMetadata.artist?.toString().orEmpty(), graph) ?: return@launch
+            val i = player.currentMediaItemIndex
+            val now = player.currentMediaItem?.takeIf { it.mediaId == item.mediaId } ?: return@launch
+            val extras = Bundle(now.mediaMetadata.extras ?: Bundle.EMPTY)
+            if (extras.getString(EXTRA_ARTIST_LOGO) == logo) return@launch
+            extras.putString(EXTRA_ARTIST_LOGO, logo)
+            // Misma dirección de audio: solo cambian los metadatos, sin cortar lo que suena.
+            // Media3 no compara lo que hay dentro de extras: sin otro cambio (la emisora no se usa) nadie se enteraría.
+            player.replaceMediaItem(i, now.buildUpon().setMediaMetadata(now.mediaMetadata.buildUpon().setExtras(extras).setStation(logo).build()).build())
+        }
+    }
+
+    /** El mismo logo que la página del artista (Edda y, si no, TheAudioDB), servido por [ArtworkProvider]. */
+    private suspend fun artistLogoUri(artist: String, graph: dev.jotnar.skald.AppGraph): String? = suspendRunCatching {
+        val own = graph.artistInfo.cached(artist, null)?.logoUrl ?: graph.artistInfo.fetch(artist, null)?.logoUrl
+        val url = own ?: graph.logos.logo(artist, null) ?: return@suspendRunCatching null
+        val http = if (own != null) graph.eddaHttp else graph.http
+        withContext(Dispatchers.IO) {
+            val id = ArtworkCache.register(cacheDir, ArtworkCache.LOGO + url)
+            val file = ArtworkCache.file(cacheDir, id)
+            if (file.length() == 0L) http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r ->
+                if (r.isSuccessful && r.header("Content-Type").orEmpty().startsWith("image/")) ArtworkCache.store(file, r.body.byteStream())
+            }
+            if (file.length() > 0) ArtworkProvider.uriOf(id).toString() else null
+        }
+    }.getOrNull()
+
+    private fun toggleLike(player: Player, graph: dev.jotnar.skald.AppGraph) {
+        val id = player.currentMediaItem?.mediaId ?: return
+        val now = liked?.takeIf { it.first == id }?.second ?: return
+        scope.launch {
+            liked = id to !now
+            updateButtons(player, graph)
+            suspendRunCatching { graph.music.setStarred(id, !now) }.onFailure {
+                liked = id to now
+                updateButtons(player, graph)
+            }
+        }
     }
 
     // --- Widget ---
@@ -414,14 +475,15 @@ class PlaybackService : MediaLibraryService() {
         val spoken = player.currentMediaItem?.mediaMetadata?.extras?.getString(EXTRA_ABS_SESSION) != null
         val chapters = spoken && chapterStarts(player, graph).size > 1
         val music = !spoken && player.currentMediaItem != null
-        val state = listOf(spoken, chapters, music, player.shuffleModeEnabled, player.repeatMode)
+        val like = liked?.takeIf { music && it.first == player.currentMediaItem?.mediaId }?.second
+        val state = listOf(spoken, chapters, music, player.shuffleModeEnabled, player.repeatMode, like.toString())
         if (state == buttons) return
         buttons = state
         fun button(command: SessionCommand, icon: Int, name: String, slot: Int = CommandButton.SLOT_OVERFLOW) =
             CommandButton.Builder(icon).setSessionCommand(command).setDisplayName(name).setSlots(slot, CommandButton.SLOT_OVERFLOW).build()
         session?.setMediaButtonPreferences(
             when {
-                music -> listOf(
+                music -> listOfNotNull(
                     button(musicShuffle, if (player.shuffleModeEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF, str(R.string.shuffle)),
                     button(musicRepeat, when (player.repeatMode) {
                         Player.REPEAT_MODE_ONE -> CommandButton.ICON_REPEAT_ONE
@@ -430,6 +492,9 @@ class PlaybackService : MediaLibraryService() {
                     }, str(R.string.repeat)),
                     button(musicBack, backIcon(listening.skipBack), str(R.string.back_seconds, listening.skipBack)),
                     button(musicForward, forwardIcon(listening.skipForward), str(R.string.forward_seconds, listening.skipForward)),
+                    // El último: la notificación sigue enseñando aleatorio y repetir.
+                    like?.let { button(musicLike, if (it) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED,
+                        str(if (it) R.string.remove_from_favourites else R.string.add_to_favourites)) },
                 )
                 spoken -> listOfNotNull(
                     CommandButton.Builder(backIcon(listening.skipBack)).setPlayerCommand(Player.COMMAND_SEEK_BACK)

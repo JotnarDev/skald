@@ -322,6 +322,11 @@ Typeface: Google Sans Flex (SIL Open Font License 1.1, see `brand/GoogleSansFlex
 **Edda** is a self-hosted web app that tags and organizes your music library: tags, covers, lyrics and file
 names, with undo. Its repository and website are **under construction**.
 
+## Material Island
+
+[**Material Island**](https://github.com/JotnarDev/material-island) is a dynamic island for Android that keeps what
+you are listening to on top of any app. Skald gives it the artist logo and a favourite button for music.
+
 ## Support
 
 Skald is free and open source. If you find it useful, you can support it on Ko-fi.

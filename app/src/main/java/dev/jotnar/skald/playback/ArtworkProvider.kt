@@ -26,7 +26,10 @@ class ArtworkProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val cache = context!!.cacheDir
         val id = uri.pathSegments.takeIf { it.size == 2 && it[0] == "cover" }?.get(1) ?: throw FileNotFoundException("no cover")
-        val target = ArtworkCache.url(cache, id)?.toHttpUrlOrNull() ?: throw FileNotFoundException("unknown cover")
+        val url = ArtworkCache.url(cache, id) ?: throw FileNotFoundException("unknown cover")
+        // Los logos los descarga el servicio; aquí solo se entrega lo ya guardado.
+        if (url.startsWith(ArtworkCache.LOGO)) return ParcelFileDescriptor.open(ArtworkCache.file(cache, id), ParcelFileDescriptor.MODE_READ_ONLY)
+        val target = url.toHttpUrlOrNull() ?: throw FileNotFoundException("unknown cover")
         val graph = (context!!.applicationContext as SkaldApplication).awaitGraph() ?: throw FileNotFoundException("still starting")
         // Recién arrancada, las cuentas aún se están leyendo y el coche no vuelve a pedir una portada fallida.
         if (!allowed(target, graph)) runBlocking { graph.music.hasServer(); graph.books.connected() }
@@ -66,6 +69,8 @@ class ArtworkProvider : ContentProvider() {
     companion object {
         const val AUTHORITY = "dev.jotnar.skald.artwork"
         fun uriFor(cacheDir: File, url: String?): Uri? =
-            url?.let { Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("cover").appendPath(ArtworkCache.register(cacheDir, it)).build() }
+            url?.let { uriOf(ArtworkCache.register(cacheDir, it)) }
+
+        fun uriOf(id: String): Uri = Uri.Builder().scheme("content").authority(AUTHORITY).appendPath("cover").appendPath(id).build()
     }
 }

@@ -75,7 +75,7 @@ class AppGraph(context: Context) {
         token = { runBlocking { eddaToken.get() } },
         trusted = { listOfNotNull(runBlocking { typedTagger() }) + sameHostTaggers().filter { EddaAuth.isPrivateHost(it.host) } },
     )
-    private val eddaHttp: OkHttpClient = rawHttp.newBuilder().addInterceptor(eddaAuth).build()
+    val eddaHttp: OkHttpClient = rawHttp.newBuilder().addInterceptor(eddaAuth).build()
     val artistInfo = dev.jotnar.skald.data.music.ArtistInfoSource(eddaHttp, json, File(app.filesDir, "artist-info.json"), taggerBases)
     /** Discografía completa (MusicBrainz, preguntada por Music Tags): qué álbumes faltan. */
     val discography = dev.jotnar.skald.data.music.DiscographySource(eddaHttp, json, File(app.filesDir, "discography.json"), taggerBases)

@@ -226,6 +226,25 @@ class AndroidAutoTest {
         waitFor("starts at the tapped song") { controller.metadata?.description?.title.toString() == songs[1].description.title.toString() }
     }
 
+    /** Lo que lee otra app (p. ej. Material Island): botón de favorito y logo del artista. */
+    @Test fun otherAppsGetTheLikeButtonAndTheArtistLogo() {
+        val album = children("music:albums").first { it.description.title.toString() == "Tidewater" }
+        val tracks = children(album.mediaId!!)
+        main.post { controller.transportControls.playFromMediaId(tracks[0].mediaId, Bundle()) }
+        waitPlaying()
+        fun like() = controller.playbackState?.customActions.orEmpty().firstOrNull { it.action == "dev.jotnar.skald.LIKE" }
+        waitFor("like button") { like() != null }
+        val before = like()!!.icon
+        main.post { controller.transportControls.sendCustomAction("dev.jotnar.skald.LIKE", Bundle()) }
+        waitFor("like toggles") { like()!!.icon != before }
+        fun logo() = controller.metadata?.getString("dev.jotnar.skald.ARTIST_LOGO")
+        waitFor("artist logo") { logo() != null }
+        val bytes = context.contentResolver.openInputStream(android.net.Uri.parse(logo()))!!.use { it.readBytes() }
+        assertTrue(bytes.size > 100)
+        assertNotNull("opens Skald", controller.sessionActivity)
+        assertEquals(PlaybackState.STATE_PLAYING, controller.playbackState?.state)
+    }
+
     @Test fun musicButtonsInTheCar() {
         val albums = children("music:albums")
         val tracks = children(albums.first().mediaId!!)
