@@ -42,29 +42,38 @@
 
 <main id="main">
 
-<!-- Héroe -->
-<section class="box hero" aria-labelledby="hero-title">
-  <div class="hero-copy">
-    <ul class="chips" aria-label="Works with">
-      <li class="chip reveal"><span class="ms" aria-hidden="true">library_music</span>Navidrome</li>
-      <li class="chip reveal"><span class="ms" aria-hidden="true">auto_stories</span>Audiobookshelf</li>
-      <li class="chip reveal"><span class="ms" aria-hidden="true">tv</span>Android TV</li>
-    </ul>
-    <h1 id="hero-title" class="display reveal"><span class="line">Your server.</span> <span class="line">Every screen.</span></h1>
-    <p class="lede reveal">One Android app for the music on your Navidrome and the audiobooks and podcasts on your Audiobookshelf. Free and open source.</p>
-    <div class="actions reveal">
-      <a class="btn btn-filled" href="#download"><span class="ms f" aria-hidden="true">download</span>Get the APK</a>
-      <a class="btn btn-outline" href="https://github.com/JotnarDev/skald"><span class="ms" aria-hidden="true">code</span>Source on GitHub</a>
+<!-- Héroe: arco de portadas (dominio público) alrededor de lo que suena -->
+<div class="hero-pin">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="orbit">
+    <button class="tile t0" style="--x:-47;--y:456px;--s:150px;--r:24deg;--d:-0.0s;--i:0" data-title="The Time Machine" data-artist="H. G. Wells" aria-label="Play The Time Machine by H. G. Wells"><span><img src="img/covers/bk-time.jpg" alt=""></span></button>
+    <button class="tile t1" style="--x:-38;--y:236px;--s:184px;--r:44deg;--d:-1.3s;--i:1" data-title="Pride and Prejudice" data-artist="Jane Austen" aria-label="Play Pride and Prejudice by Jane Austen"><span><img src="img/covers/bk-pride.jpg" alt=""></span></button>
+    <button class="tile t2" style="--x:-24;--y:90px;--s:184px;--r:-20deg;--d:-2.6s;--i:2" data-title="Isle of the Dead" data-artist="Sergei Rachmaninoff" aria-label="Play Isle of the Dead by Sergei Rachmaninoff"><span><img src="img/covers/al-isle.jpg" alt=""></span></button>
+    <button class="tile t3" style="--x:24;--y:106px;--s:188px;--r:22deg;--d:-3.9000000000000004s;--i:3" data-title="Gymnopédies" data-artist="Erik Satie" aria-label="Play Gymnopédies by Erik Satie"><span><img src="img/covers/al-lilies.jpg" alt=""></span></button>
+    <button class="tile t4" style="--x:38;--y:252px;--s:184px;--r:-38deg;--d:-5.2s;--i:4" data-title="The Planets" data-artist="Gustav Holst" aria-label="Play The Planets by Gustav Holst"><span><img src="img/covers/al-starlight.jpg" alt=""></span></button>
+    <button class="tile t5" style="--x:47;--y:472px;--s:150px;--r:-22deg;--d:-6.5s;--i:5" data-title="Wanderer Fantasy" data-artist="Franz Schubert" aria-label="Play Wanderer Fantasy by Franz Schubert"><span><img src="img/covers/al-abovefog.jpg" alt=""></span></button>
+    <div class="now">
+      <img src="img/covers/al-tidewater.jpg" width="262" height="262" alt="Now playing">
+      <button class="pop p1" aria-label="Pause or play" aria-pressed="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span><span aria-live="polite"><b>La mer</b><small>Claude Debussy</small></span></button>
+      <div class="pop p2"><span><b>Lossless audio</b><small>FLAC straight from your server</small></span></div>
+      <button class="heart" aria-label="Favourite" aria-pressed="true"><svg width="32" height="32" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-8-4.9-8-10.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.4C20 15.1 12 20 12 20z"/></svg></button>
     </div>
   </div>
-  <div class="hero-art" aria-hidden="true">
-    <svg class="shape morph" data-from="cookie" data-to="clover" data-depth="0.12" data-spin="0.03" style="--c:var(--k-hero)"></svg>
-    <div class="badge badge-sun" data-depth="-0.25"><svg class="shape" data-shape="sunny" data-spin="-0.08" style="--c:#B9C3FF"></svg><span class="ms f">music_note</span></div>
-    <div class="badge badge-clover" data-depth="0.35"><svg class="shape" data-shape="clover" data-spin="0.06" style="--c:var(--k-clover)"></svg><span class="ms f">auto_stories</span></div>
-    <figure class="phone hero-phone" data-depth="-0.08" data-tilt>
-      <img src="img/phone-book.webp" width="412" height="892" alt="Skald playing an audiobook: the cover fills the top, with the chapter, a wavy progress bar and big controls below">
-    </figure>
+  <h1 id="hero-title" class="display reveal"><span class="line">Your server.</span> <span class="line">Every screen.</span></h1>
+  <p class="lede reveal">Your music from Navidrome, your audiobooks and podcasts from Audiobookshelf, in one app. Free and open source.</p>
+  <div class="actions reveal">
+    <a class="btn btn-gold" href="#download"><span class="ms f" aria-hidden="true">download</span>Get the APK</a>
+    <a class="btn btn-line" href="https://github.com/JotnarDev/skald"><span class="ms" aria-hidden="true">code</span>Source on GitHub</a>
   </div>
+  <ul class="works reveal" aria-label="Works on"><li>Phone</li><li>Tablet</li><li>Android TV</li><li>Android Auto</li></ul>
+</section>
+</div>
+
+<!-- La app, justo debajo -->
+<section class="shots" aria-label="Screenshots">
+  <figure class="phone reveal"><img src="img/phone-lyrics.webp" width="412" height="892" alt="Synced lyrics with a translation under each line"></figure>
+  <figure class="phone reveal"><img src="img/phone-book.webp" width="412" height="892" alt="Skald playing an audiobook, with the chapter and a wavy progress bar"></figure>
+  <figure class="phone reveal"><img src="img/phone-eq.webp" width="412" height="892" alt="Sound console with a 10-band equalizer"></figure>
 </section>
 
 <!-- Dos colas -->
@@ -202,7 +211,7 @@
     <li><a href="https://ko-fi.com/jotnardev">Ko-fi</a></li>
     <li><a href="https://github.com/JotnarDev/skald/blob/main/LICENSE">MIT licence · JotnarDev</a></li>
     <li class="small">Not affiliated with Navidrome, Audiobookshelf or Google.</li>
-    <li class="small credits">Cover art and artist photos in the screenshots are public-domain paintings (Wikimedia Commons): <a href="https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg">Hokusai, Under the Wave off Kanagawa</a>; <a href="https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg">Van Gogh, The Starry Night</a>; <a href="https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg">Friedrich, Wanderer above the Sea of Fog</a>; <a href="https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg">Turner, The Fighting Temeraire</a>; <a href="https://commons.wikimedia.org/wiki/File:Joseph_Mallord_William_Turner_-_Snow_Storm_-_Steam-Boat_off_a_Harbour%27s_Mouth_-_WGA23178.jpg">Turner, Snow Storm</a>; <a href="https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg">Monet, Impression, Sunrise</a>; <a href="https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg">Monet, Water Lilies</a>; <a href="https://commons.wikimedia.org/wiki/File:Whistler-Nocturne_in_black_and_gold.jpg">Whistler, Nocturne in Black and Gold</a>; <a href="https://commons.wikimedia.org/wiki/File:Arnold_B%C3%B6cklin_-_Die_Toteninsel_II_(Metropolitan_Museum_of_Art).jpg">Böcklin, Isle of the Dead</a>; <a href="https://commons.wikimedia.org/wiki/File:Plum_garden_at_Kameido_(Kameido_umeyashiki)_(CBL_J_2693).jpg">Hiroshige, Plum Garden at Kameido</a>; <a href="https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder-_The_Harvesters_-_Google_Art_Project.jpg">Bruegel, The Harvesters</a>; <a href="https://commons.wikimedia.org/wiki/File:Albert_Bierstadt_-_Among_the_Sierra_Nevada,_California_-_Google_Art_Project.jpg">Bierstadt, Among the Sierra Nevada</a>; <a href="https://commons.wikimedia.org/wiki/File:Young_Woman_with_a_Water_Pitcher_MET_DP353257.jpg">Vermeer, Young Woman with a Water Pitcher</a> (CC0); <a href="https://commons.wikimedia.org/wiki/File:The_Wonderful_Wizard_of_Oz_first_edition_cover.jpg">W. W. Denslow, The Wonderful Wizard of Oz cover (1900)</a>. Artists, albums and podcasts are made up; the lyrics are poems by Christina Rossetti and Robert Louis Stevenson.</li>
+    <li class="small credits">Cover art and artist photos on this page are public-domain paintings (Wikimedia Commons): <a href="https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg">Hokusai, Under the Wave off Kanagawa</a>; <a href="https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg">Van Gogh, The Starry Night</a>; <a href="https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg">Friedrich, Wanderer above the Sea of Fog</a>; <a href="https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg">Turner, The Fighting Temeraire</a>; <a href="https://commons.wikimedia.org/wiki/File:Joseph_Mallord_William_Turner_-_Snow_Storm_-_Steam-Boat_off_a_Harbour%27s_Mouth_-_WGA23178.jpg">Turner, Snow Storm</a>; <a href="https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg">Monet, Impression, Sunrise</a>; <a href="https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg">Monet, Water Lilies</a>; <a href="https://commons.wikimedia.org/wiki/File:Whistler-Nocturne_in_black_and_gold.jpg">Whistler, Nocturne in Black and Gold</a>; <a href="https://commons.wikimedia.org/wiki/File:Arnold_B%C3%B6cklin_-_Die_Toteninsel_II_(Metropolitan_Museum_of_Art).jpg">Böcklin, Isle of the Dead</a>; <a href="https://commons.wikimedia.org/wiki/File:Plum_garden_at_Kameido_(Kameido_umeyashiki)_(CBL_J_2693).jpg">Hiroshige, Plum Garden at Kameido</a>; <a href="https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder-_The_Harvesters_-_Google_Art_Project.jpg">Bruegel, The Harvesters</a>; <a href="https://commons.wikimedia.org/wiki/File:Albert_Bierstadt_-_Among_the_Sierra_Nevada,_California_-_Google_Art_Project.jpg">Bierstadt, Among the Sierra Nevada</a>; <a href="https://commons.wikimedia.org/wiki/File:Young_Woman_with_a_Water_Pitcher_MET_DP353257.jpg">Vermeer, Young Woman with a Water Pitcher</a> (CC0); <a href="https://commons.wikimedia.org/wiki/File:The_Wonderful_Wizard_of_Oz_first_edition_cover.jpg">W. W. Denslow, The Wonderful Wizard of Oz cover (1900)</a>. In the screenshots, artists, albums and podcasts are made up; the lyrics are poems by Christina Rossetti and Robert Louis Stevenson.</li>
   </ul>
 </footer>
 </body>

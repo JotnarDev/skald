@@ -1,4 +1,4 @@
-// Skald · web: formas de Material 3 Expressive, parallax suavizado, entradas y el selector de dispositivo.
+// Skald · web: formas de Material 3 Expressive, portada con scroll, parallax, entradas y el selector de dispositivo.
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = (s, el = document) => el.querySelector(s);
@@ -28,7 +28,7 @@
   for (const svg of $$('svg.shape')) {
     svg.setAttribute('viewBox', '0 0 100 100');
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    const k = svg.dataset.shape || svg.dataset.from;
+    const k = svg.dataset.shape;
     p.setAttribute('d', path(R[k], SHAPES[k].rot));
     svg.appendChild(p);
   }
@@ -63,18 +63,68 @@
     $$('.reveal', sec).forEach((el, i) => { el.style.setProperty('--d', Math.min(i, 8) * 70 + 'ms'); io.observe(el); });
   }
 
+  // El encabezado puede quedar fijo, así que sus entradas no esperan al scroll (la última no saldría).
+  requestAnimationFrame(() => $$('.hero .reveal').forEach((el) => el.classList.add('in')));
+
   // ── Parallax y giro con el scroll, suavizado (lerp) para que se sienta fluido
   const movers = $$('[data-depth],[data-spin]');
-  const morph = $('svg.morph');
-  const morphPath = morph && morph.querySelector('path');
   const hero = $('.hero');
-  const phone = $('[data-tilt]');
-  let tx = 0, ty = 0, tiltX = 0, tiltY = 0;
   let smooth = scrollY, running = false;
+
+  // Al empezar a bajar el encabezado se queda fijo: el arco gira y la portada del centro cambia tres
+  // veces (música, audiolibros, pódcast). Después la página sigue bajando.
+  const pin = $('.hero-pin');
+  const orbit = $('.orbit');
+  const tiles = $$('.tile');
+  const now = $('.now>img');
+  const playBtn = $('.p1');
+  const wide = matchMedia('(min-width: 1101px)');
+  // x (% desde el centro), y, giro
+  const ARC = [[-62, 640, 8], [-47, 456, 24], [-38, 236, 44], [-24, 90, -20], [24, 106, 22], [38, 252, -38], [47, 472, -22], [62, 656, -6]];
+  const SEQ = [
+    ['img/covers/al-tidewater.jpg', 'La mer', 'Claude Debussy', 'Lossless audio', 'FLAC straight from your server'],
+    ['img/covers/bk-oz.jpg', 'The Wonderful Wizard of Oz', 'L. Frank Baum', 'Chapters', 'bookmarks and speed for each book'],
+    ['img/covers/bk-moby.jpg', 'Moby-Dick', 'Herman Melville', 'Sleep timer', 'shake to keep listening'],
+    ['img/covers/pc-harbour.jpg', 'Harbour Lights', 'Podcast', 'Podcasts', 'progress saved to your server'],
+  ];
+  SEQ.forEach(([src]) => { new Image().src = src; });
+  let step = 0, run = 0;
+  const show = (k) => {
+    step = k;
+    const [src, title, artist, tag, note] = SEQ[k];
+    now.src = src;
+    $('b', playBtn).textContent = title; $('small', playBtn).textContent = artist;
+    $('.p2 b').textContent = tag; $('.p2 small').textContent = note;
+    playBtn.setAttribute('aria-pressed', 'false');
+    now.classList.remove('swap'); void now.offsetWidth; now.classList.add('swap');
+  };
+  // Solo se fija si el encabezado cabe entero en la ventana; si no, se cortaría por abajo.
+  const measure = () => {
+    const fits = !reduce && hero.offsetHeight <= innerHeight * 1.12;
+    pin.classList.toggle('pinned', fits);
+    run = fits ? Math.round(innerHeight * 1.05) : hero.offsetHeight * 0.6;
+    pin.style.setProperty('--run', run + 'px');
+    pin.style.setProperty('--top', Math.min(pin.getBoundingClientRect().top + scrollY, innerHeight - hero.offsetHeight) + 'px');
+  };
+  const wheel = () => {
+    const p = Math.min(1, Math.max(0, smooth / run));
+    const k = Math.round(p * (SEQ.length - 1));
+    if (k !== step) show(k);
+    orbit.style.setProperty('--p', p.toFixed(3));
+    tiles.forEach((tile, i) => {
+      if (!wide.matches) return ['--x', '--y', '--r'].forEach((v, n) => tile.style.setProperty(v, ARC[i + 1][n] + ['', 'px', 'deg'][n]));
+      const at = (i + 1 + p * (SEQ.length - 1)) % (ARC.length - 1);
+      const n = Math.floor(at), f = at - n;
+      const [x, y, r] = ARC[n].map((v, m) => v + (ARC[n + 1][m] - v) * f);
+      tile.style.setProperty('--x', x.toFixed(2));
+      tile.style.setProperty('--y', y.toFixed(1) + 'px');
+      tile.style.setProperty('--r', r.toFixed(1) + 'deg');
+    });
+  };
 
   const frame = () => {
     smooth += (scrollY - smooth) * 0.14;
-    tiltX += (tx - tiltX) * 0.1; tiltY += (ty - tiltY) * 0.1;
+    wheel();
     const vh = innerHeight;
     for (const el of movers) {
       const depth = parseFloat(el.dataset.depth || 0), spin = parseFloat(el.dataset.spin || 0);
@@ -82,17 +132,9 @@
       const off = r.top + r.height / 2 + (scrollY - smooth) - vh / 2; // posición suavizada respecto al centro
       let t = `translate3d(0,${(-off * depth).toFixed(1)}px,0)`;
       if (spin) t += ` rotate(${(smooth * spin).toFixed(2)}deg)`;
-      if (el === phone) t += ` perspective(900px) rotateX(${tiltY.toFixed(2)}deg) rotateY(${tiltX.toFixed(2)}deg)`;
       el.style.transform = t;
     }
-    if (morphPath) {
-      const p = Math.min(1, Math.max(0, smooth / (hero.offsetHeight * 0.9)));
-      const a = R[morph.dataset.from], b = R[morph.dataset.to];
-      const e = p * p * (3 - 2 * p);
-      const mix = a.map((v, i) => v + (b[i] - v) * e);
-      morphPath.setAttribute('d', path(mix, SHAPES[morph.dataset.from].rot * (1 - e) + SHAPES[morph.dataset.to].rot * e));
-    }
-    const still = Math.abs(scrollY - smooth) < 0.3 && Math.abs(tx - tiltX) < 0.02 && Math.abs(ty - tiltY) < 0.02;
+    const still = Math.abs(scrollY - smooth) < 0.3;
     running = !still;
     if (running) requestAnimationFrame(frame);
   };
@@ -103,18 +145,36 @@
     spy();
     if (!reduce) kick();
   }, { passive: true });
-  addEventListener('resize', () => { spy(); if (!reduce) kick(); });
-  if (!reduce && phone && matchMedia('(pointer: fine)').matches) {
-    hero.addEventListener('pointermove', (e) => {
-      const r = hero.getBoundingClientRect();
-      tx = ((e.clientX - r.left) / r.width - 0.5) * 14;
-      ty = -((e.clientY - r.top) / r.height - 0.5) * 10;
-      kick();
-    });
-    hero.addEventListener('pointerleave', () => { tx = 0; ty = 0; kick(); });
-  }
+  addEventListener('resize', () => { measure(); spy(); if (!reduce) kick(); });
+  measure();
   if (!reduce) kick();
   spy();
+
+  // ── Portada: tocar una portada la pone a sonar; el ratón mueve el arco
+  for (const tile of $$('.tile')) {
+    tile.addEventListener('click', () => {
+      const img = $('img', tile), title = $('b', playBtn), artist = $('small', playBtn);
+      const playing = now.getAttribute('src');
+      now.src = img.getAttribute('src'); img.src = playing;
+      const was = [title.textContent, artist.textContent];
+      title.textContent = tile.dataset.title; artist.textContent = tile.dataset.artist;
+      [tile.dataset.title, tile.dataset.artist] = was;
+      tile.setAttribute('aria-label', `Play ${was[0]} by ${was[1]}`);
+      playBtn.setAttribute('aria-pressed', 'false');
+      SEQ[step] = [now.getAttribute('src'), title.textContent, artist.textContent, SEQ[step][3], SEQ[step][4]];
+      if (!reduce) { now.classList.remove('swap'); void now.offsetWidth; now.classList.add('swap'); }
+    });
+  }
+  const toggle = (b) => b.addEventListener('click', () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
+  toggle(playBtn); toggle($('.heart'));
+  if (!reduce && matchMedia('(pointer: fine)').matches) {
+    hero.addEventListener('pointermove', (e) => {
+      const r = hero.getBoundingClientRect();
+      orbit.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+      orbit.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+    });
+    hero.addEventListener('pointerleave', () => { orbit.style.setProperty('--mx', 0); orbit.style.setProperty('--my', 0); });
+  }
 
   // ── Selector Phone · Tablet · TV (pestañas accesibles, con flechas)
   const seg = $('.seg');
@@ -145,7 +205,7 @@
   });
   select($('[aria-selected=true]', seg));
   addEventListener('resize', () => placeSeg($('[aria-selected=true]', seg)));
-  document.fonts?.ready.then(() => { placeSeg($('[aria-selected=true]', seg)); spy(); });
+  document.fonts?.ready.then(() => { measure(); placeSeg($('[aria-selected=true]', seg)); spy(); });
 
   // ── El archivo para este dispositivo, marcado
   const ua = navigator.userAgent;
