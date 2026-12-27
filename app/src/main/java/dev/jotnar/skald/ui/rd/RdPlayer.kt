@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.rd
 
+import dev.jotnar.skald.ui.player.chapterLabel
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -693,7 +694,7 @@ fun RdBookPlayer(graph: AppGraph, chapters: List<Chapter>, onClose: () -> Unit, 
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Icons.Rounded.Bookmark, null, Modifier.size(18.dp), tint = c.onv)
-                    Text(str(R.string.chapter_3, chapterIndex + 1, chapter?.title.orEmpty()), style = rd(15, 600), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(chapterLabel(chapters, chapterIndex), style = rd(15, 600), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp), tint = c.onv)
                 }
                 Spacer(Modifier.height(12.dp))
@@ -738,7 +739,7 @@ fun RdBookPlayer(graph: AppGraph, chapters: List<Chapter>, onClose: () -> Unit, 
     )
     if (showSleep) SleepTimerSheet(
         chapterEnd = chapter?.endSec, spoken = true, onDismiss = { showSleep = false },
-        chapterName = chapter?.let { str(R.string.ch_6, chapterIndex + 1) }, listening = listening,
+        chapterName = chapter?.let { chapterLabel(chapters, chapterIndex) }, listening = listening,
         onListening = { f -> scope.launch { graph.settings.setListening(f) } },
     )
     if (showChapters) ChaptersSheet(chapters, total, onDismiss = { showChapters = false })

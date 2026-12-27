@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.data.books.chapterName
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
@@ -255,6 +256,9 @@ private fun RoundButton(icon: ImageVector, description: String, enabled: Boolean
 }
 
 /** Capítulo en el que cae [sec]: "Ch. 12", o null si el libro no tiene capítulos. */
+/** El nombre de un capítulo tal como se enseña; "Cap. 5" si el libro no le pone título. */
+internal fun chapterLabel(chapters: List<Chapter>, i: Int): String = chapterName(chapters, i) { str(R.string.ch_4, it) }
+
 private fun chapterAt(chapters: List<Chapter>, sec: Double): Pair<Int, Chapter>? =
     chapters.indexOfLast { it.startSec <= sec + 0.5 }.takeIf { it >= 0 }?.let { it to chapters[it] }
 
@@ -317,7 +321,7 @@ fun BookmarksSheet(
         AnimatedContent(tab, transitionSpec = { fadeIn(inSpec) togetherWith fadeOut(outSpec) }, label = "tab") { t ->
             LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(if (inline) 1f else 0.72f).padding(horizontal = 8.dp)) {
                 if (t == 0) {
-                    item { AddBookmark(chapterAt(chapters, positionSec), positionSec, busy) { note -> run { onAdd(note) } } }
+                    item { AddBookmark(chapterAt(chapters, positionSec)?.let { chapterLabel(chapters, it.first) }, positionSec, busy) { note -> run { onAdd(note) } } }
                     (failure ?: bookmarksError)?.let { msg -> item { Text(msg, color = c.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) } }
                     if (loading && bookmarks == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
                     if (bookmarks?.isEmpty() == true) item {
@@ -325,7 +329,7 @@ fun BookmarksSheet(
                             fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 20.sp, color = c.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                     }
                     items(bookmarks.orEmpty(), key = { it.timeSec }) { b ->
-                        BookmarkRow(b, chapterAt(chapters, b.timeSec), onClick = { onJump(b.timeSec); onDismiss() }, onEdit = { editing = b },
+                        BookmarkRow(b, chapterAt(chapters, b.timeSec)?.second, chapterAt(chapters, b.timeSec)?.let { chapterLabel(chapters, it.first) }, onClick = { onJump(b.timeSec); onDismiss() }, onEdit = { editing = b },
                             onDelete = { run { onDelete(b) } })
                     }
                 } else {
@@ -356,7 +360,7 @@ fun BookmarksSheet(
 }
 
 @Composable
-private fun AddBookmark(chapter: Pair<Int, Chapter>?, sec: Double, busy: Boolean, onSave: (String) -> Unit) {
+private fun AddBookmark(chapterName: String?, sec: Double, busy: Boolean, onSave: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     var note by remember { mutableStateOf("") }
     val save = { onSave(note.trim()); note = "" }
@@ -368,7 +372,7 @@ private fun AddBookmark(chapter: Pair<Int, Chapter>?, sec: Double, busy: Boolean
             Icon(Icons.Rounded.BookmarkAdd, null, tint = c.primary)
             Column(Modifier.padding(start = 10.dp)) {
                 Text(str(R.string.add_at, at(sec)), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(600), color = c.primary)
-                chapter?.let { (i, ch) -> Text(str(R.string.ch_2, i + 1, ch.title), fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                chapterName?.let { Text(it, fontFamily = GoogleSans, fontSize = 12.sp, lineHeight = 16.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -383,16 +387,16 @@ private fun AddBookmark(chapter: Pair<Int, Chapter>?, sec: Double, busy: Boolean
 }
 
 @Composable
-private fun BookmarkRow(b: Bookmark, chapter: Pair<Int, Chapter>?, onClick: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun BookmarkRow(b: Bookmark, chapter: Chapter?, chapterName: String?, onClick: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val c = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
     // La nota es el título del marcador, salvo que sea solo el nombre del capítulo (marcador sin nota).
-    val note = b.title.takeIf { t -> t.isNotBlank() && t != chapter?.second?.title && t != str(R.string.bookmark) }
+    val note = b.title.takeIf { t -> t.isNotBlank() && t != chapter?.title && t != str(R.string.bookmark) }
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Top) {
         Icon(Icons.Outlined.Bookmark, null, tint = c.primary, modifier = Modifier.padding(top = 2.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(
-                at(b.timeSec) + (chapter?.let { str(R.string.ch_3, it.first + 1) } ?: ""),
+                at(b.timeSec) + chapterName?.let { " · $it" }.orEmpty(),
                 fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight(600),
             )
             if (note != null) Text(note, fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
@@ -417,7 +421,7 @@ private fun HistoryRow(m: PositionMark, chapters: List<Chapter>, first: Boolean,
         PositionMark.Kind.Pause -> Icons.Rounded.Pause to str(R.string.paused)
         PositionMark.Kind.Jump -> {
             val to = m.toSec ?: m.sec
-            val target = chapterAt(chapters, to)?.let { str(R.string.ch_4, it.first + 1) } ?: at(to)
+            val target = chapterAt(chapters, to)?.let { chapterLabel(chapters, it.first) } ?: at(to)
             (if (to >= m.sec) Icons.Rounded.FastForward else Icons.Rounded.FastRewind) to str(R.string.before_jumping_to, target)
         }
     }
@@ -430,7 +434,7 @@ private fun HistoryRow(m: PositionMark, chapters: List<Chapter>, first: Boolean,
         Icon(icon, null, tint = tint)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(
-                at(m.sec) + (ch?.let { str(R.string.ch_3, it.first + 1) } ?: ""), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp,
+                at(m.sec) + (ch?.let { " · " + chapterLabel(chapters, it.first) } ?: ""), fontFamily = GoogleSans, fontSize = 15.sp, lineHeight = 20.sp,
                 fontWeight = FontWeight(if (first) 600 else 450), color = if (first) c.primary else c.onSurface,
             )
             Text("$event · ${whenText(m.at)}", fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.onSurfaceVariant)

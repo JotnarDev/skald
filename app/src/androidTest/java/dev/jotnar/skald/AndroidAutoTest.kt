@@ -172,6 +172,16 @@ class AndroidAutoTest {
         assertTrue("sin icono: $without", without.isEmpty())
     }
 
+    @Test fun musicShowsItsContentAndPlaysTheMostPlayed() {
+        fun top() = children("music").filter { it.mediaId!!.startsWith("top:") }
+        waitFor("most played in Music") { top().size > 1 }
+        val songs = top()
+        assertTrue("library folders at the end", children("music").takeLast(3).all { it.isBrowsable })
+        main.post { controller.transportControls.playFromMediaId(songs[1].mediaId, Bundle()) }
+        assertTrue(waitPlaying().isNotEmpty())
+        waitFor("starts at the tapped song") { controller.metadata?.description?.title.toString() == songs[1].description.title.toString() }
+    }
+
     @Test fun musicButtonsInTheCar() {
         val albums = children("music:albums")
         val tracks = children(albums.first().mediaId!!)

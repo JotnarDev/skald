@@ -102,7 +102,6 @@
     <string name="read_by">Narrado por %1$s</string>
     <string name="finished">Terminado</string>
     <string name="not_started">Sin empezar</string>
-    <string name="ch">" · Cap. %1$s"</string>
     <string name="pause">Pausar</string>
     <string name="resume">Reanudar%1$s</string>
     <string name="listen_again">Escuchar otra vez</string>
@@ -463,10 +462,8 @@
     <string name="nothing_yet">Nada todavía.</string>
     <string name="edit_note">Editar nota</string>
     <string name="add_at">Añadir en %1$s</string>
-    <string name="ch_2">Cap. %1$s · %2$s</string>
     <string name="add_a_note_optional">Añade una nota (opcional)</string>
     <string name="bookmark">Marcador</string>
-    <string name="ch_3">" · Cap. %1$s"</string>
     <string name="bookmark_options">Opciones del marcador</string>
     <string name="delete">Borrar</string>
     <string name="sleep_timer_paused">Pausado por el temporizador</string>
@@ -542,11 +539,9 @@
     <string name="couldnt_load_bookmarks_from_audiobookshelf">No se pudieron cargar los marcadores de Audiobookshelf</string>
     <string name="go_to_podcast">Ir al podcast</string>
     <string name="go_to_book">Ir al libro</string>
-    <string name="ch_5">Cap. %1$s · %2$s</string>
     <string name="previous_chapter">Capítulo anterior</string>
     <string name="next_chapter">Capítulo siguiente</string>
     <string name="sleep">Dormir</string>
-    <string name="ch_6">Cap. %1$s</string>
     <string name="couldnt_add_to">No se pudo añadir a %1$s</string>
     <string name="couldnt_load_your_playlists">No se pudieron cargar tus listas.</string>
     <string name="created">Lista %1$s creada</string>
@@ -633,7 +628,6 @@
     <string name="hold_and_drag_to_move">Mantén y arrastra para mover</string>
     <string name="remove_3">Quitar %1$s</string>
     <string name="one">Una</string>
-    <string name="chapter_3">Capítulo %1$s · %2$s</string>
     <string name="mono">Mono</string>
     <string name="narrow">Estrecho</string>
     <string name="normal">Normal</string>

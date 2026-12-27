@@ -2,6 +2,8 @@
 
 package dev.jotnar.skald.ui.books
 
+import dev.jotnar.skald.data.books.chapterPosition
+import dev.jotnar.skald.ui.player.chapterLabel
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
 import androidx.compose.animation.animateColorAsState
@@ -211,10 +213,10 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                         if (vm.starting != null) LoadingIndicator(Modifier.size(32.dp), color = c.onPrimary)
                         else {
                             Icon(if (playingThis && player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(26.dp))
-                            val ch = d.chapters.getOrNull(currentIdx)?.let { str(R.string.ch, currentIdx + 1) } ?: ""
+                            val ch = d.chapters.getOrNull(currentIdx)?.let { " · " + chapterLabel(d.chapters, currentIdx) }.orEmpty()
                             Text(
                                 when { playingThis && player.isPlaying -> str(R.string.pause); playingThis || started -> str(R.string.resume, ch); finished -> str(R.string.listen_again); else -> str(R.string.play) },
-                                fontFamily = GoogleSans, fontSize = 16.sp, fontWeight = FontWeight(600), modifier = Modifier.padding(start = 8.dp),
+                                fontFamily = GoogleSans, fontSize = 16.sp, fontWeight = FontWeight(600), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, end = 16.dp),
                             )
                         }
                     }
@@ -270,7 +272,7 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                         when {
                             active -> EqualizerBars(c.primary, playingThis && player.isPlaying)
                             done -> Icon(Icons.Rounded.Check, contentDescription = str(R.string.listened), tint = c.outline, modifier = Modifier.size(20.dp))
-                            else -> Text("${i + 1}", fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant)
+                            else -> Text(chapterPosition(d.chapters, i)?.toString().orEmpty(), fontFamily = GoogleSans, fontSize = 14.sp, color = c.onSurfaceVariant)
                         }
                     }
                     Text(

@@ -1,5 +1,6 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.data.books.chapterPosition
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
@@ -254,7 +255,7 @@ fun SpokenPlayer(
                                 Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, contentDescription = null, Modifier.size(18.dp))
                                 AnimatedContent(chapterIndex, transitionSpec = { fadeIn(m.defaultEffectsSpec()) togetherWith fadeOut(m.fastEffectsSpec()) }, label = "ch") { i ->
                                     Text(
-                                        str(R.string.ch_5, i + 1, chapters.getOrNull(i)?.title.orEmpty()),
+                                        chapterLabel(chapters, i),
                                         fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight(550), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(start = 6.dp),
                                     )
@@ -372,7 +373,7 @@ fun SpokenPlayer(
         )
         if (showSleep) SleepTimerSheet(
             chapterEnd = chapter?.endSec, spoken = true, onDismiss = { showSleep = false },
-            chapterName = chapter?.let { str(R.string.ch_6, chapterIndex + 1) }, listening = listening,
+            chapterName = chapter?.let { chapterLabel(chapters, chapterIndex) }, listening = listening,
             onListening = { f -> scope.launch { graph.settings.setListening(f) } },
         )
         if (showChapters) ChaptersSheet(chapters, total, onDismiss = { showChapters = false })
@@ -435,7 +436,7 @@ fun ChaptersSheet(
                         when {
                             active -> EqualizerBars(c.primary, player.isPlaying && position == null)
                             done -> Icon(Icons.Rounded.Check, contentDescription = str(R.string.listened), tint = c.outline, modifier = Modifier.size(20.dp))
-                            else -> Text("${i + 1}", fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, color = c.onSurfaceVariant)
+                            else -> Text(chapterPosition(chapters, i)?.toString().orEmpty(), fontFamily = GoogleSans, fontSize = 14.sp, lineHeight = 18.sp, color = c.onSurfaceVariant)
                         }
                     }
                     Text(

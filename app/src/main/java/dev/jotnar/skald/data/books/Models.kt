@@ -110,3 +110,14 @@ fun chapterTarget(starts: List<Double>, pos: Double, forward: Boolean): Double? 
     val current = starts.getOrNull(i) ?: return 0.0
     return if (pos - current > 3) current else starts.getOrNull(i - 1) ?: 0.0
 }
+
+/**
+ * Cómo llamar al capítulo [i]: el título del libro, que puede llevar su propia numeración ("Chapter 39" en la
+ * posición 42, con prólogos o partes delante). La posición solo se usa, con [fallback], si no tiene título.
+ */
+fun chapterName(chapters: List<Chapter>, i: Int, fallback: (Int) -> String): String =
+    chapters.getOrNull(i)?.title?.trim()?.ifEmpty { null } ?: fallback(i + 1)
+
+/** El número que va junto a un capítulo en la lista: null si los títulos ya numeran, para no contradecirlos. */
+fun chapterPosition(chapters: List<Chapter>, i: Int): Int? =
+    (i + 1).takeUnless { chapters.any { c -> c.title.any(Char::isDigit) } }

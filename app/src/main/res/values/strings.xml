@@ -104,7 +104,6 @@
     <string name="read_by">Read by %1$s</string>
     <string name="finished">Finished</string>
     <string name="not_started">Not started</string>
-    <string name="ch">" · Ch. %1$s"</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume%1$s</string>
     <string name="listen_again">Listen again</string>
@@ -465,10 +464,8 @@
     <string name="nothing_yet">Nothing yet.</string>
     <string name="edit_note">Edit note</string>
     <string name="add_at">Add at %1$s</string>
-    <string name="ch_2">Ch. %1$s · %2$s</string>
     <string name="add_a_note_optional">Add a note (optional)</string>
     <string name="bookmark">Bookmark</string>
-    <string name="ch_3">" · Ch. %1$s"</string>
     <string name="bookmark_options">Bookmark options</string>
     <string name="delete">Delete</string>
     <string name="sleep_timer_paused">Sleep timer paused</string>
@@ -544,11 +541,9 @@
     <string name="couldnt_load_bookmarks_from_audiobookshelf">Couldn\'t load bookmarks from Audiobookshelf</string>
     <string name="go_to_podcast">Go to podcast</string>
     <string name="go_to_book">Go to book</string>
-    <string name="ch_5">Ch. %1$s · %2$s</string>
     <string name="previous_chapter">Previous chapter</string>
     <string name="next_chapter">Next chapter</string>
     <string name="sleep">Sleep</string>
-    <string name="ch_6">Ch. %1$s</string>
     <string name="couldnt_add_to">Couldn\'t add to %1$s</string>
     <string name="couldnt_load_your_playlists">Couldn\'t load your playlists.</string>
     <string name="created">Created %1$s</string>
@@ -635,7 +630,6 @@
     <string name="hold_and_drag_to_move">Hold and drag to move</string>
     <string name="remove_3">Remove %1$s</string>
     <string name="one">One</string>
-    <string name="chapter_3">Chapter %1$s · %2$s</string>
     <string name="mono">Mono</string>
     <string name="narrow">Narrow</string>
     <string name="normal">Normal</string>

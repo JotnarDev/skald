@@ -21,6 +21,9 @@ import dev.jotnar.skald.data.music.Album
 import dev.jotnar.skald.data.music.Artist
 import dev.jotnar.skald.data.music.SourceFilter
 import dev.jotnar.skald.data.music.Track
+import dev.jotnar.skald.data.smart.Smart
+import dev.jotnar.skald.data.smart.mostPlayedList
+import dev.jotnar.skald.ui.home.SUGGESTIONS_AGE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -34,7 +37,7 @@ import dev.jotnar.skald.data.settings.CarView
  *
  * Ids: "album:<id>", "artist:<id>", "podcast:<id>", "playlist:<id>" (carpetas); "track:<albumId>|<trackId>",
  * "pltrack:<playlistId>|<posición>",
- * "book:<id>", "ep:<itemId>/<episodeId>", "lastmusic", "dl:<grupo>", "shuffle" (reproducibles).
+ * "top:<trackId>" (una de las más escuchadas), "book:<id>", "ep:<itemId>/<episodeId>", "lastmusic", "dl:<grupo>", "shuffle" (reproducibles).
  */
 class LibraryTree(
     private val graph: AppGraph, private val packageName: String, private val cacheDir: java.io.File,
@@ -58,8 +61,8 @@ class LibraryTree(
         private const val MUSIC = "music"
         private const val BOOKS = "books"
         private const val PODCASTS = "podcasts"
-        private const val RECENT = "music:recent"
-        private const val ADDED = "music:added"
+        /** Canciones y álbumes que caben en cada apartado de Música. */
+        private const val SHELF = 8
         private const val ALBUMS = "music:albums"
         private const val ARTISTS = "music:artists"
         private const val PLAYLISTS = "music:playlists"
@@ -67,7 +70,7 @@ class LibraryTree(
         /** ¿Es un id de este catálogo (y no una pista ya resuelta de la propia app)? */
         private const val MAX_QUERY = 200
 
-        fun isTreeId(id: String) = listOf("track:", "pltrack:", "book:", "ep:", "dl:", "album:").any { id.startsWith(it) } || id == "lastmusic" || id == "shuffle"
+        fun isTreeId(id: String) = listOf("track:", "pltrack:", "book:", "ep:", "dl:", "album:", "top:").any { id.startsWith(it) } || id == "lastmusic" || id == "shuffle"
     }
 
     private fun icon(res: Int) = "android.resource://$packageName/$res".toUri()
@@ -78,32 +81,20 @@ class LibraryTree(
     suspend fun children(id: String, page: Int, pageSize: Int): List<MediaItem> {
         // Fuera del hilo principal: con miles de álbumes, apuntar cada portada en disco lo bloqueaba.
         val load = suspend { withContext(Dispatchers.Default) { all(id) } }
-        val all = if (id == ROOT || id == MUSIC) load() else folders.get(id, load)
+        val all = if (id == ROOT) load() else folders.get(id, load)
         return all.drop(page * pageSize).take(pageSize)
     }
 
     private suspend fun all(id: String): List<MediaItem> = when {
             id == ROOT -> listOf(
                 folder(LISTEN, str(R.string.listen_now), icon = icon(R.drawable.ic_tab_home), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
-                folder(MUSIC, str(R.string.music), icon = icon(R.drawable.ic_tab_music)),
+                folder(MUSIC, str(R.string.music), icon = icon(R.drawable.ic_tab_music), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
                 folder(BOOKS, str(R.string.books), icon = icon(R.drawable.ic_tab_book), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM),
                 folder(PODCASTS, str(R.string.podcasts), icon = icon(R.drawable.ic_tab_podcast), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM),
             )
             id == LISTEN -> listenNow()
-            id == MUSIC -> buildList {
-                val s = graph.settings.sources.first()
-                if (graph.music.hasServer() || s.local) add(playable("shuffle", str(R.string.shuffle_all), str(R.string.random_songs_from_your_library), icon(R.drawable.ic_car_shuffle).toString(), MediaMetadata.MEDIA_TYPE_PLAYLIST))
-                if (graph.music.hasServer()) {
-                    add(folder(RECENT, str(R.string.recently_played), icon = icon(R.drawable.ic_car_recent), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
-                    add(folder(ADDED, str(R.string.recently_added), icon = icon(R.drawable.ic_car_added), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
-                    add(folder(PLAYLISTS, str(R.string.playlists), icon = icon(R.drawable.ic_car_playlists)))
-                }
-                add(folder(ALBUMS, str(R.string.albums), icon = icon(R.drawable.ic_car_albums), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM))
-                add(folder(ARTISTS, str(R.string.artists), icon = icon(R.drawable.ic_car_artists)))
-            }
-            id == RECENT -> graph.music.recentlyPlayed(40).map(::albumItem)
-            id == ADDED -> graph.music.recentlyAdded(40).map(::albumItem)
-            id == ALBUMS -> graph.music.albums(SourceFilter.All, graph.settings.sources.first().local).map(::albumItem)
+            id == MUSIC -> music()
+            id == ALBUMS -> graph.music.albums(SourceFilter.All, graph.settings.sources.first().local).map { albumItem(it) }
             id == ARTISTS -> graph.music.artists(SourceFilter.All, graph.settings.sources.first().local).map(::artistItem)
             id == PLAYLISTS -> graph.music.playlists().map { p ->
                 folder("playlist:${p.id}", p.name, plural(R.plurals.songs, p.songCount), p.cover,
@@ -112,7 +103,7 @@ class LibraryTree(
             id.startsWith("playlist:") -> graph.music.playlist(id.removePrefix("playlist:"))?.let { d ->
                 d.tracks.mapIndexed { i, t -> playable("pltrack:${d.playlist.id}|$i", t.title, t.artist, t.cover, MediaMetadata.MEDIA_TYPE_MUSIC) }
             }.orEmpty()
-            id.startsWith("artist:") -> graph.music.artist(id.removePrefix("artist:"))?.albums.orEmpty().map(::albumItem)
+            id.startsWith("artist:") -> graph.music.artist(id.removePrefix("artist:"))?.albums.orEmpty().map { albumItem(it) }
             id.startsWith("album:") -> graph.music.album(id.removePrefix("album:"))?.let { d ->
                 d.tracks.map { t -> trackItem(d.album.id, t) }
             }.orEmpty()
@@ -142,6 +133,38 @@ class LibraryTree(
         }
     }
 
+    /**
+     * La pestaña Música: lo que se escucha, a la vista y agrupado, como Listen now; las listas completas
+     * al final. Cada apartado que falle (o aún sin copia) se queda fuera sin llevarse a los demás.
+     */
+    private suspend fun music(): List<MediaItem> = buildList {
+        val local = graph.settings.sources.first().local
+        val server = graph.music.hasServer()
+        if (server || local) add(asRow(playable("shuffle", str(R.string.shuffle_all), str(R.string.random_songs_from_your_library), icon(R.drawable.ic_car_shuffle).toString(), MediaMetadata.MEDIA_TYPE_PLAYLIST)))
+        if (server) {
+            mostPlayed().take(SHELF).forEach { add(playable("top:${it.id}", it.title, it.artist, it.cover, MediaMetadata.MEDIA_TYPE_MUSIC, group = str(R.string.most_played))) }
+            suspendRunCatching { graph.music.recentlyPlayed(40) }.getOrNull()?.take(SHELF)?.forEach { add(albumItem(it, str(R.string.recently_played))) }
+            suspendRunCatching { graph.music.recentlyAdded(40) }.getOrNull()?.take(SHELF)?.forEach { add(albumItem(it, str(R.string.recently_added))) }
+        }
+        val library = str(R.string.library)
+        if (server) add(asRow(folder(PLAYLISTS, str(R.string.playlists), icon = icon(R.drawable.ic_car_playlists), group = library)))
+        add(asRow(folder(ALBUMS, str(R.string.albums), icon = icon(R.drawable.ic_car_albums), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM, group = library)))
+        add(asRow(folder(ARTISTS, str(R.string.artists), icon = icon(R.drawable.ic_car_artists), group = library)))
+    }
+
+    /** La misma lista que "Más escuchadas" de Inicio; se calcula con el índice de canciones, que se guarda un día. */
+    private suspend fun mostPlayed(): List<Track> = suspendRunCatching {
+        Smart.evaluate(mostPlayedList(), graph.music.songIndex(SUGGESTIONS_AGE, fromDisk = true))
+    }.getOrDefault(emptyList())
+
+    /** Una fila aunque la carpeta sea cuadrícula, salvo que en Ajustes se haya elegido una de las dos. */
+    private fun asRow(item: MediaItem): MediaItem {
+        if (view.style != null) return item
+        val extras = Bundle(item.mediaMetadata.extras ?: Bundle.EMPTY)
+        extras.putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_SINGLE_ITEM, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
+        return item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(extras).build()).build()
+    }
+
     private suspend fun books(): List<MediaItem> {
         val all = suspendRunCatching { graph.books.books() }.getOrDefault(emptyList())
         val started = all.filter { (it.progress?.currentSec ?: 0.0) > 0 && it.progress?.finished != true }.sortedByDescending { it.progress?.updatedAt ?: 0 }
@@ -152,12 +175,12 @@ class LibraryTree(
     // --- Elementos ---
 
     private fun folder(id: String, title: String, subtitle: String? = null, art: String? = null, icon: android.net.Uri? = null,
-                       type: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, childStyle: Int? = null): MediaItem =
+                       type: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED, childStyle: Int? = null, group: String? = null): MediaItem =
         MediaItem.Builder().setMediaId(id).setMediaMetadata(
             MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setArtist(subtitle)
                 .setArtworkUri(icon ?: ArtworkProvider.uriFor(cacheDir, art))
                 .setIsBrowsable(true).setIsPlayable(false).setMediaType(type)
-                .setExtras(styleExtras(childStyle)).build()
+                .setExtras(styleExtras(childStyle).apply { group?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) } }).build()
         ).build()
 
     /** Cómo se ven los hijos de una carpeta: lo elegido en Ajustes manda sobre lo propio de cada una. */
@@ -186,10 +209,11 @@ class LibraryTree(
                 }).build()
         ).build()
 
-    private fun albumItem(a: Album) = MediaItem.Builder().setMediaId("album:${a.id}").setMediaMetadata(
+    private fun albumItem(a: Album, group: String? = null) = MediaItem.Builder().setMediaId("album:${a.id}").setMediaMetadata(
         MediaMetadata.Builder().setTitle(a.title).setSubtitle(a.artist).setArtist(a.artist).setAlbumTitle(a.title)
             .setArtworkUri(if (a.cover?.startsWith("http") == true) ArtworkProvider.uriFor(cacheDir, a.cover) else a.cover?.toUri())
-            .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_ALBUM).setExtras(styleExtras(null)).build()
+            .setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_ALBUM)
+            .setExtras(styleExtras(null).apply { group?.let { putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, it) } }).build()
     ).build()
 
     private fun artistItem(a: Artist) = folder("artist:${a.id}", a.name, plural(R.plurals.albums, a.albumCount), a.cover,
@@ -247,6 +271,10 @@ class LibraryTree(
             }
             id.startsWith("album:") -> savedOrFetched { graph.music.album(id.removePrefix("album:")) }?.tracks?.takeIf { it.isNotEmpty() }?.let { Resolved(it.map { t -> t.toMediaItem() }, 0, 0, 1f) }
             id == "lastmusic" -> graph.history.load()?.let { Resolved(it.tracks.map { t -> t.toMediaItem() }, it.index, it.positionMs, 1f) }
+            id.startsWith("top:") -> {
+                val tracks = withContext(SavedOnly) { mostPlayed() }.ifEmpty { mostPlayed() }.takeIf { it.isNotEmpty() } ?: return null
+                Resolved(tracks.map { it.toMediaItem() }, tracks.indexOfFirst { it.id == id.removePrefix("top:") }.coerceAtLeast(0), 0, 1f)
+            }
             id == "shuffle" -> {
                 val s = graph.settings.sources.first()
                 graph.music.shuffleAll(SourceFilter.All, s.local).takeIf { it.isNotEmpty() }?.let { Resolved(it.map { t -> t.toMediaItem() }, 0, 0, 1f) }
