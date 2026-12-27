@@ -41,6 +41,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -176,7 +178,8 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
     var allChapters by remember { mutableStateOf(false) }
     LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize()) {
         item(key = "head") {
-            Row(Modifier.padding(horizontal = 20.dp).height(190.dp).rise(parts[0].value, px)) {
+            // Al menos como la portada; crece si el título, el narrador y la serie no caben (letra grande, títulos largos).
+            Row(Modifier.padding(horizontal = 20.dp).heightIn(min = 190.dp).height(IntrinsicSize.Min).rise(parts[0].value, px)) {
                 Cover(b.cover, Modifier.size(132.dp, 190.dp), RoundedCornerShape(16.dp), Icons.Rounded.AutoStories)
                 Column(Modifier.weight(1f).padding(start = 18.dp, top = 4.dp)) {
                     Text(b.title, style = TextStyle(fontFamily = GoogleSansRounded, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight(600)), maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -188,7 +191,7 @@ private fun BookContent(vm: BookDetailViewModel, d: BookDetail, padding: Padding
                     )
                     Spacer(Modifier.weight(1f))
                     val frac = if (finished) 1f else if (b.durationSec > 0) (pos / b.durationSec).toFloat() else 0f
-                    SlimProgress(frac, height = 6.dp)
+                    SlimProgress(frac, Modifier.padding(top = 8.dp), height = 6.dp)
                     Text(
                         when {
                             finished -> str(R.string.finished)
