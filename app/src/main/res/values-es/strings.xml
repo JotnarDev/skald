@@ -990,4 +990,11 @@
     <string name="home_sections_title">Secciones</string>
     <string name="progress_by_chapter">Progreso por capítulo</string>
     <string name="progress_by_chapter_how">Los libros muestran el capítulo actual en el coche, la notificación y el reproductor</string>
+    <string name="support_skald">Apoya Skald</string>
+    <string name="support_skald_how">Es gratis, sin anuncios ni rastreo. Si te sirve, puedes invitarme un café.</string>
+    <string name="support_on_kofi">Apoyar en Ko-fi</string>
+    <string name="your_library">Tu biblioteca</string>
+    <string name="organize_with_edda">Ordena tu música con Edda</string>
+    <string name="organize_with_edda_how">Etiquetas, portadas y letras en tu servidor. Su repositorio y su web están en construcción.</string>
+    <string name="soon">Pronto</string>
 </resources>

@@ -2,6 +2,13 @@
 
 package dev.jotnar.skald.ui.main
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.jotnar.skald.ui.sound.label
@@ -498,7 +505,7 @@ fun SettingsScreen(
                 SettingRow(Icons.Outlined.Storage, str(R.string.cache_limit), str(R.string.oldest_is_cleared_first_downloads_never), value = mbText(data.cacheMb), onClick = { dataDialog = "limit" })
                 SettingRow(Icons.Outlined.DeleteSweep, str(R.string.clear_cache), str(R.string.downloads_stay),
                     value = storage?.let { android.text.format.Formatter.formatShortFileSize(context, it.cache) },
-                    onClick = { scope.launch { graph.downloads.clearCache(); storage = graph.downloads.storage() } })
+                    onClick = { scope.launch { graph.downloads.clearCache(); clearCovers(context); storage = graph.downloads.storage() } })
                 SwitchRow(Icons.Outlined.WifiLock, str(R.string.download_on_wi_fi_only), str(R.string.includes_automatic_downloads), wifiOnly) { scope.launch { graph.settings.setDownloadWifiOnly(it) } }
             }
             }
@@ -575,6 +582,9 @@ fun SettingsScreen(
                 val updateCheck by graph.settings.updateCheck.collectAsStateWithLifecycle(initialValue = true)
                 SwitchRow(Icons.Outlined.Update, str(R.string.check_for_new_versions), str(R.string.asks_github_once_a_day_nothing), updateCheck) { on -> scope.launch { graph.settings.setUpdateCheck(on) } }
                 SettingRow(Icons.Outlined.Replay, str(R.string.show_welcome_again), str(R.string.choose_your_sources_again_accounts_stay), onClick = onReplayWelcome)
+                SupportCard(canOpen = dev.jotnar.skald.ui.rd.isPhone())
+                Section(str(R.string.your_library))
+                SettingRow(Icons.Outlined.LibraryMusic, str(R.string.organize_with_edda), str(R.string.organize_with_edda_how), value = str(R.string.soon))
             }
             }
             Spacer(Modifier.height(24.dp))
@@ -792,6 +802,46 @@ private fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit) =
     DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(icon, null) }, onClick = onClick)
 
 /** Fila de ajuste: icono, título y explicación, y a la derecha su valor o un control. */
+private const val KOFI = "ko-fi.com/jotnardev"
+
+/** Apoyo en Ko-fi. En la TV no suele haber navegador: se enseña la dirección en vez del botón. */
+@Composable
+private fun SupportCard(canOpen: Boolean) {
+    val c = MaterialTheme.colorScheme
+    val links = LocalUriHandler.current
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+            .background(c.tertiaryContainer, RoundedCornerShape(28.dp)).padding(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.LocalCafe, contentDescription = null, tint = c.onTertiaryContainer, modifier = Modifier.size(28.dp))
+            Column(Modifier.padding(start = 14.dp)) {
+                Text(str(R.string.support_skald), fontFamily = GoogleSans, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight(700), color = c.onTertiaryContainer)
+                Text(str(R.string.support_skald_how), fontFamily = GoogleSans, fontSize = 13.sp, lineHeight = 18.sp, color = c.onTertiaryContainer)
+            }
+        }
+        if (canOpen) Button(
+            // Sin navegador en el aparato, abrir el enlace lanzaría una excepción.
+            onClick = { runCatching { links.openUri("https://$KOFI") } },
+            modifier = Modifier.padding(top = 16.dp).fillMaxWidth().height(52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = c.tertiary, contentColor = c.onTertiary),
+        ) {
+            Text(str(R.string.support_on_kofi), fontFamily = GoogleSans, fontSize = 15.sp, fontWeight = FontWeight(700))
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+        } else Text(KOFI, fontFamily = GoogleSans, fontSize = 18.sp, fontWeight = FontWeight(700), color = c.onTertiaryContainer, modifier = Modifier.padding(top = 14.dp))
+    }
+}
+
+/** Las carátulas guardadas (las de la app y las del coche): se vuelven a pedir al servidor. */
+private suspend fun clearCovers(context: android.content.Context) {
+    val images = coil3.SingletonImageLoader.get(context)
+    images.memoryCache?.clear()
+    withContext(Dispatchers.IO) {
+        images.diskCache?.clear()
+        dev.jotnar.skald.playback.ArtworkCache.clear(context.cacheDir)
+    }
+}
+
 @Composable
 private fun SettingRow(
     icon: ImageVector, title: String, subtitle: String,

@@ -26,6 +26,9 @@ object ArtworkCache {
     fun url(cacheDir: File, id: String): String? =
         if (!ID.matches(id)) null else File(ids(cacheDir), id).takeIf { it.isFile }?.readText()
 
+    /** Olvida las imágenes; los ids siguen valiendo y se vuelven a descargar cuando se pidan. */
+    fun clear(cacheDir: File) { images(cacheDir).listFiles()?.forEach { it.delete() } }
+
     fun file(cacheDir: File, id: String) = File(images(cacheDir).apply { mkdirs() }, id)
 
     /** Guarda la imagen entera o nada: cada descarga usa su propio temporal. */

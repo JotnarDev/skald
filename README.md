@@ -15,7 +15,7 @@ audiobooks and podcasts from Audiobookshelf, with your progress synced back to t
 
 It runs on phones, tablets and Android TV, and in the car with Android Auto.
 
-**[Website](https://jotnardev.github.io/skald/)** · **[Download](#download)** · **[Features](#features)** · **[Build](#build)**
+**[Website](https://jotnardev.github.io/skald/)** · **[Download](#download)** · **[Features](#features)** · **[Build](#build)** · **[Support](#support)**
 
 <p align="center">
   <img src="site/img/phone-book.webp" width="230" alt="Audiobook player: cover, chapter and wavy progress bar">
@@ -312,6 +312,17 @@ are of the real app on a demo library: made-up artists with public-domain painti
 
 The logo ("page & play": a page peeling off a play button) and its kit live in [`brand/`](brand/).
 Typeface: Google Sans Flex (SIL Open Font License 1.1, see `brand/GoogleSansFlex-OFL.txt`).
+
+## Organize your music
+
+**Edda** is a self-hosted web app that tags and organizes your music library: tags, covers, lyrics and file
+names, with undo. Its repository and website are **under construction**.
+
+## Support
+
+Skald is free and open source. If you find it useful, you can support it on Ko-fi.
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-F5BD6F?logo=kofi&logoColor=2A1D00&labelColor=F5BD6F)](https://ko-fi.com/jotnardev)
 
 ## License
 
