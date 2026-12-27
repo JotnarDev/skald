@@ -988,4 +988,6 @@
     <string name="home_section_replay">Tu Replay</string>
     <string name="home_section_because">Porque escuchas…</string>
     <string name="home_sections_title">Secciones</string>
+    <string name="progress_by_chapter">Progreso por capítulo</string>
+    <string name="progress_by_chapter_how">Los libros muestran el capítulo actual en el coche, la notificación y el reproductor</string>
 </resources>

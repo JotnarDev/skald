@@ -3,15 +3,24 @@
 package dev.jotnar.skald.playback
 
 import android.media.audiofx.DynamicsProcessing
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.C
-import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import dev.jotnar.skald.data.books.Chapter
 import dev.jotnar.skald.data.history.PositionHistory
 import dev.jotnar.skald.data.history.PositionMark
 import kotlin.math.abs
+
+/**
+ * La app pide con esto ir a un segundo del libro completo ([ARG_SEC]). Con la barra por capítulo no puede
+ * hacerlo ella: el principio del archivo que ve es el del capítulo y antes de él no hay posición que pedir.
+ */
+val seekBook = androidx.media3.session.SessionCommand("dev.jotnar.skald.SEEK_BOOK", android.os.Bundle.EMPTY)
+const val ARG_SEC = "sec"
 
 /** Libro (o "libro/episodio") del elemento, o null si es música. */
 fun MediaItem.spokenKey(): String? {
@@ -39,23 +48,84 @@ fun Player.seekGlobalBy(deltaMs: Long) {
 }
 
 /**
- * El reproductor que ven la notificación, los auriculares, el widget y el coche: "atrás" y "adelante"
- * saltan lo que diga Ajustes (en libros, sobre el libro completo).
+ * Lo que ven de la reproducción el coche, la notificación y la app (no los servicios internos, que leen
+ * el ExoPlayer): los saltos de Ajustes, la portada por una dirección que el coche puede abrir y, en un
+ * libro con capítulos, la barra del capítulo en vez de la del libro entero.
+ *
+ * Para el capítulo, el archivo que suena se anuncia como si empezara donde empieza el capítulo (posición
+ * y [EXTRA_TRACK_OFFSET] a la vez), así las cuentas de la app sobre el libro completo siguen saliendo.
  */
 class SkipPlayer(
-    player: ExoPlayer, private val back: () -> Int, private val forward: () -> Int,
+    private val player: ExoPlayer, private val back: () -> Int, private val forward: () -> Int,
     private val cover: (String) -> android.net.Uri? = { null },
-) : ForwardingPlayer(player) {
-    // Lo que suena, visto desde fuera: el panel del coche abre esta dirección y la del servidor pide credenciales.
-    override fun getMediaMetadata(): MediaMetadata {
-        val m = super.getMediaMetadata()
-        val url = m.artworkUri?.takeIf { it.scheme == "http" || it.scheme == "https" } ?: return m
-        return cover(url.toString())?.let { m.buildUpon().setArtworkUri(it).build() } ?: m
+    private val chapters: (MediaItem) -> List<Chapter> = { emptyList() },
+) : ForwardingSimpleBasePlayer(player) {
+    private var shown: Chapter? = null
+
+    private fun chapterNow(): Chapter? {
+        val item = player.currentMediaItem ?: return null
+        val all = chapters(item)
+        if (all.size < 2) return null
+        val pos = item.globalSec(player.currentPosition)
+        val c = all[all.indexOfLast { it.startSec <= pos + 0.5 }.coerceAtLeast(0)]
+        return c.takeIf { it.endSec > it.startSec }
     }
-    override fun seekBack() = seekGlobalBy(-back() * 1000L)
-    override fun seekForward() = seekGlobalBy(forward() * 1000L)
-    override fun getSeekBackIncrement() = back() * 1000L
-    override fun getSeekForwardIncrement() = forward() * 1000L
+
+    /** Llamar a menudo mientras suena: al cambiar de capítulo nada más avisa. */
+    fun refresh() {
+        if (chapterNow() != shown) invalidateState()
+    }
+
+    override fun getState(): State {
+        val state = super.getState()
+        val index = player.currentMediaItemIndex
+        val chapter = chapterNow().also { shown = it }
+        val out = state.buildUpon().setSeekBackIncrementMs(back() * 1000L).setSeekForwardIncrementMs(forward() * 1000L)
+        val data = state.playlist.getOrNull(index) ?: return out.build()
+        val item = data.mediaItem
+        val metadata = data.mediaMetadata ?: item.mediaMetadata
+        // El panel del coche abre la portada por su cuenta y la del servidor pide credenciales.
+        val art = metadata.artworkUri?.takeIf { it.scheme == "http" || it.scheme == "https" }?.let { cover(it.toString()) }
+        if (art == null && chapter == null) return out.build()
+        val shownMetadata = metadata.buildUpon()
+        art?.let { shownMetadata.setArtworkUri(it) }
+        val changed = data.buildUpon()
+        if (chapter != null) {
+            val length = ((chapter.endSec - chapter.startSec) * 1000).toLong()
+            val extras = android.os.Bundle(item.mediaMetadata.extras ?: android.os.Bundle.EMPTY)
+            // Cuánto hay del principio del archivo al del capítulo (negativo si empezó en el anterior).
+            val shift = ((chapter.startSec - extras.getDouble(EXTRA_TRACK_OFFSET)) * 1000).toLong()
+            extras.putDouble(EXTRA_TRACK_OFFSET, chapter.startSec)
+            // Media3 no compara lo que hay dentro de extras: sin otro cambio (dos capítulos igual de largos),
+            // la app no recibiría el nuevo principio y contaría desde el anterior.
+            val number = chapters(item).indexOf(chapter) + 1
+            changed.setMediaItem(item.buildUpon().setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(extras).setTrackNumber(number).build()).build())
+                .setDurationUs(length * 1000)
+            shownMetadata.setDurationMs(length).setExtras(extras)
+            out.setContentPositionMs { (player.contentPosition - shift).coerceIn(0, length) }
+                .setContentBufferedPositionMs { (player.contentBufferedPosition - shift).coerceIn(0, length) }
+            if (state.hasPositionDiscontinuity) {
+                out.setPositionDiscontinuity(state.positionDiscontinuityReason, (state.discontinuityPositionMs - shift).coerceIn(0, length))
+            }
+        }
+        val list = state.playlist.toMutableList()
+        list[index] = changed.setMediaMetadata(shownMetadata.build()).build()
+        return out.setPlaylist(list).build()
+    }
+
+    override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
+        val chapter = shown
+        val item = player.currentMediaItem
+        when {
+            seekCommand == Player.COMMAND_SEEK_BACK -> player.seekGlobalBy(-back() * 1000L)
+            seekCommand == Player.COMMAND_SEEK_FORWARD -> player.seekGlobalBy(forward() * 1000L)
+            // La posición llega contada desde el principio del capítulo que se enseña.
+            chapter != null && item != null && mediaItemIndex == player.currentMediaItemIndex && positionMs != C.TIME_UNSET ->
+                player.seekGlobalBy(((chapter.startSec - item.globalSec(player.currentPosition)) * 1000).toLong() + positionMs)
+            else -> return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+        }
+        return Futures.immediateVoidFuture()
+    }
 }
 
 /**

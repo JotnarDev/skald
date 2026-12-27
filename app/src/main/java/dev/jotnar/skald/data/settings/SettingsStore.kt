@@ -140,6 +140,7 @@ class SettingsStore(private val context: Context) {
         val showTranslation = booleanPreferencesKey("show_translation")
         val artistLogos = booleanPreferencesKey("artist_logos")
         val carView = stringPreferencesKey("car_view")
+        val chapterProgress = booleanPreferencesKey("chapter_progress")
         val playerCover = stringPreferencesKey("player_cover")
         val seriesView = stringPreferencesKey("series_view")
         val homeLayout = stringPreferencesKey("home_layout")
@@ -171,6 +172,11 @@ class SettingsStore(private val context: Context) {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     val carView: Flow<CarView> = context.settingsStore.data.map { p -> CarView.entries.firstOrNull { it.name == p[K.carView] } ?: CarView.Auto }.distinctUntilChanged()
+
+    /** La barra de un libro, por capítulo (en el coche, la notificación y el reproductor). */
+    val chapterProgress: Flow<Boolean> = context.settingsStore.data.map { it[K.chapterProgress] ?: true }.distinctUntilChanged()
+
+    suspend fun setChapterProgress(on: Boolean) { context.settingsStore.edit { it[K.chapterProgress] = on } }
 
     suspend fun setCarView(v: CarView) { context.settingsStore.edit { it[K.carView] = v.name } }
 

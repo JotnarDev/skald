@@ -157,14 +157,58 @@ class AndroidAutoTest {
         waitFor("chapter buttons, got ${actions()}") { "dev.jotnar.skald.CHAPTER_FORWARD" in actions() && "dev.jotnar.skald.CHAPTER_BACK" in actions() }
         android.util.Log.i("SkaldCar", "custom actions ${actions()}")
         fun position() = controller.playbackState!!.let { it.position + (android.os.SystemClock.elapsedRealtime() - it.lastPositionUpdateTime) }
-        fun track() = controller.playbackState!!.activeQueueItemId
-        val before = track() to position()
+        // La posición que ve el coche es la del capítulo.
+        fun duration() = controller.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        fun send(a: String) = main.post { controller.transportControls.sendCustomAction("dev.jotnar.skald.$a", Bundle()) }
+        main.post { controller.transportControls.seekTo(60_000) }
+        waitFor("inside the chapter") { position() in 59_000L..75_000L }
+        val first = duration()
+        send("CHAPTER_FORWARD")
+        waitFor("next chapter starts from zero") { position() < 15_000 }
+        val second = duration()
+        send("CHAPTER_BACK")
+        waitFor("previous chapter from zero") { position() < 15_000 && duration() == first }
+        android.util.Log.i("SkaldCar", "chapters: $first ms -> $second ms -> ${duration()} ms")
+    }
+
+    @Test fun theCarSeesTheChapterNotTheWholeBook() {
+        val book = children("books").first { it.mediaId!!.startsWith("book:") }
+        main.post { controller.transportControls.playFromMediaId(book.mediaId, Bundle()) }
+        waitPlaying()
+        fun duration() = controller.metadata?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        fun position() = controller.playbackState!!.let { it.position + (android.os.SystemClock.elapsedRealtime() - it.lastPositionUpdateTime) }
+        // Ningún capítulo de la biblioteca de prueba llega a una hora; los libros enteros, sí.
+        waitFor("chapter length, got ${duration()}") { duration() in 1L..3_600_000L }
+        val length = duration()
+        assertTrue("position ${position()} of $length", position() in 0L..length)
+        main.post { controller.transportControls.seekTo(60_000) }
+        waitFor("seeks inside the chapter, at ${position()}") { position() in 59_000L..75_000L }
+        assertEquals(length, duration())
         main.post { controller.transportControls.sendCustomAction("dev.jotnar.skald.CHAPTER_FORWARD", Bundle()) }
-        waitFor("next chapter from $before, at ${track() to position()}") { track() > before.first || position() > before.second + 60_000 }
-        val after = track() to position()
-        main.post { controller.transportControls.sendCustomAction("dev.jotnar.skald.CHAPTER_BACK", Bundle()) }
-        waitFor("previous chapter from $after") { track() < after.first || position() < after.second - 60_000 }
-        android.util.Log.i("SkaldCar", "chapters: $before -> $after -> ${track() to position()}")
+        waitFor("next chapter starts from zero, at ${position()} of ${duration()}") { position() < 15_000 && duration() in 1L..3_600_000L }
+        android.util.Log.i("SkaldCar", "chapter $length ms, next ${duration()} ms")
+    }
+
+    /** Lo que ve la app (un controlador de Media3): principio del archivo más posición es el punto del libro. */
+    @Test fun theAppKeepsItsPlaceInTheBookAcrossChapters() {
+        val book = children("books").first { it.mediaId!!.startsWith("book:") }
+        main.post { controller.transportControls.playFromMediaId(book.mediaId, Bundle()) }
+        waitPlaying()
+        val token = androidx.media3.session.SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        var future: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
+        main.post { future = androidx.media3.session.MediaController.Builder(context, token).buildAsync() }
+        waitFor("media3 controller") { future?.isDone == true }
+        val app = future!!.get()
+        fun <T> onMain(read: () -> T): T { var out: T? = null; val l = CountDownLatch(1); main.post { out = read(); l.countDown() }; l.await(5, TimeUnit.SECONDS); return out!! }
+        fun global() = onMain { app.currentMediaItem!!.mediaMetadata.extras!!.getDouble(dev.jotnar.skald.playback.EXTRA_TRACK_OFFSET) + app.currentPosition / 1000.0 }
+        // Los capítulos de la biblioteca de prueba duran todos lo mismo: el caso que se escapaba.
+        for (sec in listOf(3600.0, 3400.0, 100.0, 5000.0)) {
+            main.post { app.sendCustomCommand(dev.jotnar.skald.playback.seekBook, Bundle().apply { putDouble(dev.jotnar.skald.playback.ARG_SEC, sec) }) }
+            waitFor("book at $sec, app sees ${global()}") { global() in sec - 1..sec + 10 }
+            Thread.sleep(1_500)
+            assertTrue("stays at $sec, app sees ${global()}", global() in sec - 1..sec + 15)
+        }
+        main.post { app.release() }
     }
 
     @Test fun musicFoldersHaveIcons() {

@@ -1,5 +1,7 @@
 package dev.jotnar.skald.ui.player
 
+import dev.jotnar.skald.playback.ARG_SEC
+import dev.jotnar.skald.playback.seekBook
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.core.suspendRunCatching
@@ -243,13 +245,7 @@ class PlayerConnection(private val context: Context) {
 
     /** Salta a un segundo del libro completo, cambiando de archivo si hace falta. */
     fun seekGlobal(sec: Double) = run {
-        var target = 0
-        for (i in 0 until mediaItemCount) {
-            val off = getMediaItemAt(i).mediaMetadata.extras?.getDouble(EXTRA_TRACK_OFFSET) ?: 0.0
-            if (off <= sec) target = i else break
-        }
-        val off = getMediaItemAt(target).mediaMetadata.extras?.getDouble(EXTRA_TRACK_OFFSET) ?: 0.0
-        seekTo(target, ((sec - off) * 1000).toLong().coerceAtLeast(0))
+        sendCustomCommand(seekBook, Bundle().apply { putDouble(ARG_SEC, sec) })
     }
 
     fun skip(seconds: Int) {

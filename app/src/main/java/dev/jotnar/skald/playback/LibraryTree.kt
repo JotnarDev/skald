@@ -140,13 +140,14 @@ class LibraryTree(
     private suspend fun music(): List<MediaItem> = buildList {
         val local = graph.settings.sources.first().local
         val server = graph.music.hasServer()
-        if (server || local) add(asRow(playable("shuffle", str(R.string.shuffle_all), str(R.string.random_songs_from_your_library), icon(R.drawable.ic_car_shuffle).toString(), MediaMetadata.MEDIA_TYPE_PLAYLIST)))
         if (server) {
             mostPlayed().take(SHELF).forEach { add(playable("top:${it.id}", it.title, it.artist, it.cover, MediaMetadata.MEDIA_TYPE_MUSIC, group = str(R.string.most_played))) }
             suspendRunCatching { graph.music.recentlyPlayed(40) }.getOrNull()?.take(SHELF)?.forEach { add(albumItem(it, str(R.string.recently_played))) }
             suspendRunCatching { graph.music.recentlyAdded(40) }.getOrNull()?.take(SHELF)?.forEach { add(albumItem(it, str(R.string.recently_added))) }
         }
         val library = str(R.string.library)
+        // Abajo, con el resto: arriba, en algunos coches, ocupaba media pantalla.
+        if (server || local) add(asRow(playable("shuffle", str(R.string.shuffle_all), str(R.string.random_songs_from_your_library), icon(R.drawable.ic_car_shuffle).toString(), MediaMetadata.MEDIA_TYPE_PLAYLIST, group = library)))
         if (server) add(asRow(folder(PLAYLISTS, str(R.string.playlists), icon = icon(R.drawable.ic_car_playlists), group = library)))
         add(asRow(folder(ALBUMS, str(R.string.albums), icon = icon(R.drawable.ic_car_albums), childStyle = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM, group = library)))
         add(asRow(folder(ARTISTS, str(R.string.artists), icon = icon(R.drawable.ic_car_artists), group = library)))

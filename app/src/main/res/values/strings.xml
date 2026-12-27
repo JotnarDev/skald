@@ -990,4 +990,6 @@
     <string name="home_section_replay">Your Replay</string>
     <string name="home_section_because">Because you listen to…</string>
     <string name="home_sections_title">Sections</string>
+    <string name="progress_by_chapter">Progress by chapter</string>
+    <string name="progress_by_chapter_how">Books show the current chapter in the car, the notification and the player</string>
 </resources>

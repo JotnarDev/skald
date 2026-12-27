@@ -9,6 +9,7 @@ import dev.jotnar.skald.l10n.str
 import dev.jotnar.skald.R
 import dev.jotnar.skald.l10n.plural
 import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material.icons.outlined.TravelExplore
 import dev.jotnar.skald.core.suspendRunCatching
 import androidx.compose.material.icons.outlined.FileUpload
@@ -398,6 +399,8 @@ fun SettingsScreen(
                             ) { Text(str(when (v) { CarView.Auto -> R.string.car_view_auto; CarView.Grid -> R.string.car_view_grid; CarView.List -> R.string.car_view_list })) }
                         }
                     }
+                    val chapterProgress by graph.settings.chapterProgress.collectAsStateWithLifecycle(initialValue = true)
+                    SwitchRow(Icons.Outlined.Timelapse, str(R.string.progress_by_chapter), str(R.string.progress_by_chapter_how), chapterProgress) { on -> scope.launch { graph.settings.setChapterProgress(on) } }
                 }
                 // Logos de artistas (TheAudioDB): si se sube uno que faltaba, se vuelve a buscar sin esperar 30 días.
                 var logos by remember { mutableStateOf<Pair<Int, Int>?>(null) }

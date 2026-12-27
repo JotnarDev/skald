@@ -169,7 +169,15 @@ class PlaybackService : MediaLibraryService() {
                 boost?.set(sound.boost)
             }
         }
-        val skipper = SkipPlayer(player, { listening.skipBack }, { listening.skipForward }) { ArtworkProvider.uriFor(cacheDir, it) }
+        var byChapter = true
+        val skipper = SkipPlayer(
+            player, { listening.skipBack }, { listening.skipForward }, { ArtworkProvider.uriFor(cacheDir, it) },
+        ) { item ->
+            val id = item.mediaMetadata.extras?.getString(EXTRA_ABS_SESSION)
+            if (!byChapter || id == null) emptyList() else graph.books.activeSession.value?.takeIf { it.id == id }?.chapters.orEmpty()
+        }
+        scope.launch { graph.settings.chapterProgress.collect { byChapter = it; skipper.refresh() } }
+        scope.launch { while (true) { delay(500); skipper.refresh() } }
 
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -193,7 +201,7 @@ class PlaybackService : MediaLibraryService() {
                     when {
                         // Solo la propia app (y su notificación) recibe además las órdenes del temporizador.
                         own -> result.setAvailableSessionCommands(
-                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().addSessionCommands(carCommands).add(Sleep.setCommand).add(Sleep.cancelCommand)
+                            MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().addSessionCommands(carCommands).add(seekBook).add(Sleep.setCommand).add(Sleep.cancelCommand)
                                 .add(Sleep.extendCommand).add(Sleep.undoCommand).build()
                         )
                         trusted -> result.setAvailableSessionCommands(
@@ -281,6 +289,9 @@ class PlaybackService : MediaLibraryService() {
                             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                             else -> Player.REPEAT_MODE_OFF
+                        }
+                        seekBook.customAction -> player.currentMediaItem?.let { item ->
+                            player.seekGlobalBy(((args.getDouble(ARG_SEC) - item.globalSec(player.currentPosition)) * 1000).toLong())
                         }
                         musicBack.customAction -> player.seekGlobalBy(-listening.skipBack * 1000L)
                         musicForward.customAction -> player.seekGlobalBy(listening.skipForward * 1000L)
