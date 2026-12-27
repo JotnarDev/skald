@@ -26,7 +26,7 @@ It runs on phones, tablets and Android TV, and in the car with Android Auto.
   <img src="site/img/tablet-player.webp" width="720" alt="Tablet layout: an album with the player as a side panel, showing translated lyrics">
 </p>
 
-> **Status:** version 0.7.7. All ten planned milestones are done and the app is in daily use;
+> **Status:** version 0.7.8. All ten planned milestones are done and the app is in daily use;
 > 0.7.0 adds recommendations to the home on phones and tablets.
 > Releases 0.4.1 and 0.5.0 were about security and privacy: please update from anything earlier.
 > A desktop version for Linux and Windows is in [`desktop/`](desktop/), built from source for now.
@@ -240,6 +240,10 @@ light colour, about 800×310, on the artist that matches its MusicBrainz entry).
 - Faster startup: what was saved last time shows at once and updates on top
 - Away from home, the app no longer waits on the home address when it opens
 - Home suggestions refresh once a day
+
+**Version 0.7.8**
+- Clear cache also removes the saved covers, so a wrong or outdated one is fetched again
+- A Ko-fi support card in Settings → About, and a mention of Edda to organize your music (under construction)
 
 **Version 0.7.7**
 - Audiobooks show the current chapter's progress in the car, the notification and the player (you can switch it off)
