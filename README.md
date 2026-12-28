@@ -1,11 +1,24 @@
+<p align="center"><img src="brand/banner.webp" alt="Skald — your server, every screen: your own server sending music, audiobooks and podcasts to a phone with Skald." width="100%"></p>
+
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/lockup-horizontal-white.svg">
-    <img src="brand/lockup-horizontal-color-dark.svg" width="360" alt="Skald">
-  </picture>
+  <a href="https://github.com/JotnarDev/skald/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JotnarDev/skald?color=1A73E8"></a>
+  <a href="https://github.com/JotnarDev/skald/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/JotnarDev/skald/total?color=3DDC84"></a>
+  <a href="https://jotnardev.github.io/skald/"><img alt="Website" src="https://img.shields.io/badge/Website-jotnardev.github.io-0B57D0"></a>
+  <a href="https://github.com/JotnarDev/skald/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/JotnarDev/skald?color=FFC21A"></a>
+  <a href="https://github.com/JotnarDev/skald/issues"><img alt="Issues" src="https://img.shields.io/github/issues/JotnarDev/skald"></a>
+  <img alt="Android 9+" src="https://img.shields.io/badge/Android-9%2B-3DDC84?logo=android&logoColor=white">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-0B57D0"></a>
+  <a href="https://ko-fi.com/jotnardev"><img alt="Ko-fi" src="https://img.shields.io/badge/Support_me-Ko--fi-FF5A4F?logo=kofi&logoColor=white"></a>
 </p>
 
-# Skald
+<p align="center">
+  <a href="https://github.com/JotnarDev/skald/releases/latest"><img alt="Download APK" width="445" align="middle" src="https://img.shields.io/github/v/release/JotnarDev/skald?style=for-the-badge&label=Download%20APK&logo=android&logoColor=white&color=1A73E8"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/JotnarDev/skald"><img alt="Get it on Obtainium" height="90" align="middle" src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"></a>
+  <br>
+  <sub>Android 9+ · ~11 MB · updates itself from GitHub</sub>
+</p>
+
+<p align="center">If you like it, a ⭐ helps more people find it.</p>
 
 **One app for your music, audiobooks and podcasts — streamed from your own server.**
 
